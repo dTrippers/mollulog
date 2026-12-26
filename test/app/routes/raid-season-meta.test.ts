@@ -15,7 +15,11 @@ function metaFor(name: string | null) {
     raidBoss: { uid: "boss", name, nameJa: null },
   };
   return (
-    meta({ data: { currentRaid }, location: { pathname: "/raids/total_assault/88" } } as unknown as MetaArgs) ?? []
+    meta({
+      data: { currentRaid },
+      location: { pathname: "/raids/total_assault/88" },
+      matches: [],
+    } as unknown as MetaArgs) ?? []
   );
 }
 

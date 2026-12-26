@@ -8,7 +8,9 @@ import {
   type SiteBannerScreen,
   shouldRenderGlobalSiteBanner,
 } from "~/domain/site-banner";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/site-banner";
 import { v2FocusRing } from "../styles";
 
 export type SiteBannerSlot = SiteBannerScreen;
@@ -60,6 +62,7 @@ const presetClassNames: Record<SiteBannerPreset, string> = {
 };
 
 export function SiteBanner({ banner, slot, onDismiss, className }: SiteBannerProps) {
+  const t = messages[useSiteLanguage()];
   if (!banner.screens.includes(slot) || !isValidSiteBannerLink(banner.link)) {
     return null;
   }
@@ -84,7 +87,7 @@ export function SiteBanner({ banner, slot, onDismiss, className }: SiteBannerPro
       )}
       <button
         type="button"
-        aria-label="배너 닫기"
+        aria-label={t.close}
         onClick={() => onDismiss(banner.uid)}
         className={cn(
           "absolute inline-flex size-6 cursor-pointer items-center justify-center rounded-md opacity-70 hover:bg-current/10 hover:opacity-100 v2-interaction-transition",

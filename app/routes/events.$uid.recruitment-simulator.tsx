@@ -2,7 +2,6 @@ import { SparklesIcon } from "@heroicons/react/24/outline";
 import { type ReactNode, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { type LoaderFunctionArgs, type MetaFunction, redirect, useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { RECRUITMENT_STACK_LABELS } from "~/components/v2/features/pyroxene/pyroxene-ui";
 import {
   type PlannerStacksState,
   StacksBlock,
@@ -16,15 +15,18 @@ import {
   type RecruitControlsProps,
   SimulatorActionBar,
 } from "~/components/v2/features/recruitment-simulator/SimulatorActionBar";
+import { formatCount } from "~/components/v2/features/recruitment-simulator/simulator-format";
 import {
   useFillViewportHeight,
   useMediaQuery,
   useStickyTop,
 } from "~/components/v2/features/recruitment-simulator/simulator-hooks";
+import { messages as recruitmentSimulatorMessages } from "~/messages/recruitment-simulator/simulator";
 import { useRecruitmentSimulator } from "~/components/v2/features/recruitment-simulator/use-recruitment-simulator";
 import { PageMain } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { EMPTY_RECRUITMENT_STACKS, normalizeRecruitmentStacks } from "~/domain/pyroxene-recruitment-goal";
 import {
   CALL_CHARGE_ANCHOR_TIMELINE_UID,
@@ -39,13 +41,15 @@ import { calculateRecruitmentSpending, getPickupStackScope } from "~/domain/recr
 import { canRunUntilTargets } from "~/domain/recruitment-simulation-session";
 import { buildRecruitmentPoolSnapshotFromBaql, type RecruitmentPoolSnapshot } from "~/domain/recruitment-simulator";
 import { getLogger } from "~/lib/observability.server";
-import { socialMeta } from "~/lib/seo";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { getLatestPyroxeneOwnedResource } from "~/models/pyroxene-planner";
-import { getRecruitmentGroupByUid } from "~/models/recruitment";
+import { getAllHistoricalRecruitmentGroupsOrThrow } from "~/models/recruitment";
 import { pageSimulationGroup, pageSimulationPeriod, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getTimelineContent } from "~/models/timeline-dates.server";
+import { readEnglishSimulator } from "~/views/event-detail-english";
 
 // The planner's stacks are what the signed-in user last entered there. A signed-out user has none, and a read that
 // failed is its own state, so the screen never shows it as stacks of 0.
@@ -82,7 +86,12 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const plannerStacksRead = readPlannerStacks(env, request, ctx);
 
   const [confirmedGroup, students, callChargeAnchor] = await Promise.all([
-    content.recruitmentGroupUid ? getRecruitmentGroupByUid(env, content.recruitmentGroupUid) : null,
+    // A failed read rejects, so it is an error and not a page that does not exist.
+    content.recruitmentGroupUid
+      ? getAllHistoricalRecruitmentGroupsOrThrow(env).then(
+          (groups) => groups.find(({ uid }) => uid === content.recruitmentGroupUid) ?? null,
+        )
+      : null,
     getKoreanRecruitmentPoolStudents(env),
     getTimelineContent(env, CALL_CHARGE_ANCHOR_TIMELINE_UID, { ctx }),
   ]);
@@ -114,9 +123,14 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     }
   }
 
+  const english =
+    parseSiteAddress(new URL(request.url).pathname).language === "en"
+      ? await readEnglishSimulator(env, content, snapshot, ctx)
+      : null;
+
   return {
-    eventName: content.name,
-    snapshot,
+    eventName: english ? english.eventName : content.name,
+    snapshot: english?.snapshot ?? snapshot,
     ruleSet,
     // The free recruits the event grants, which the cost of a run does not count.
     freePulls: getTaggedFreeRecruitmentPulls(content.tags),
@@ -124,13 +138,17 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   };
 };
 
-export const meta: MetaFunction<typeof loader> = ({ loaderData, location }) => {
-  const title = loaderData?.eventName ? `${loaderData.eventName} - 모집 시뮬레이션` : "모집 시뮬레이션";
-  const description = "블루 아카이브 모집 결과를 저장 없이 시뮬레이션해보세요.";
+export const meta: MetaFunction<typeof loader> = ({ loaderData, location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const text = recruitmentSimulatorMessages[language].page;
+  const name = loaderData?.eventName;
+  const title = name ? text.eventTitle({ name }) : text.title;
+  const { description } = text;
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
@@ -166,6 +184,7 @@ function Section({ order, wide, children }: { order: string; wide?: boolean; chi
 }
 
 export default function EventRecruitmentSimulator() {
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const { snapshot, ruleSet, freePulls, plannerStacks } = useLoaderData<typeof loader>();
   if (snapshot.pickupStudents.length === 0) {
     return (
@@ -173,7 +192,7 @@ export default function EventRecruitmentSimulator() {
         <div className="w-full max-w-3xl">
           <div className="rounded-lg bg-v2-surface p-v2-block-p text-center">
             <SparklesIcon className="mx-auto size-8 text-v2-fg-tertiary" aria-hidden="true" />
-            <h2 className="mt-3 text-base font-semibold text-v2-fg">시뮬레이션할 픽업 학생이 없어요</h2>
+            <h2 className="mt-3 text-base font-semibold text-v2-fg">{t.noPickupStudents}</h2>
           </div>
         </div>
       </PageMain>
@@ -199,6 +218,7 @@ function RecruitmentSimulatorScreen({
   freePulls: number;
   plannerStacks: PlannerStacksState;
 }) {
+  const t = recruitmentSimulatorMessages[useSiteLanguage()];
   const callCharge = ruleSet === "call_charge_v1";
   const simulator = useRecruitmentSimulator({
     snapshot,
@@ -234,11 +254,12 @@ function RecruitmentSimulatorScreen({
         return {
           uid: student.uid,
           name: student.name,
-          stack: scope ? { label: RECRUITMENT_STACK_LABELS[scope], value: run.stacks[scope] } : null,
+          nameLanguage: student.nameLanguage,
+          stack: scope ? { label: t.stacks[scope], value: run.stacks[scope] } : null,
           targetOrder: order >= 0 ? order + 1 : null,
         };
       }),
-    [callCharge, run.stacks, snapshot, targets],
+    [callCharge, run.stacks, snapshot, t, targets],
   );
 
   // After every pull the newest results come back into view above the floating bar, unless a help is open to be read.
@@ -416,14 +437,12 @@ function RecruitmentSimulatorScreen({
         )}
       </div>
 
-      <Dialog open={simulator.resetDialogOpen} onClose={simulator.cancelReset} title="결과를 모두 지울까요?" size="sm">
-        <p className="text-sm text-v2-fg-secondary tabular-nums">
-          지금까지의 모집 결과 {run.total.toLocaleString("ko-KR")}회가 사라지고, 스택은 시작 스택으로 돌아가요.
-        </p>
+      <Dialog open={simulator.resetDialogOpen} onClose={simulator.cancelReset} title={t.resetTitle} size="sm">
+        <p className="text-sm text-v2-fg-secondary tabular-nums">{t.resetBody({ pulls: formatCount(run.total) })}</p>
         <div className="flex justify-end gap-2">
-          <Button onClick={simulator.cancelReset}>취소</Button>
+          <Button onClick={simulator.cancelReset}>{t.cancel}</Button>
           <Button variant="danger" onClick={simulator.confirmReset}>
-            초기화
+            {t.reset}
           </Button>
         </div>
       </Dialog>

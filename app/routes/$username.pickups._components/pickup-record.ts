@@ -1,4 +1,6 @@
-import { pickupGroupTypeLocale } from "~/locales/ko";
+import type { GameTextLanguage } from "~/lib/game-text";
+import type { SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
 
 // The delete action answers with this code when the record could not be deleted, so the card can say so.
 export const DELETE_FAILED = "pickup_history.delete_failed";
@@ -8,12 +10,14 @@ export const SAVE_FAILED = "pickup_history.save_failed";
 export type PickupStudent = {
   uid: string;
   name: string;
+  // Set where the name is not in the language of the page.
+  nameLanguage?: GameTextLanguage;
   pickup: boolean;
   tier: number;
 };
 
-export function getPickupTypeLabel(type: string): string {
-  return pickupGroupTypeLocale[type] ?? "픽업 모집";
+export function getPickupTypeLabel(type: string, language: SiteLanguage = "ko"): string {
+  return gameTerms[language].pickupGroupType[type] ?? (language === "ko" ? "픽업 모집" : "Pick-Up Recruitment");
 }
 
 export function formatCount(value: number): string {

@@ -1,8 +1,10 @@
 import type { PyroxenePickupChance } from "~/domain/pyroxene-planner";
 import type { PyroxeneScheduleItem } from "~/domain/pyroxene-schedule";
+import { PYROXENE_PICKUP_CHANCE_ENGLISH } from "~/domain/pyroxene-text";
 import { getFreeRecruitmentPulls } from "~/domain/pyroxene-timeline";
 import { getRecruitmentChargeScope, RECRUITMENT_PERK_TEN_PULL_THRESHOLDS } from "~/domain/recruitment-cost";
 import dayjs from "~/lib/dayjs";
+import type { SiteLanguage } from "~/lib/site-language";
 
 export const PYROXENE_PICKUP_CHANCE_OPTIONS = [
   {
@@ -29,10 +31,15 @@ export const PYROXENE_PICKUP_CHANCE_OPTIONS = [
 const DEPRECATED_PYROXENE_PICKUP_CHANCES: readonly PyroxenePickupChance[] = ["average"];
 
 /** The basis options to offer, given the bases currently in use (a deprecated one stays only while in use). */
-export function getOfferedPickupChanceOptions(inUse: readonly (PyroxenePickupChance | null | undefined)[]) {
-  return PYROXENE_PICKUP_CHANCE_OPTIONS.filter(
+export function getOfferedPickupChanceOptions(
+  inUse: readonly (PyroxenePickupChance | null | undefined)[],
+  language: SiteLanguage = "ko",
+) {
+  const offered = PYROXENE_PICKUP_CHANCE_OPTIONS.filter(
     ({ value }) => !DEPRECATED_PYROXENE_PICKUP_CHANCES.includes(value) || inUse.includes(value),
   );
+  if (language === "ko") return offered;
+  return offered.map(({ value }) => ({ value, ...PYROXENE_PICKUP_CHANCE_ENGLISH[value] }));
 }
 
 export type PyroxeneRecruitmentRule =
@@ -47,11 +54,6 @@ export type PyroxeneCalculationAssumptions = {
   showsRange: boolean;
   recruitmentPerks: boolean;
   freeRecruitment: boolean;
-};
-
-export type PyroxeneAssumptionItem = {
-  id: "rule" | "goal";
-  label: string;
 };
 
 export function buildPyroxeneCalculationAssumptions(
@@ -107,20 +109,10 @@ export function buildPyroxeneCalculationAssumptions(
   };
 }
 
-export function getPyroxeneRuleLabel(rule: PyroxeneRecruitmentRule): string | null {
+export function getPyroxeneRuleLabel(rule: PyroxeneRecruitmentRule, language: SiteLanguage = "ko"): string | null {
   if (rule.kind === "none") return null;
+  if (language === "en") return rule.kind === "legacy" ? "Before Recruitment Rework" : "After Recruitment Rework";
   return rule.kind === "legacy" ? "모집 개편 전 규칙" : "모집 개편 반영";
-}
-
-export function buildPyroxeneAssumptionItems(assumptions: PyroxeneCalculationAssumptions): PyroxeneAssumptionItem[] {
-  const items: PyroxeneAssumptionItem[] = [];
-  const ruleLabel = getPyroxeneRuleLabel(assumptions.recruitmentRule);
-  if (ruleLabel) items.push({ id: "rule", label: ruleLabel });
-  const pickupChanceLabel =
-    PYROXENE_PICKUP_CHANCE_OPTIONS.find(({ value }) => value === assumptions.pickupChance)?.label ??
-    PYROXENE_PICKUP_CHANCE_OPTIONS[0].label;
-  items.push({ id: "goal", label: `계산 기준: ${pickupChanceLabel}` });
-  return items;
 }
 
 export { RECRUITMENT_PERK_TEN_PULL_THRESHOLDS };

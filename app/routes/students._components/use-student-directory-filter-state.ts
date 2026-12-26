@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { StudentDirectoryFilterState } from "~/domain/student-directory";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
 import {
   normalizeStudentDirectoryFilterState,
@@ -13,6 +14,7 @@ export function useStudentDirectoryFilterState(
   initialState: StudentDirectoryFilterState,
   students: StudentDirectoryStudent[],
   loaded: boolean,
+  language: SiteLanguage,
 ) {
   const [state, setState] = useState(() => normalizeStudentDirectoryFilterState(initialState, students));
   const stateRef = useRef(state);
@@ -33,12 +35,12 @@ export function useStudentDirectoryFilterState(
       stateRef.current = next;
       const serialized = serializeStudentDirectoryFilterStateCookie(next, students);
       if (serialized && serialized !== serializedRef.current) {
-        writeStudentDirectoryFilterStateCookie(cookieName, next, students);
+        writeStudentDirectoryFilterStateCookie(cookieName, next, students, language);
         serializedRef.current = serialized;
       }
       setState(next);
     },
-    [cookieName, students],
+    [cookieName, students, language],
   );
   return [state, setPersistentState] as const;
 }

@@ -5,9 +5,10 @@ import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
 
 // The name that identifies one student in an accessible name: with the variant, so 아루 and 아루(드레스) differ.
-function fullStudentName(rawName: string): string {
+function fullStudentName(rawName: string, language: SiteLanguage): string {
   const { name, variant } = splitVisibleStudentName(rawName);
-  return variant ? `${name}(${variant})` : name;
+  if (!variant) return name;
+  return language === "en" ? `${name} (${variant})` : `${name}(${variant})`;
 }
 
 import { TierInput } from "~/components/v2/features/students/TierInput";
@@ -19,14 +20,19 @@ import {
   type NumberInputFlowNavigationInputProps,
   useNumberInputFlowNavigation,
 } from "~/components/v2/primitives/use-number-input-flow-navigation";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   isStudentGrowthFieldApplicable,
   STUDENT_GROWTH_EDIT_RANGES,
   type StudentGrowthEditError,
   type StudentGrowthEditField,
   type StudentGrowthEditValues,
+  studentGrowthFieldLabel,
 } from "~/domain/student-growth-edit";
+import { getCurrentExSkillMaxLevel } from "~/domain/student-skill-configuration";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 import { equipmentImageUrl } from "~/models/assets";
 import {
   type GrowthBaseline,
@@ -43,6 +49,9 @@ import {
   type GrowthGroup,
   type GrowthWidthMode,
   getGrowthCellWidthRem,
+  getGrowthGroupLabel,
+  getGrowthHeaderLabel,
+  getGrowthTabLabel,
   VIEW_GROUPS,
   VIEW_TABS,
 } from "./growth-layout";
@@ -137,6 +146,8 @@ export function StudentGrowthTable({
   onValueChange,
   getDetailHref,
 }: GrowthTableProps) {
+  const language = useSiteLanguage();
+  const t = studentsMessages[language];
   const { getInputProps } = useNumberInputFlowNavigation();
   const tabs = mode === "edit" ? EDIT_TABS : VIEW_TABS;
   const tab = tabs.find((candidate) => candidate.key === activeTab) ?? tabs[0];
@@ -204,7 +215,7 @@ export function StudentGrowthTable({
   const table = (
     <table
       ref={tableRef}
-      aria-label={mode === "edit" ? "모집한 학생 성장 상태 편집" : "모집한 학생 성장 상태"}
+      aria-label={mode === "edit" ? t.tableEditLabel : t.tableLabel}
       className="w-max min-w-full border-separate border-spacing-0 text-sm"
     >
       <thead ref={headRef} className="text-xs">
@@ -216,7 +227,7 @@ export function StudentGrowthTable({
               style={widthStyle(studentColumnRem)}
               className="sticky top-0 left-0 z-30 bg-v2-surface pr-3 pb-1.5 pl-v2-block-p text-left align-bottom font-semibold text-v2-fg-secondary"
             >
-              학생
+              {t.studentColumn}
             </th>
             {groups.map((group) => (
               <th
@@ -228,7 +239,11 @@ export function StudentGrowthTable({
                 )}
               >
                 <span className="block border-b border-v2-divider pb-1 leading-4">
-                  {group.labelHidden ? <span className="sr-only">{group.label}</span> : group.label}
+                  {group.labelHidden ? (
+                    <span className="sr-only">{getGrowthGroupLabel(group.label, language)}</span>
+                  ) : (
+                    getGrowthGroupLabel(group.label, language)
+                  )}
                 </span>
               </th>
             ))}
@@ -242,7 +257,7 @@ export function StudentGrowthTable({
               style={{ ...widthStyle(studentColumnRem), top: headStyle?.top }}
               className="sticky left-0 z-30 h-8 bg-v2-surface pr-2 pl-v2-block-p text-left align-bottom font-semibold text-v2-fg-secondary"
             >
-              학생
+              {t.studentColumn}
             </th>
           ) : null}
           {groups.map((group) => (
@@ -262,8 +277,9 @@ export function StudentGrowthTable({
                 style={{ ...columnsStyle(group, widthMode, fillColumns), ...rowLabelPadding(group) }}
               >
                 {group.headers.map((header) => (
-                  <span key={header} className="truncate">
-                    {header}
+                  // An English column name may take two lines, such as "Unique Item".
+                  <span key={header} className={language === "en" ? "leading-3" : "truncate"}>
+                    {getGrowthHeaderLabel(header, language)}
                   </span>
                 ))}
               </span>
@@ -324,7 +340,7 @@ export function StudentGrowthTable({
                   <Link
                     to={getDetailHref(row.uid)}
                     prefetch="intent"
-                    aria-label={`${fullStudentName(row.name)} 학생부`}
+                    aria-label={t.studentProfile({ name: fullStudentName(row.name, language) })}
                     {...getV2LinkTransitionProps("forward")}
                     className={cn(
                       "inline-flex size-6 items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
@@ -347,7 +363,7 @@ export function StudentGrowthTable({
       {stacked ? (
         <div
           role="tablist"
-          aria-label="성장 상태 묶음"
+          aria-label={t.growthGroups}
           style={{ top: `${toolbarOffset}px`, height: `${tabsHeightRem}rem` }}
           className="sticky z-20 -mx-[var(--v2-gutter)] flex items-center bg-v2-canvas px-[var(--v2-gutter)]"
         >
@@ -367,7 +383,7 @@ export function StudentGrowthTable({
                   v2FocusRing,
                 )}
               >
-                {candidate.label}
+                {getGrowthTabLabel(candidate, language)}
               </button>
             ))}
           </div>
@@ -397,12 +413,14 @@ function StudentIdentity({
   stacked: boolean;
   compact: boolean;
 }) {
+  const language = useSiteLanguage();
   const { name, variant } = splitVisibleStudentName(row.name);
   const thumb = (
     <StudentThumb
       studentUid={row.uid}
       name={name}
       variant={variant}
+      nameLanguage={row.nameLanguage}
       compact={!compact}
       fluid={compact}
       showCaption={false}
@@ -414,11 +432,16 @@ function StudentIdentity({
       {compact ? <span className="w-[1.875rem] shrink-0">{thumb}</span> : thumb}
       <span className="min-w-0 flex-1">
         <span className="flex min-w-0 items-center gap-1">
-          <span className="truncate text-sm font-semibold text-v2-fg">{name}</span>
-          {issues.length > 0 ? <RowIssueMark name={fullStudentName(row.name)} issues={issues} /> : null}
+          <span className="truncate text-sm font-semibold text-v2-fg" lang={row.nameLanguage}>
+            {name}
+          </span>
+          {issues.length > 0 ? <RowIssueMark name={fullStudentName(row.name, language)} issues={issues} /> : null}
         </span>
         {variant ? (
-          <span className={cn("block truncate text-xs font-normal text-v2-fg-tertiary", stacked && "text-[0.6875rem]")}>
+          <span
+            className={cn("block truncate text-xs font-normal text-v2-fg-tertiary", stacked && "text-[0.6875rem]")}
+            lang={row.nameLanguage}
+          >
             {variant}
           </span>
         ) : null}
@@ -430,6 +453,8 @@ function StudentIdentity({
 // The mark beside the name of a student whose row has a value that cannot be saved. The notice sits at the item, not at
 // the top of the screen. It opens on hover and focus, and on press for touch.
 function RowIssueMark({ name, issues }: { name: string; issues: readonly StudentGrowthEditError[] }) {
+  const language = useSiteLanguage();
+  const t = studentsMessages[language];
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const closeTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -447,7 +472,7 @@ function RowIssueMark({ name, issues }: { name: string; issues: readonly Student
       <button
         ref={triggerRef}
         type="button"
-        aria-label={`${name} 확인이 필요한 값 ${issues.length}개`}
+        aria-label={t.issueCount({ name, count: issues.length })}
         aria-haspopup="dialog"
         aria-expanded={open}
         onPointerEnter={() => {
@@ -464,7 +489,8 @@ function RowIssueMark({ name, issues }: { name: string; issues: readonly Student
       </button>
       <Popover
         open={open}
-        label={`${name} 확인이 필요한 값`}
+        label={t.issues({ name })}
+        lang={language}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         onPanelPointerEnter={cancelClose}
@@ -490,8 +516,10 @@ function isEntered(values: StudentGrowthEditValues): boolean {
   );
 }
 
-function maxMark(field: StudentGrowthEditField, value: number): ReactNode {
-  if (field === "skillEx" && value === 5) return "MAX";
+function maxMark(field: StudentGrowthEditField, value: number, exSkillMaxLevel?: number | null): ReactNode {
+  if (field === "skillEx" && exSkillMaxLevel != null && value === getCurrentExSkillMaxLevel(exSkillMaxLevel)) {
+    return "MAX";
+  }
   if ((field === "skillNormal" || field === "skillEnhanced" || field === "skillSub") && value === 10) return "MAX";
   return value;
 }
@@ -520,10 +548,10 @@ function ViewGroup({
         const applicable = isStudentGrowthFieldApplicable(field, row.student, values.tier);
         const value = values[field];
         let content: ReactNode;
-        if (!applicable) content = null;
+        if (!applicable && field !== "skillEx") content = null;
         else if (value === null) content = <span className="text-v2-fg-tertiary">–</span>;
         else if (field === "tier") content = <TierMark tier={value} />;
-        else content = maxMark(field, value);
+        else content = maxMark(field, value, row.student.exSkillMaxLevel);
         return (
           <span key={field} className="flex min-h-9 items-center justify-center tabular-nums">
             {content}
@@ -535,11 +563,14 @@ function ViewGroup({
 }
 
 function EquipmentViewCell({ row, slot, entered }: { row: GrowthRow; slot: 0 | 1 | 2; entered: boolean }) {
+  const t = studentsMessages[useSiteLanguage()];
   const equipment = row.equipment[slot];
   if (!equipment.available) return <span className="min-h-9" />;
   if (equipment.tier === null) {
     return (
-      <span className="flex min-h-9 items-center justify-center text-v2-fg-tertiary">{entered ? "미장착" : "–"}</span>
+      <span className="flex min-h-9 items-center justify-center text-v2-fg-tertiary">
+        {entered ? t.notEquipped : "–"}
+      </span>
     );
   }
   return (
@@ -584,6 +615,7 @@ function EditBox({
   getInputProps,
   onChange,
 }: EditBoxProps) {
+  const t = studentsMessages[useSiteLanguage()];
   const columns = group.rows[0].length;
   const gridStyle = columnsStyle(group, stacked ? "stacked" : "wide");
   const hints = Array.from({ length: columns }, (_, column) => {
@@ -593,10 +625,14 @@ function EditBox({
       const conflict = conflicts && cell.field in conflicts;
       const error = errors?.[cell.field];
       if (error)
-        return { tone: "error" as const, text: error.max != null ? `최대 ${error.max}` : "", message: error.message };
+        return {
+          tone: "error" as const,
+          text: error.max != null ? t.maximum({ value: error.max }) : "",
+          message: error.message,
+        };
       if (conflict) {
         const current = conflicts?.[cell.field];
-        return { tone: "conflict" as const, text: `지금 ${current ?? "–"}`, message: "" };
+        return { tone: "conflict" as const, text: t.now({ value: String(current ?? "–") }), message: "" };
       }
     }
     return null;
@@ -687,6 +723,7 @@ function EditSegment({
   getInputProps: EditBoxProps["getInputProps"];
   onChange: (field: StudentGrowthEditField, value: number | null) => void;
 }) {
+  const language = useSiteLanguage();
   const value = values[field];
   const range = STUDENT_GROWTH_EDIT_RANGES[field];
   const applicable = isStudentGrowthFieldApplicable(field, row.student, values.tier);
@@ -694,7 +731,7 @@ function EditSegment({
   const isWeaponOrAbility =
     field === "weaponLevel" || field === "abilityHp" || field === "abilityAtk" || field === "abilityHeal";
   const editable = applicable || (isWeaponOrAbility && value !== null && value > 0);
-  const name = fullStudentName(row.name);
+  const name = fullStudentName(row.name, language);
   if (!editable) {
     return <span aria-hidden="true" className="block min-h-7 bg-v2-inset" />;
   }
@@ -706,7 +743,7 @@ function EditSegment({
         ? "bg-v2-accent-subtle"
         : undefined;
   const flowProps = getInputProps({ disabled });
-  const label = `${name} ${range.label}`;
+  const label = studentsMessages[language].fieldLabel({ name, field: studentGrowthFieldLabel(field, language) });
   if (field === "tier") {
     return (
       <TierInput
@@ -729,6 +766,7 @@ function EditSegment({
       aria-invalid={error ? true : undefined}
       compact
       step={1}
+      max={field === "skillEx" ? (row.student.exSkillMaxLevel ?? undefined) : undefined}
       placeholder="–"
       value={value ?? ""}
       disabled={disabled}

@@ -13,6 +13,7 @@ import {
   type LoaderFunctionArgs,
   type MetaFunction,
   useFetcher,
+  useHref,
   useLoaderData,
 } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -46,6 +47,7 @@ import { V2Page } from "~/components/v2/layout/V2Page";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   guestPlannerHasImportableData,
   removeGuestPlannerApChargeException,
@@ -56,7 +58,10 @@ import {
   type GuestPyroxeneRecord,
   guestPyroxeneRecordToTimelineItems,
 } from "~/domain/guest-pyroxene-planner";
-import { sortPlannerStateTimelineRecords, withPyroxeneEventDataPatch } from "~/domain/planner-state";
+import {
+  sortPlannerStateTimelineRecords,
+  withPyroxeneEventDataPatch,
+} from "~/domain/planner-state";
 import { buildPyroxeneCalculationAssumptions } from "~/domain/pyroxene-assumptions";
 import {
   defaultPyroxenePlannerOptions,
@@ -70,7 +75,7 @@ import {
 } from "~/domain/pyroxene-planner-view";
 import { EMPTY_RECRUITMENT_STACKS, type RecruitmentStacks } from "~/domain/pyroxene-recruitment-goal";
 import { buildPlannerEventDataMap } from "~/domain/pyroxene-recruitment-plan-check";
-import { buildPyroxeneDisplayTimeline } from "~/domain/pyroxene-schedule";
+import { buildPyroxeneDisplayTimeline, getFavoritedPickupRecruitments } from "~/domain/pyroxene-schedule";
 import {
   collectedSourceKeyForEventReward,
   createOptimisticApPackageTimelineItems,
@@ -86,8 +91,11 @@ import { getPyroxenePlanEndDate, type PickupResources } from "~/domain/pyroxene-
 import dayjs from "~/lib/dayjs";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { getLogger } from "~/lib/observability.server";
-import { canonicalLink, socialMeta } from "~/lib/seo";
-import { isPlannerStateRevisionConflictError, PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/models/planner-state";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/pyroxene-planner/page";
+import { getUserFavoritedStudents } from "~/models/favorite-students";
+import { isPlannerStateRevisionConflictError } from "~/models/planner-state";
 import type { PyroxeneTimelineItem, PyroxeneTimelineRepeatType } from "~/models/pyroxene-planner";
 import {
   createAttendance,
@@ -104,12 +112,14 @@ import {
   upsertPyroxeneEventData,
 } from "~/models/pyroxene-planner";
 import {
+  completeRecruitmentResultWithStudents,
   deleteRecruitmentResult,
   getRecruitmentResultsByRecruitmentGroupUids,
-  setRecruitmentResultCompletion,
 } from "~/models/recruitment-result.server";
+import { loadPlannerNamer } from "~/views/planner-namer";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 import { loadPyroxenePlannerAccount } from "~/views/pyroxene-planner-account";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import { type ActionData, decodePyroxeneActionPayload } from "./utils.pyroxene._components/action-data";
 
 // recharts is large, so the chart loads apart from the planner's first bundle.
@@ -119,12 +129,17 @@ export const PYROXENE_GUEST_IMPORT_HREF = "/planner/import?from=pyroxene";
 
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
-  const selectedEventUid = new URL(request.url).searchParams.get("eventUid");
+  const url = new URL(request.url);
+  const selectedEventUid = url.searchParams.get("eventUid");
+  const { language } = parseSiteAddress(url.pathname);
+  const logger = getLogger(env, ctx, { route: "utils.pyroxene.loader" });
+  const namerPromise = loadPlannerNamer(env, language, (error) => logger.error("Failed to read planner names", error));
 
   // contents와 인증은 서로 무관하므로 병렬 실행
-  const [contents, currentUser] = await Promise.all([
-    getPyroxenePlannerContents(env, false, ctx),
+  const [contents, currentUser, { namesUnavailable }] = await Promise.all([
+    namerPromise.then(({ namer }) => getPyroxenePlannerContents(env, false, ctx, namer)),
     getActiveSensei(env, request),
+    namerPromise,
   ]);
 
   if (!currentUser) {
@@ -147,11 +162,12 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       recruitedStudentUids: [],
       recruitmentOwnedSnapshot: undefined,
       collectedSourceKeys: [],
+      namesUnavailable,
     };
   }
 
   const account = await loadPyroxenePlannerAccount(env, currentUser.id, contents, ctx);
-  return { signedIn: true, contents, selectedEventUid, ...account };
+  return { signedIn: true, contents, selectedEventUid, namesUnavailable, ...account };
 };
 
 function preserveApChargeExceptions(
@@ -167,6 +183,31 @@ function preserveApChargeExceptions(
   };
 }
 
+/**
+ * The recruitment result a pickup completion writes: only the entry's pickups the account has as 관심 학생 count as
+ * recruited, and with none the completion is saved without students.
+ */
+async function resolvePickupCompletion(env: Env, userId: number, eventUid: string, ctx: ExecutionContext) {
+  const [contents, favoritedStudents] = await Promise.all([
+    getPyroxenePlannerContents(env, false, ctx),
+    getUserFavoritedStudents(env, userId, undefined, { ctx }),
+  ]);
+  const content = contents.find((content) => content.kind === "event" && content.uid === eventUid);
+  if (content?.kind !== "event" || !content.recruitmentGroupUid) {
+    throw new Error(`Cannot resolve recruitment group for pyroxene completion: eventUid=${eventUid}`);
+  }
+
+  const recruitedStudents = getFavoritedPickupRecruitments(
+    content,
+    favoritedStudents.map(({ contentId, studentId }) => ({ contentUid: contentId, studentUid: studentId })),
+  ).flatMap((recruitment) =>
+    recruitment.student
+      ? [{ studentUid: recruitment.student.uid, tier: recruitment.student.initialTier || 3, pickup: true }]
+      : [],
+  );
+  return { recruitmentGroupUid: content.recruitmentGroupUid, contentUid: eventUid, recruitedStudents };
+}
+
 export const action = async ({ request, context }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const logger = getLogger(env, ctx, { route: "utils.pyroxene.action" });
@@ -175,21 +216,21 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
     return { success: false };
   }
 
+  const t = messages[parseSiteAddress(new URL(request.url).pathname).language];
   let body: unknown;
   try {
     body = await request.json();
   } catch {
-    return data({ success: false, error: "요청 payload를 읽을 수 없어요" }, { status: 400 });
+    return data({ success: false, error: t.unreadableRequest }, { status: 400 });
   }
 
   let actionData: ActionData;
   try {
     actionData = decodePyroxeneActionPayload(body, request.method);
   } catch (error) {
-    return data(
-      { success: false, error: error instanceof Error ? error.message : "요청 payload가 올바르지 않아요" },
-      { status: 400 },
-    );
+    // The decoder names the field that failed in Korean; an English screen gets the general message.
+    const detail = t === messages.ko && error instanceof Error ? error.message : t.invalidRequest;
+    return data({ success: false, error: detail }, { status: 400 });
   }
 
   try {
@@ -199,6 +240,8 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           actionData.payload;
         const savedAt = new Date().toISOString();
         try {
+          // Resolve the completion before writing, so a failed lookup does not leave the new resources saved alone.
+          const completion = eventUid ? await resolvePickupCompletion(env, currentUser.id, eventUid, ctx) : null;
           const collectedSources =
             collectedSourceKeys?.length || uncollectedSourceKeys?.length
               ? { add: collectedSourceKeys ?? [], remove: uncollectedSourceKeys ?? [] }
@@ -209,32 +252,8 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
             recruitmentStacks ? { ...resources, recruitmentStacks } : resources,
             collectedSources ? { inputAt: savedAt, collectedSources } : { inputAt: savedAt },
           );
-          if (eventUid) {
-            const content = (await getPyroxenePlannerContents(env, false, ctx)).find(
-              (content) => content.kind === "event" && content.uid === eventUid,
-            );
-            if (content?.kind !== "event" || !content.recruitmentGroupUid) {
-              throw new Error(`Cannot resolve recruitment group for pyroxene completion: eventUid=${eventUid}`);
-            }
-
-            const recruitedStudents = content.recruitments.flatMap((recruitment) => {
-              if (!recruitment.pickup || !recruitment.student) return [];
-              return [
-                {
-                  studentUid: recruitment.student.uid,
-                  tier: recruitment.student.initialTier || 3,
-                  pickup: true,
-                },
-              ];
-            });
-            if (recruitedStudents.length === 0) {
-              throw new Error(`Cannot resolve pickup students for pyroxene completion: eventUid=${eventUid}`);
-            }
-
-            await setRecruitmentResultCompletion(env, currentUser.id, content.recruitmentGroupUid, true, {
-              contentUid: eventUid,
-              recruitedStudents,
-            });
+          if (completion) {
+            await completeRecruitmentResultWithStudents(env, currentUser.id, completion);
           }
         } catch (error) {
           logger.error("Failed to save pyroxene owned resources", error, {
@@ -245,7 +264,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           return data(
             {
               success: false,
-              error: revisionConflict ? PLANNER_STATE_REVISION_CONFLICT_MESSAGE : "보유 재화를 저장하지 못했어요",
+              error: revisionConflict ? t.revisionConflict : t.resourcesSaveFailed,
               ...(revisionConflict ? { revisionConflict: true } : {}),
             },
             { status: revisionConflict ? 409 : 500 },
@@ -371,7 +390,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           return data(
             {
               success: false,
-              error: revisionConflict ? PLANNER_STATE_REVISION_CONFLICT_MESSAGE : "받은 보상을 저장하지 못했어요",
+              error: revisionConflict ? t.revisionConflict : t.rewardsSaveFailed,
               ...(revisionConflict ? { revisionConflict: true } : {}),
             },
             { status: revisionConflict ? 409 : 500 },
@@ -405,10 +424,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
     }
   } catch (error) {
     if (isPlannerStateRevisionConflictError(error)) {
-      return data(
-        { success: false, error: PLANNER_STATE_REVISION_CONFLICT_MESSAGE, revisionConflict: true },
-        { status: 409 },
-      );
+      return data({ success: false, error: t.revisionConflict, revisionConflict: true }, { status: 409 });
     }
     logger.error("Failed to update pyroxene planner", error, {
       operation: actionData.intent,
@@ -435,14 +451,14 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
   return { success: true, analyticsSection: sectionByIntent[actionData.intent] };
 };
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "청휘석 플래너";
-  const description = "현재 보유 재화, 각종 수급 계획을 바탕으로 관심 학생 모집 시점의 재화 수량을 예상해보세요";
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { title, metaDescription: description } = messages[language];
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
-    canonicalLink(location.pathname),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
@@ -517,6 +533,8 @@ export default function PyroxenePlanner() {
   const loaderData = useLoaderData<typeof loader>();
   const { signedIn, contents } = loaderData;
   const { showSignIn } = useSignIn();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const guestPlanner = useGuestPlanner();
 
   const [initialDate, setInitialDate] = useState<Date | null>(
@@ -667,7 +685,7 @@ export default function PyroxenePlanner() {
     if (!ownedResourcesFetcher.data?.success) {
       setOwnedResourceSaveError(
         ownedResourcesFetcher.data?.error ??
-          (pendingSave.rewardsOnly ? "받은 보상을 저장하지 못했어요" : "보유 재화를 저장하지 못했어요"),
+          (pendingSave.rewardsOnly ? t.rewardsSaveFailed : t.resourcesSaveFailed),
       );
       return;
     }
@@ -676,7 +694,7 @@ export default function PyroxenePlanner() {
       section: pendingSave.rewardsOnly ? "source" : "owned_resources",
     });
     confirmOwnedResourceSave(pendingSave, ownedResourcesFetcher.data.savedAt);
-  }, [confirmOwnedResourceSave, ownedResourcesFetcher.data, ownedResourcesFetcher.state]);
+  }, [confirmOwnedResourceSave, ownedResourcesFetcher.data, ownedResourcesFetcher.state, t]);
 
   const trackGuestSave = (section: PyroxenePlanSavedSection) => (snapshot: { status: string }) => {
     if (isGuestSnapshotUsable(snapshot.status)) trackGoogleAnalyticsEvent("pyroxene_plan_saved", { section });
@@ -1154,6 +1172,7 @@ export default function PyroxenePlanner() {
         collectableSourceKeys: sourceSets.collectable,
         collectedSourceResources: sourceSets.rewards,
         markers,
+        language,
       }),
     [
       displayTimeline,
@@ -1164,6 +1183,7 @@ export default function PyroxenePlanner() {
       localCollectedSourceKeys,
       sourceSets,
       markers,
+      language,
     ],
   );
   const recruitedStudentUids = useMemo(
@@ -1171,8 +1191,8 @@ export default function PyroxenePlanner() {
     [loaderData.recruitedStudentUids],
   );
   const activePackages = useMemo(
-    () => getActivePyroxenePackages(scheduleItems, initialDate ?? new Date()),
-    [scheduleItems, initialDate],
+    () => getActivePyroxenePackages(scheduleItems, initialDate ?? new Date(), language),
+    [scheduleItems, initialDate, language],
   );
   const attendanceStart = useMemo(() => {
     const rewardDates = localTimelineItems
@@ -1241,50 +1261,50 @@ export default function PyroxenePlanner() {
       : null;
 
   const notice = timelineError ? (
-    <StatusNotice tone="danger">청휘석 계산에 실패했어요. 페이지를 새로고침해 주세요.</StatusNotice>
+    <StatusNotice tone="danger">{t.calculationFailed}</StatusNotice>
   ) : revisionConflictError ? (
     <StatusNotice tone="danger">{revisionConflictError}</StatusNotice>
   ) : ownedResourceSaveError ? (
     <StatusNotice tone="danger">{ownedResourceSaveError}</StatusNotice>
   ) : signedIn && hasGuestLegacyConflicts ? (
     <StatusNotice tone="warning" action={<ImportLink />}>
-      이전 화면과 이 화면에서 같은 항목을 다르게 바꾼 계획이 있어요. 내용을 확인하고 사용할 값을 선택해주세요.
+      {t.legacyConflict}
     </StatusNotice>
   ) : signedIn && hasGuestData ? (
     <StatusNotice tone="neutral" action={<ImportLink />}>
-      로그인하기 전에 입력한 데이터가 있어요. 계정에 저장된 내용과 비교해 사용할 데이터를 선택해주세요.
+      {t.guestData}
     </StatusNotice>
   ) : !signedIn && guestStatus === "memory" ? (
-    <StatusNotice tone="warning">이 브라우저에 저장하지 못했어요. 탭을 닫으면 입력한 내용이 사라져요.</StatusNotice>
+    <StatusNotice tone="warning">{t.memoryOnly}</StatusNotice>
   ) : !signedIn && guestStatus === "corrupt" ? (
     <StatusNotice
       tone="danger"
       action={
         <Button size="sm" variant="danger-subtle" onClick={guestPlanner.reset}>
-          저장된 데이터 초기화
+          {t.resetData}
         </Button>
       }
     >
-      저장된 데이터를 불러오지 못했어요.
+      {t.corrupt}
     </StatusNotice>
   ) : !signedIn && hasGuestLegacyConflicts ? (
     <StatusNotice tone="warning">
-      이전 화면과 이 화면에서 같은 항목을 다르게 바꾼 계획이 있어요. 덮어쓰지 않았으니 로그인 후 확인해주세요.
+      {t.guestLegacyConflict}
     </StatusNotice>
   ) : !signedIn && guestStatus === "conflict" ? (
-    <StatusNotice tone="warning">다른 탭에서 로그인하지 않은 상태의 플래너가 바뀌었어요.</StatusNotice>
+    <StatusNotice tone="warning">{t.otherTab}</StatusNotice>
   ) : !signedIn && guestStatus === "unavailable" ? (
-    <StatusNotice tone="danger">브라우저 플래너 저장소를 사용할 수 없어요.</StatusNotice>
+    <StatusNotice tone="danger">{t.storageUnavailable}</StatusNotice>
   ) : !signedIn ? (
     <StatusNotice
       tone="neutral"
       action={
         <Button size="sm" variant="primary" onClick={showSignIn}>
-          로그인
+          {t.signIn}
         </Button>
       }
     >
-      지금은 이 브라우저에만 저장돼요. 로그인하면 계정에 저장하고 다른 기기에서도 볼 수 있어요.
+      {t.browserOnly}
     </StatusNotice>
   ) : null;
 
@@ -1321,30 +1341,31 @@ export default function PyroxenePlanner() {
   return (
     <V2Page width="wide">
       <PageHeader
-        title="청휘석 플래너"
-        description="관심 학생을 모집하는 데 청휘석이 충분한지 미리 확인해요"
+        title={t.title}
+        description={t.description}
         trailing={
           signedIn ? (
             <span role="status" className="text-xs text-v2-fg-tertiary">
-              {saving ? "저장 중…" : null}
+              {saving ? t.saving : null}
             </span>
           ) : null
         }
       />
       <PageMain>
         <div className="@container flex flex-col gap-v2-block-gap">
+          {loaderData.namesUnavailable ? <NamesUnavailableNotice /> : null}
           {notice}
-          <section aria-label="청휘석 변화" className="rounded-lg bg-v2-surface p-3">
+          <section aria-label={t.balanceChange} className="rounded-lg bg-v2-surface p-3">
             <div className="mb-1 flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-              <h2 className="text-sm font-semibold text-v2-fg">청휘석 변화</h2>
+              <h2 className="text-sm font-semibold text-v2-fg">{t.balanceChange}</h2>
               <p className="flex items-center gap-3 text-xs text-v2-fg-secondary">
                 <span className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="h-0.5 w-4 rounded-full bg-v2-accent" />
-                  예상 잔액
+                  {t.expectedBalance}
                 </span>
                 <span className="inline-flex items-center gap-1.5">
                   <span aria-hidden="true" className="h-2.5 w-3 rounded-sm bg-v2-accent/15" />
-                  예상 범위 (80%)
+                  {t.expectedRange}
                 </span>
               </p>
             </div>
@@ -1365,6 +1386,7 @@ export default function PyroxenePlanner() {
             recruitedStudentUids={recruitedStudentUids}
             ownedSnapshot={loaderData.recruitmentOwnedSnapshot}
             canRecordCompletion={Boolean(signedIn)}
+            favoritesSaving={favoriteFetcher.state !== "idle"}
             recordEditLinks={recordEditLinks}
             eventHandlers={{
               onFavoriteChange: handleFavoriteChange,
@@ -1379,40 +1401,40 @@ export default function PyroxenePlanner() {
       <PageAside>
         <PanelSheet
           panelId={RESOURCES_DIALOG_PANEL}
-          title="보유 재화"
-          description={formatInputAt(initialDate)}
+          title={t.ownedResources}
+          description={formatInputAt(initialDate, language)}
           Icon={WalletIcon}
           headerAction={<OwnedResourcesHeaderAction onEdit={() => setResourcesDialogOpen(true)} />}
         >
           <OwnedResourceList values={ownedValues} />
         </PanelSheet>
-        <PanelSheet panelId="basis" title="계산 기준" Icon={ChartBarIcon} headerAction={methodButton}>
+        <PanelSheet panelId="basis" title={t.basis} Icon={ChartBarIcon} headerAction={methodButton}>
           {basisPanel}
         </PanelSheet>
-        <PanelSheet panelId="income" title="수급/소비 계획" Icon={ArrowTrendingUpIcon}>
+        <PanelSheet panelId="income" title={t.incomePlan} Icon={ArrowTrendingUpIcon}>
           {incomePanel}
         </PanelSheet>
         <AsideLinks
           items={[
-            { key: "futures", title: "미래시", Icon: CalendarIcon, to: "/futures" },
-            { key: "planner", title: "통합 플래너", Icon: Squares2X2Icon, to: "/planner" },
+            { key: "futures", title: t.futures, Icon: CalendarIcon, to: "/futures" },
+            { key: "planner", title: t.fullPlanner, Icon: Squares2X2Icon, to: "/planner" },
           ]}
         />
       </PageAside>
       <MobileActionBar
         panels={[
-          { panelId: RESOURCES_DIALOG_PANEL, title: "보유 재화", Icon: WalletIcon },
-          { panelId: PLAN_SHEET_PANEL_ID, title: "계획", Icon: AdjustmentsHorizontalIcon },
+          { panelId: RESOURCES_DIALOG_PANEL, title: t.ownedResources, Icon: WalletIcon },
+          { panelId: PLAN_SHEET_PANEL_ID, title: t.plan, Icon: AdjustmentsHorizontalIcon },
         ]}
       />
       <PlanSheet
-        title="계획"
+        title={t.plan}
         Icon={AdjustmentsHorizontalIcon}
         sections={[
-          { key: "basis", title: "계산 기준", Icon: ChartBarIcon, headerAction: methodButton, content: basisPanel },
+          { key: "basis", title: t.basis, Icon: ChartBarIcon, headerAction: methodButton, content: basisPanel },
           {
             key: "income",
-            title: "수급/소비 계획",
+            title: t.incomePlan,
             Icon: ArrowTrendingUpIcon,
             content: incomePanel,
           },
@@ -1420,8 +1442,8 @@ export default function PyroxenePlanner() {
       />
       <OwnedResourcesDialog
         open={resourcesDialogOpen}
-        title="보유 재화"
-        submitLabel="저장"
+        title={t.ownedResources}
+        submitLabel={t.save}
         initialValues={ownedValues}
         rewards={receivableRewards}
         initialReceived={localCollectedSourceKeys}
@@ -1459,12 +1481,13 @@ export default function PyroxenePlanner() {
 }
 
 function ImportLink() {
+  const t = messages[useSiteLanguage()];
   return (
     <a
-      href={PYROXENE_GUEST_IMPORT_HREF}
+      href={useHref(PYROXENE_GUEST_IMPORT_HREF)}
       className="text-sm font-medium text-v2-link underline-offset-2 hover:underline"
     >
-      내용 확인
+      {t.review}
     </a>
   );
 }

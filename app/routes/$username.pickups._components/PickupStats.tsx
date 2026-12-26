@@ -3,7 +3,9 @@ import { type ReactNode, type RefObject, useRef, useState } from "react";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pickup-records/pickup-stats";
 import { formatCount, formatRate } from "./pickup-record";
 
 type PickupStatsProps = {
@@ -35,6 +37,7 @@ function StatTile({
   labelAction?: ReactNode;
   valueAction?: ReactNode;
 }) {
+  const text = messages[useSiteLanguage()];
   return (
     <div className="min-w-0 rounded-lg bg-v2-surface p-v2-tile-p md:p-v2-block-p">
       <p className="flex items-center gap-1 text-xs whitespace-nowrap text-v2-fg-tertiary">
@@ -45,12 +48,12 @@ function StatTile({
         {value === null ? (
           <>
             <span aria-hidden="true">–</span>
-            <span className="sr-only">기록 없음</span>
+            <span className="sr-only">{text.noRecords}</span>
           </>
         ) : (
           <>
             {value}
-            <span className="ml-0.5 text-xs font-normal text-v2-fg-secondary">회</span>
+            {text.unit ? <span className="ml-0.5 text-xs font-normal text-v2-fg-secondary">{text.unit}</span> : null}
           </>
         )}
         {valueAction}
@@ -61,6 +64,7 @@ function StatTile({
 }
 
 function usePickupCountHelp() {
+  const text = messages[useSiteLanguage()];
   const labelButtonRef = useRef<HTMLButtonElement>(null);
   const valueButtonRef = useRef<HTMLButtonElement>(null);
   const [openFrom, setOpenFrom] = useState<RefObject<HTMLButtonElement | null> | null>(null);
@@ -68,7 +72,7 @@ function usePickupCountHelp() {
     <button
       ref={ref}
       type="button"
-      aria-label="★3 픽업 획득 수 설명"
+      aria-label={text.pickupHelp}
       aria-haspopup="dialog"
       aria-expanded={openFrom === ref}
       onClick={() => setOpenFrom((prev) => (prev === ref ? null : ref))}
@@ -88,17 +92,14 @@ function usePickupCountHelp() {
         {button(valueButtonRef, "ml-auto inline-flex md:hidden")}
         <Popover
           open={openFrom !== null}
-          label="★3 픽업 획득 수 설명"
+          label={text.pickupHelp}
           onClose={() => setOpenFrom(null)}
           returnFocusRef={openFrom ?? labelButtonRef}
           focusPanelIfNoFocusable
           className="w-[min(17.5rem,calc(100vw-2rem))] px-3.5 py-3 text-[0.8125rem] leading-normal font-normal text-v2-fg-secondary"
         >
-          <p className="mb-1 font-semibold text-v2-fg">★3 픽업 획득 수</p>
-          <p>
-            픽업으로 얻은 학생만 세어요. ‘픽업 외’로 고른 학생은 픽업 획득 수와 확률에서는 빠지고, ★3 획득 수와 확률에는
-            그대로 들어가요.
-          </p>
+          <p className="mb-1 font-semibold text-v2-fg">{text.pickupHelpTitle}</p>
+          <p>{text.pickupHelpBody}</p>
         </Popover>
       </>
     ),
@@ -107,25 +108,25 @@ function usePickupCountHelp() {
 
 function PickupCountTile({ value, rate }: { value: string | null; rate?: string }) {
   const { labelAction, valueAction } = usePickupCountHelp();
-  return (
-    <StatTile label="★3 픽업 획득 수" value={value} rate={rate} labelAction={labelAction} valueAction={valueAction} />
-  );
+  const text = messages[useSiteLanguage()];
+  return <StatTile label={text.pickup} value={value} rate={rate} labelAction={labelAction} valueAction={valueAction} />;
 }
 
 export default function PickupStats({ stats, recordCount, unavailableCount }: PickupStatsProps) {
   // Without a record there is nothing to total, so the tiles show a dash instead of a zero.
   const empty = recordCount === 0;
   const hasTrial = stats.trial > 0;
+  const text = messages[useSiteLanguage()];
 
   return (
     <section aria-labelledby="pickup-stats-title">
       <h2 id="pickup-stats-title" className="mb-2 text-base leading-[1.4] font-semibold text-v2-fg">
-        모집 통계
+        {text.title}
       </h2>
       <div className="grid grid-cols-3 gap-v2-block-gap">
-        <StatTile label="총 모집 횟수" value={empty ? null : formatCount(stats.trial)} />
+        <StatTile label={text.totalPulls} value={empty ? null : formatCount(stats.trial)} />
         <StatTile
-          label="★3 획득 수"
+          label={text.tier3}
           value={empty ? null : formatCount(stats.tier3Count)}
           rate={!empty && hasTrial ? formatRate(stats.tier3RateCount, stats.trial) : undefined}
         />
@@ -135,13 +136,9 @@ export default function PickupStats({ stats, recordCount, unavailableCount }: Pi
         />
       </div>
       <div className="mt-3 flex flex-col gap-1.5">
-        {stats.hasFesRecord ? (
-          <StatusNotice tone="neutral">페스 기간에 모집한 ★3 학생은 확률을 0.5배로 계산했어요.</StatusNotice>
-        ) : null}
+        {stats.hasFesRecord ? <StatusNotice tone="neutral">{text.fes}</StatusNotice> : null}
         {unavailableCount > 0 ? (
-          <StatusNotice tone="warning">
-            불러오지 못한 기록 {formatCount(unavailableCount)}건은 통계에 포함되지 않았어요.
-          </StatusNotice>
+          <StatusNotice tone="warning">{text.unavailable({ count: formatCount(unavailableCount) })}</StatusNotice>
         ) : null}
       </div>
     </section>

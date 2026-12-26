@@ -5,24 +5,30 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react
 import { Link, redirect, useFetcher, useLoaderData, useOutletContext, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { EventOverviewHero } from "~/components/v2/features/events/EventOverviewHero";
+import { ContentName } from "~/components/v2/features/futures/ContentName";
 import { RecruitmentStudentCard } from "~/components/v2/features/students/RecruitmentStudentCard";
 import { RecruitmentStudentCardRail } from "~/components/v2/features/students/RecruitmentStudentCardRail";
 import { AsideLinks, PageAside, PageMain, PanelSheet } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { type ContentNameSegments, contentNameForMeta } from "~/domain/english-content-name";
 import { groupEventRecruitments } from "~/domain/event-recruitment-groups";
 import { calendarDayDifference } from "~/domain/home-portal";
 import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
 import { getAvailableFreeRecruitmentPulls, RECRUITMENT_STACK_GUIDE_EVENT_UID } from "~/domain/recruitment-notice";
 import { getRecruitmentPeriodNoticeKind } from "~/domain/recruitment-period-notice";
-import { formatInstant, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { formatInstant, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { conjunctionParticle } from "~/lib/korean";
 import { captureServerError, getLogger } from "~/lib/observability.server";
-import { canonicalLink, DEFAULT_OPEN_GRAPH_IMAGE_URL, socialMeta } from "~/lib/seo";
+import { DEFAULT_OPEN_GRAPH_IMAGE_URL, localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { recruitmentLabelLocale, timelineContentTypeLocale } from "~/locales/ko";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/event-detail/overview";
 import { getNestedContentComments } from "~/models/content.server";
 import { getEventMetadata, getEventMinigameType } from "~/models/event-content";
 import {
@@ -44,6 +50,7 @@ import {
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 import type { TimelineContent } from "~/models/timeline-content";
 import { getDatedRecruitmentGroupTimelineContents, getTimelineContent } from "~/models/timeline-dates.server";
+import { readEnglishEventOverview } from "~/views/event-detail-english";
 import { EventOpinions } from "./events.$uid._components/EventOpinions";
 import type { EventLayoutContext } from "./events.$uid._components/event-screens";
 import { type EventShopPortalData, getEventShopPortalData } from "./events.$uid._components/event-shop-availability";
@@ -179,9 +186,21 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     };
   });
 
+  const english =
+    parseSiteAddress(new URL(request.url).pathname).language === "en"
+      ? await readEnglishEventOverview(env, content, siblingEvents, recruitmentsWithFavorites, ctx)
+      : null;
+
+  // The English site adds the language of a name that has no English, and the runs of a title.
+  const shownRecruitments: ((typeof recruitmentsWithFavorites)[number] & { studentNameLanguage?: GameTextLanguage })[] =
+    english ? (english.recruitments ?? []) : recruitmentsWithFavorites;
+  const shownSiblings: { uid: string; name: string; nameSegments?: ContentNameSegments }[] =
+    english?.siblings ?? siblingEvents.map((sibling) => ({ uid: sibling.uid, name: sibling.name }));
+
   return {
     eventContent: {
-      name: content.name,
+      name: english?.content.name ?? content.name,
+      ...(english ? { nameSegments: english.content.nameSegments } : {}),
       since: content.startAt,
       until: content.endAt,
       endless: content.endless,
@@ -189,8 +208,9 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       imageBlurhash: content.imageBlurhash,
       type: content.contentType,
       runType: content.runType,
+      confirmed: content.confirmed,
       recruitmentPeriod,
-      recruitments: recruitmentsWithFavorites,
+      recruitments: shownRecruitments,
       videos: content.videos,
     },
     freeRecruitmentPulls: getAvailableFreeRecruitmentPulls({
@@ -204,9 +224,10 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     allComments: commentResult.comments,
     commentsUnavailable: commentResult.unavailable,
     eventUid: timelineUid,
-    siblingEvents: siblingEvents.map((sibling) => ({ uid: sibling.uid, name: sibling.name })),
+    siblingEvents: shownSiblings,
     shopPortal,
-    recruitmentUnavailable,
+    // Without the English names of its students the recruitment has nothing to show.
+    recruitmentUnavailable: recruitmentUnavailable || english?.recruitments === null,
     minigameType,
     minigameUnavailable,
   };
@@ -232,17 +253,70 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
   return {};
 };
 
-export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
-  if (!data) return [{ title: "이벤트 정보 | 몰루로그" }];
-  const title = `${data.eventContent.name} - 이벤트 정보`;
-  const description = `블루 아카이브 "${data.eventContent.name}" 이벤트의 픽업, 보상 정보를 확인해보세요.`;
+const RUN_TYPE_TITLES: Record<SiteLanguage, Record<string, string>> = {
+  ko: { rerun: " 복각", permanent: " 상설화" },
+  en: { rerun: " Rerun", permanent: " Recap" },
+};
+
+type TitledEvent = Pick<
+  EventLoaderData["eventContent"],
+  "name" | "nameSegments" | "type" | "runType" | "since" | "confirmed"
+>;
+
+function englishTitleName({ name, nameSegments }: TitledEvent): string | null {
+  return nameSegments ? contentNameForMeta(nameSegments) : name.replace(/\s+/g, " ");
+}
+
+function englishMonth(instant: string): string {
+  return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "Asia/Seoul" }).format(
+    new Date(instant),
+  );
+}
+
+// A name repeats across runs (첫 개최, 복각, 상설화) and across recruitments ("픽업 모집"), so the run and the month
+// it starts in on the Korean server tell the pages apart in search results. A date still ahead and not announced is 예상,
+// so it does not read as an official schedule. A page of a recruitment alone is not an event.
+function eventPageTitle(event: TitledEvent, now: string, language: SiteLanguage): string {
+  const runType = RUN_TYPE_TITLES[language][event.runType ?? ""] ?? "";
+  const forecast = !event.confirmed && isInstantAfter(event.since, now);
+  const recruitmentOnly = event.type === "pickup";
+  if (language === "en") {
+    const month = `${forecast ? "Expected " : ""}${englishMonth(event.since)}`;
+    const page = `Blue Archive ${recruitmentOnly ? "Recruitment" : "Event"} Info`;
+    const name = englishTitleName(event);
+    return name ? `${name}${runType} (${month}) - ${page}` : `${page} (${month})`;
+  }
+  const month = formatInstant(event.since, { timeZone: "Asia/Seoul", format: "YYYY년 M월" });
+  return `${event.name.replace(/\s+/g, " ")}${runType}(${month}${forecast ? " 예상" : ""}) - 블루 아카이브 ${recruitmentOnly ? "모집" : "이벤트"} 정보`;
+}
+
+// The schedule is the Korean server's, and the description says so.
+function eventPageDescription(event: TitledEvent, now: string, language: SiteLanguage): string {
+  if (language !== "en") return `블루 아카이브 "${event.name}" 이벤트의 픽업, 보상 정보를 확인해보세요.`;
+  const month = englishMonth(event.since);
+  const schedule = !isInstantAfter(event.since, now)
+    ? `on the Korean server in ${month}`
+    : event.confirmed
+      ? `coming to the Korean server in ${month}`
+      : `expected on the Korean server in ${month}`;
+  const subject = event.type === "pickup" ? "recruitment" : "event";
+  const name = englishTitleName(event);
+  return `Pick-Ups and rewards for ${name ? `the Blue Archive ${subject} "${name}"` : `a Blue Archive ${subject}`}, ${schedule}.`;
+}
+
+export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  if (!data) return [{ title: `${messages[language].metaFallbackTitle} | ${SITE_NAMES[language]}` }];
+  const now = nowUtcIso();
+  const title = eventPageTitle(data.eventContent, now, language);
+  const description = eventPageDescription(data.eventContent, now, language);
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
     { property: "og:image", content: data.eventContent.imageUrl || DEFAULT_OPEN_GRAPH_IMAGE_URL },
     { name: "twitter:card", content: "summary_large_image" },
-    canonicalLink(location.pathname),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
@@ -254,6 +328,8 @@ export default function EventIndex() {
   const favoriteFetcher = useFetcher();
   const revalidator = useRevalidator();
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const now = nowUtcIso();
   const { eventContent } = data;
   const layout = useOutletContext<EventLayoutContext>();
@@ -279,7 +355,8 @@ export default function EventIndex() {
             imageUrl={eventContent.imageUrl}
             imageBlurhash={eventContent.imageBlurhash}
             name={eventContent.name}
-            typeLabel={timelineContentTypeLocale[eventContent.type]}
+            nameSegments={eventContent.nameSegments}
+            typeLabel={gameTerms[language].timelineContentType[eventContent.type]}
             period={layout.period}
             videos={eventContent.videos}
           />
@@ -300,37 +377,40 @@ export default function EventIndex() {
 
           {data.recruitmentUnavailable ? (
             <section data-region="recruit-students" aria-labelledby="recruit-title" className="flex flex-col gap-3">
-              <SectionTitle id="recruit-title">모집 학생</SectionTitle>
+              <SectionTitle id="recruit-title">{text.recruitStudents}</SectionTitle>
               <StatusNotice
                 tone="danger"
                 boxed
                 action={
                   <Button size="sm" onClick={() => revalidator.revalidate()}>
                     <ArrowPathIcon className="size-4" aria-hidden="true" />
-                    다시 시도
+                    {text.retry}
                   </Button>
                 }
               >
-                모집 정보를 불러오지 못했어요
+                {text.recruitmentFailed}
               </StatusNotice>
             </section>
           ) : !hasRecruitments ? (
             <section data-region="recruit-empty" aria-labelledby="recruit-title" className="flex flex-col gap-3">
-              <SectionTitle id="recruit-title">모집 학생</SectionTitle>
-              <p className="text-sm text-v2-fg-tertiary">이 이벤트에는 모집 학생이 없어요</p>
+              <SectionTitle id="recruit-title">{text.recruitStudents}</SectionTitle>
+              <p className="text-sm text-v2-fg-tertiary">{text.noRecruitStudents}</p>
             </section>
           ) : null}
 
           {!data.recruitmentUnavailable && recruitmentGroups.length > 0 ? (
             <section data-region="recruit-students" aria-labelledby="pickup-title" className="flex flex-col gap-3">
-              <SectionTitle id="pickup-title">픽업 대상 학생</SectionTitle>
+              <SectionTitle id="pickup-title">{text.pickupStudents}</SectionTitle>
               {facts}
               <div className="flex flex-col gap-3">
                 {recruitmentGroups.map((group, index) => (
                   <div key={`${group.since}-${group.until}`} className="flex flex-col gap-2">
                     {showRecruitmentDateLabels ? (
                       <h3 className="text-sm font-normal text-v2-fg-tertiary tabular-nums">
-                        {index + 1}차 픽업 · {formatInstant(group.since, { timeZone, format: "MM/DD" })}
+                        {text.pickupRoundBefore}
+                        {index + 1}
+                        {text.pickupRoundAfter}
+                        {formatInstant(group.since, { timeZone, format: "MM/DD" })}
                         {group.until ? ` ~ ${formatInstant(group.until, { timeZone, format: "MM/DD" })}` : ""}
                       </h3>
                     ) : null}
@@ -348,11 +428,9 @@ export default function EventIndex() {
 
           {!data.recruitmentUnavailable && limitedRecruitments.length > 0 ? (
             <section data-region="nonpickup-students" aria-labelledby="nonpickup-title" className="flex flex-col gap-3">
-              <SectionTitle id="nonpickup-title">픽업 외 모집 가능</SectionTitle>
+              <SectionTitle id="nonpickup-title">{text.nonPickupStudents}</SectionTitle>
               {recruitmentGroups.length === 0 ? facts : null}
-              <WarningNotice label="픽업 불가">
-                아래 학생은 ‘픽뚫’로만 모집할 수 있고, 모집 포인트(천장)로는 교환할 수 없어요
-              </WarningNotice>
+              <WarningNotice label={text.noPickupLabel}>{text.noPickupNotice}</WarningNotice>
               <RecruitmentCardList
                 recruitments={limitedRecruitments}
                 signedIn={data.signedIn}
@@ -364,6 +442,7 @@ export default function EventIndex() {
           <EventOpinions
             eventUid={data.eventUid}
             eventName={eventContent.name}
+            eventNameSegments={eventContent.nameSegments}
             isLive={false}
             initialComments={data.allComments}
             initialUnavailable={data.commentsUnavailable}
@@ -378,7 +457,7 @@ export default function EventIndex() {
       <PageAside>
         <OverviewMenu layout={layout} />
         {layout.events.length > 1 ? (
-          <PanelSheet panelId="events" title="이벤트 선택" Icon={ListBulletIcon}>
+          <PanelSheet panelId="events" title={text.selectEvent} Icon={ListBulletIcon}>
             <EventShopPicker events={layout.events} currentEventUid={data.eventUid} destination="overview" />
           </PanelSheet>
         ) : null}
@@ -389,8 +468,9 @@ export default function EventIndex() {
 
 // The other screens of the event, in place of the tabs the overview leaves out.
 function OverviewMenu({ layout }: { layout: EventLayoutContext }) {
+  const text = messages[useSiteLanguage()];
   return (
-    <nav aria-label="이벤트 메뉴">
+    <nav aria-label={text.eventMenu}>
       <AsideLinks
         items={layout.screens
           .filter(({ key }) => key !== "overview")
@@ -421,30 +501,14 @@ function SectionTitle({ id, children }: { id: string; children: ReactNode }) {
   );
 }
 
-const RECRUITMENT_METHODS = [
-  {
-    type: "archive",
-    label: "아카이브",
-    description:
-      "아래 학생 중 한 명을 지정하여 픽업 모집할 수 있어요. 대상 학생들은 이후 모집에서 등장하지 않아요. 모집 포인트(천장)는 만료되지 않고 무기한 유지돼요.",
-  },
-  {
-    type: "recollect",
-    label: "리콜렉트",
-    description:
-      "아래 학생 중 한 명을 지정하여 픽업 모집할 수 있어요. 대상 학생들은 이후 페스 모집에서 등장하지 않아요.",
-  },
-  {
-    type: "encore",
-    label: "앙코르",
-    description: "아래 학생 중 한 명을 지정하여 픽업 모집할 수 있어요. 대상 학생들은 이후 한정 픽업을 진행하지 않아요.",
-  },
-] as const;
+const RECRUITMENT_METHODS = ["archive", "recollect", "encore"] as const;
 
 const PREMIUM_DASH_DAYS = 28;
 
 // The recruitment conditions of the event. Each row shows only when it applies to the event.
 function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now: UtcIsoString; timeZone: string }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const { eventContent } = data;
   const period = eventContent.recruitmentPeriod;
   const premiumDash = period?.recruitmentType === "premium_dash";
@@ -456,7 +520,7 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
   };
   const periodKind = getRecruitmentPeriodNoticeKind(noticeContent, period, now);
   const recruitmentTypes = new Set<string>(eventContent.recruitments.map(({ recruitmentType }) => recruitmentType));
-  const methods = RECRUITMENT_METHODS.filter(({ type }) => recruitmentTypes.has(type));
+  const methods = RECRUITMENT_METHODS.filter((type) => recruitmentTypes.has(type));
   const fes = recruitmentTypes.has("fes");
   const formatDate = (instant: string) => formatInstant(instant, { timeZone, format: "MM/DD" });
 
@@ -467,11 +531,7 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
     const days = calendarDayDifference(period.endAt, eventContent.until, timeZone);
     periodNote = (
       <span className="text-xs text-v2-warning">
-        {days > 0
-          ? `이벤트보다 ${days}일 먼저 끝나요`
-          : days < 0
-            ? `이벤트보다 ${-days}일 늦게 끝나요`
-            : `이벤트와 시작일이 달라요`}
+        {days > 0 ? text.endsBefore({ days }) : days < 0 ? text.endsAfter({ days: -days }) : text.differentStart}
       </span>
     );
   }
@@ -480,14 +540,14 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
   if (period && !premiumDash) {
     rows.push({
       key: "period",
-      term: "모집 기간",
+      term: text.period,
       detail: (
         <>
           <span>
             <span className="tabular-nums">
               {formatDate(period.startAt)} ~ {period.endAt ? formatDate(period.endAt) : "—"}
             </span>
-            {periodEnded ? <span className="text-v2-fg-tertiary"> · 끝났어요</span> : null}
+            {periodEnded ? <span className="text-v2-fg-tertiary">{text.periodEnded}</span> : null}
           </span>
           {periodNote}
         </>
@@ -497,24 +557,24 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
   if (fes || methods.length > 0) {
     rows.push({
       key: "method",
-      term: "모집 방식",
+      term: text.method,
       detail: (
         <>
           {fes ? (
             <span className="inline-flex items-center gap-1.5">
-              <FactPill tone="accent">페스</FactPill>
-              <span className="text-[0.8125rem]">★3 확률 6%</span>
-              <HintChip
-                variant="info"
-                label="페스 모집"
-                description="★3 학생 모집 확률이 6%로 상승해요. 단, 픽업 확률은 유지돼요."
-              />
+              <FactPill tone="accent">{text.fes}</FactPill>
+              <span className="text-[0.8125rem]">{text.fesRate}</span>
+              <HintChip variant="info" label={text.fesTitle} description={text.fesDescription} />
             </span>
           ) : null}
           {methods.map((method) => (
-            <span key={method.type} className="inline-flex items-center gap-0.5">
-              <FactPill tone="neutral">{method.label}</FactPill>
-              <HintChip variant="info" label={`${method.label} 모집`} description={method.description} />
+            <span key={method} className="inline-flex items-center gap-0.5">
+              <FactPill tone="neutral">{text[method]}</FactPill>
+              <HintChip
+                variant="info"
+                label={text.methodTitle({ label: text[method] })}
+                description={text[`${method}Description`]}
+              />
             </span>
           ))}
         </>
@@ -524,18 +584,23 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
   if (data.freeRecruitmentPulls > 0) {
     rows.push({
       key: "free",
-      term: "무료 모집",
-      detail: <FactPill tone="perk">{data.freeRecruitmentPulls}회 무료</FactPill>,
+      term: text.freeRecruitment,
+      detail: (
+        <FactPill tone="perk">
+          {data.freeRecruitmentPulls}
+          {text.freePullsAfter({ count: data.freeRecruitmentPulls })}
+        </FactPill>
+      ),
     });
   }
   if (data.siblingEvents.length > 0) {
     const lastSibling = data.siblingEvents[data.siblingEvents.length - 1];
     rows.push({
       key: "shared-points",
-      term: "천장 공유",
+      term: text.sharedPoints,
       detail: (
         <span className="text-[0.8125rem]">
-          모집 포인트를{" "}
+          {text.sharedPointsBefore}
           {data.siblingEvents.map((sibling, index) => (
             <span key={sibling.uid}>
               {index > 0 ? ", " : null}
@@ -543,11 +608,12 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
                 to={`/events/${sibling.uid}`}
                 className="text-v2-accent underline decoration-transparent hover:decoration-current v2-interaction-transition"
               >
-                {sibling.name.replaceAll("\n", " ")}
+                <ContentName name={sibling.name} segments={sibling.nameSegments} singleLine />
               </Link>
             </span>
           ))}
-          {conjunctionParticle(lastSibling.name)} 같이 써요
+          {language === "ko" ? conjunctionParticle(lastSibling.name) : null}
+          {text.sharedPointsAfter}
         </span>
       ),
     });
@@ -555,15 +621,19 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
   if (period && premiumDash) {
     rows.push({
       key: "premium-dash",
-      term: "프리미엄 대시",
+      term: text.premiumDash,
       detail: (
         <span className="flex flex-col">
           {/* The window starts at the later of the event start and the player's first sign-up, which the page does
               not know, so it states the rule instead of one end date. */}
-          <span className="tabular-nums">{PREMIUM_DASH_DAYS}일간</span>
+          <span className="tabular-nums">
+            {PREMIUM_DASH_DAYS}
+            {text.daysAfter}
+          </span>
           <span className="mt-1 text-xs text-v2-fg-tertiary">
-            이벤트 시작일({formatInstant(eventContent.since, { timeZone, format: "MM/DD" })})과 블루 아카이브 최초
-            가입일 중 늦은 날부터
+            {text.premiumDashBefore}
+            {formatInstant(eventContent.since, { timeZone, format: "MM/DD" })}
+            {text.premiumDashAfter}
           </span>
         </span>
       ),
@@ -586,7 +656,7 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
       </dl>
       {/* The stack guide below the pickup students covers this rule for its event. */}
       {data.freeRecruitmentPulls > 0 && !showsRecruitmentStackGuide(data) ? (
-        <WarningNotice label="이월 불가">남은 무료 모집 횟수는 다음 모집으로 넘어가지 않아요</WarningNotice>
+        <WarningNotice label={text.noCarryOverLabel}>{text.noCarryOverNotice}</WarningNotice>
       ) : null}
     </div>
   );
@@ -625,6 +695,7 @@ function RecruitmentCardList({
   signedIn: boolean;
   onToggleFavorite: (favoriteKey: string, favorited: boolean) => void;
 }) {
+  const language = useSiteLanguage();
   return (
     <RecruitmentStudentCardRail className="-mx-4 md:mx-0" listClassName="px-4 md:px-0">
       {recruitments.map((recruitment) => (
@@ -633,7 +704,8 @@ function RecruitmentCardList({
             studentUid={recruitment.studentUid}
             favoriteKey={recruitment.favoriteKey}
             studentName={recruitment.studentName}
-            label={recruitmentLabelLocale(recruitment)}
+            nameLanguage={recruitment.studentNameLanguage}
+            label={gameTerms[language].recruitmentLabel(recruitment)}
             attackType={recruitment.student?.attackType}
             defenseType={recruitment.student?.defenseType}
             role={recruitment.student?.role}

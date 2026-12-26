@@ -10,10 +10,10 @@ import {
 import { buildCardGameView } from "~/domain/event-shop/card-game";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { isCardGamePlanSaveSubmission, isEventShopStateSubmission } from "~/lib/revalidation";
-import { socialMeta } from "~/lib/seo";
-import { cardGameLocale } from "~/locales/ko";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 import { getEventMetadata, getEventMinigameType } from "~/models/event-content";
 import CardGameScreen, { type CardGameScreenState } from "./events.$uid._components/CardGameScreen";
+import { eventScreenMeta } from "./events.$uid._components/event-screen-meta";
 
 // The shop calculator route above this one loads the card game data, the shop plan and the saved card game plan, and
 // shows its own "no shop information" screen first. This loader only decides whether the event has a card game.
@@ -33,10 +33,13 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   !isEventShopStateSubmission(args) && !isCardGamePlanSaveSubmission(args) && args.defaultShouldRevalidate;
 
-export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
-  const title = `${data?.eventName ?? "이벤트"} - ${cardGameLocale.pageTitle}`;
-  return [{ title: `${title} | 몰루로그` }, ...socialMeta({ title, pathname: location.pathname })];
-};
+export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =>
+  eventScreenMeta({
+    matches,
+    pathname: location.pathname,
+    koreanEventName: data?.eventName,
+    titles: { ko: cardGameMessages.ko.pageTitle, en: cardGameMessages.en.pageTitle },
+  });
 
 export default function EventCardGameRoute() {
   const { eventUid } = useLoaderData<typeof loader>();

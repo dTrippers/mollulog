@@ -5,7 +5,10 @@ import "../components/v2/layout/layout-test-polyfills";
 import { beforeEach, describe, expect, it } from "@jest/globals";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createRoutesStub, data } from "react-router";
+import { SiteLanguageProvider } from "~/contexts/SiteLanguageContext";
 import type { UtcIsoString } from "~/lib/date-time";
+import { matchesPickupEventSearch, type PickupEventOption } from "~/routes/$username.pickups._components/PickupEventPicker";
+import PickupHistoryImporter from "~/routes/$username.pickups._components/PickupHistoryImporter";
 import PickupHistoryList from "~/routes/$username.pickups._components/PickupHistoryList";
 import PickupStats from "~/routes/$username.pickups._components/PickupStats";
 import { installLayoutTestEnv } from "../components/v2/layout/layout-test-env";
@@ -113,5 +116,95 @@ describe("PickupHistoryList", () => {
     fireEvent.click(screen.getAllByRole("button", { name: "삭제" }).at(-1) as HTMLElement);
 
     await waitFor(() => expect(screen.getAllByText("모집 기록을 삭제하지 못했어요. 다시 시도해주세요.")).toHaveLength(1));
+  });
+});
+
+describe("the record screens in English", () => {
+  const HANGUL = /[가-힣]/;
+
+  it("writes the statistics in English", () => {
+    const { container } = render(
+      <SiteLanguageProvider value="en">
+        <PickupStats stats={{ ...stats, hasFesRecord: true }} recordCount={3} unavailableCount={2} />
+      </SiteLanguageProvider>,
+    );
+
+    expect(screen.getByText("Recruitment Statistics")).toBeTruthy();
+    expect(screen.getByText("Records that couldn't be loaded and are not in the statistics: 2")).toBeTruthy();
+    expect(container.textContent).not.toMatch(HANGUL);
+  });
+
+  it("marks what a user wrote and a name the game has only in another language", async () => {
+    const Stub = createRoutesStub([
+      {
+        path: "/@sensei/pickups",
+        HydrateFallback: () => null,
+        Component: () => (
+          <SiteLanguageProvider value="en">
+            <PickupHistoryList
+              username="sensei"
+              histories={
+                [
+                  history("a", since, {
+                    event: {
+                      events: [{ uid: "event-a", name: "夏の海", nameSegments: [{ value: "夏の海", language: "ja" }] }],
+                      eventImage: null,
+                      type: "pickup",
+                      since,
+                    },
+                    comment: { uid: "comment", body: "좋은 결과였어요", sensei: { username: "sensei" } },
+                  }),
+                ] as never
+              }
+              unavailableRecords={[]}
+              editable
+            />
+          </SiteLanguageProvider>
+        ),
+      },
+    ]);
+    render(<Stub initialEntries={["/@sensei/pickups"]} />);
+
+    expect((await screen.findByText("夏の海")).getAttribute("lang")).toBe("ja");
+    expect(screen.getByText("좋은 결과였어요").closest("[lang=ko]")).not.toBeNull();
+    expect(screen.getByRole("link", { name: "Add record" })).toBeTruthy();
+  });
+
+  it("finds an event by its English or Korean names, and keeps a spoiler hidden", () => {
+    const event: PickupEventOption = {
+      uid: "group",
+      name: "Summer Sea",
+      searchText: "여름 바다 미카",
+      type: "pickup",
+      since,
+      until: null,
+      isSpoiler: false,
+      eventImage: null,
+      recruitments: [{ student: { uid: "10131", name: "Mika" }, pickup: true }],
+    };
+    for (const query of ["summer", "MIKA", "여름", "미ㅋ"]) {
+      expect(matchesPickupEventSearch(event, query, [])).toBe(true);
+    }
+    expect(matchesPickupEventSearch(event, "winter", [])).toBe(false);
+    for (const query of ["summer", "여름"]) {
+      expect(matchesPickupEventSearch({ ...event, isSpoiler: true }, query, [])).toBe(false);
+    }
+  });
+
+  it("reads pasted data by the Korean names of the students", () => {
+    const imported: unknown[] = [];
+    render(
+      <SiteLanguageProvider value="en">
+        <PickupHistoryImporter
+          tier3Students={[{ uid: "10131", name: "Mika", koreanName: "미카" }]}
+          onClose={() => {}}
+          onImport={(result) => imported.push(result)}
+        />
+      </SiteLanguageProvider>,
+    );
+    fireEvent.change(screen.getByRole("textbox", { name: "External Data" }), { target: { value: "8 1 1 미카" } });
+    fireEvent.click(screen.getByRole("button", { name: "Fill in values" }));
+
+    expect(imported).toEqual([{ totalCount: 10, tier3Count: 1, tier3StudentIds: ["10131"] }]);
   });
 });

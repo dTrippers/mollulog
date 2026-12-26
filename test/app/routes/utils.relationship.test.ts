@@ -1,6 +1,4 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { createElement } from "react";
-import { renderToStaticMarkup } from "react-dom/server";
 
 const mockGetActiveSensei = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockRemoveRelationshipLevel = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -19,20 +17,22 @@ jest.mock("~/models/relationship-level", () => ({
   removeRelationshipLevel: mockRemoveRelationshipLevel,
   upsertRelationshipLevel: mockUpsertRelationshipLevel,
 }));
-jest.mock("~/models/resource", () => ({ getAllStudentsFavoriteItems: mockGetAllStudentsFavoriteItems }));
+jest.mock("~/models/resource", () => ({
+  COMMON_FAVORITE_ITEM_UIDS: [],
+  getAllStudentsFavoriteItems: mockGetAllStudentsFavoriteItems,
+}));
 jest.mock("~/models/student", () => ({
   getAllStudents: mockGetAllStudents,
 }));
 jest.mock("~/models/user-resource-inventory", () => ({ getUserResourceInventoryMap: mockGetUserResourceInventoryMap }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: () => logger }));
 
-import { STUDENT_STATE_STALE_MESSAGE, StaleStudentStateRequestError } from "~/domain/student-state-errors";
+import { StaleStudentStateRequestError } from "~/domain/student-state-errors";
 import {
   action,
   buildRelationshipSavePayload,
   hasSavedRelationshipState,
   loader,
-  RelationshipActionHeader,
   updateRelationshipStudentState,
 } from "~/routes/utils.relationship";
 
@@ -177,25 +177,6 @@ describe("utils.relationship action", () => {
     } as never);
 
     expect(result.students.map(({ uid }) => uid)).toEqual(["student-a", "student-b"]);
-  });
-});
-
-describe("RelationshipActionHeader stale state", () => {
-  it("shows the shared stale alert even when the calculator has no local save error", () => {
-    const markup = renderToStaticMarkup(
-      createElement(RelationshipActionHeader, {
-        student: { uid: "student-a", name: "Student A" },
-        saveState: "idle",
-        saveError: null,
-        saveSuccess: false,
-        staleWriteBlocked: true,
-        onRetry: null,
-      }),
-    );
-
-    expect(markup).toContain('role="alert"');
-    expect(markup).toContain(STUDENT_STATE_STALE_MESSAGE);
-    expect(markup).toContain("새로고침");
   });
 });
 

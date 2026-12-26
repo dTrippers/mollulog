@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 
 const mockGetStudentDetailData = jest.fn<(env: Env, uid: string) => Promise<unknown>>();
 const mockGetRecruitedStudents = jest.fn<() => Promise<unknown[]>>();
-const mockGetStudentSkillStepMaterials = jest.fn<(env: Env, uid: string) => Promise<unknown>>();
+const mockGetStudentSkillStepMaterials = jest.fn<(env: Env, uid: string, exSkillMaxLevel: number | null) => Promise<unknown>>();
 const mockAction = jest.fn<(body: unknown) => void>();
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
@@ -32,6 +32,7 @@ jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
 jest.mock("~/models/recruitment-pages.server", () => ({ readStudentRecruitmentPages: async () => [] }));
 jest.mock("~/models/recruitment", () => ({ getStudentRecruitmentGroupUids: async () => [] }));
 jest.mock("~/lib/ranks/stats", () => ({ fetchRaidStatisticsByStudent: async () => [] }));
+jest.mock("~/views/crawler-statistics", () => ({ loadCrawlerStudentStatistics: async () => null }));
 jest.mock("~/views/student-detail-content.server", () => ({
   getStudentDetailContent: async () => ({
     publishedSummary: null,
@@ -292,7 +293,7 @@ describe("the skill rows' 재료 on the student page", () => {
     await act(async () => {
       await router.navigate("/students/other");
     });
-    await waitFor(() => expect(mockGetStudentSkillStepMaterials).toHaveBeenCalledWith(expect.anything(), "other"));
+    await waitFor(() => expect(mockGetStudentSkillStepMaterials).toHaveBeenCalledWith(expect.anything(), "other", 5));
 
     const otherEx = await skillRow("EX 테스트 스킬");
     expect(materialsButton(otherEx).getAttribute("aria-expanded")).toBe("false");

@@ -5,7 +5,9 @@ import {
   ChevronDownIcon,
   ClipboardDocumentIcon,
   ExclamationTriangleIcon,
+  LockClosedIcon,
   QuestionMarkCircleIcon,
+  TicketIcon,
   UserCircleIcon,
   XCircleIcon,
   XMarkIcon,
@@ -28,6 +30,7 @@ import { Button } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useDisplayTimeZone, useIsDisplayTimeZoneResolved } from "~/contexts/TimeZoneProvider";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import {
   type ChatErrorCode,
@@ -36,11 +39,23 @@ import {
   chatAnswerCopyText,
   isChatMessageInterrupted,
 } from "~/domain/chat-conversation";
+import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
+import { type ChatQuota, chatQuotaState } from "~/domain/chat-quota";
 import { getContentScrollContainer } from "~/lib/content-scroll-restoration";
+import { formatInstant } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
 import { bossImageUrl } from "~/models/assets";
 import { AnswerBlocks, revealProps } from "./AnswerBlocks";
+import {
+  AnswerFeedbackButtons,
+  AnswerFeedbackDetail,
+  type AnswerFeedbackBinding,
+  answerActionClassName,
+  type ChatAnswerFeedbackState,
+} from "./AnswerFeedback";
+import { AnswerLinks } from "./AnswerLinks";
+import { ChatQuotaLine } from "./ChatQuotaLine";
 import {
   applyChatProgressEvent,
   canApplyChatResponse,
@@ -49,6 +64,7 @@ import {
   type LiveChatProgress,
   reconcileChatTurns,
   settledChatTurnState,
+  type ChatRunResult,
 } from "./chat-ui-state";
 import { scrollAnswerEndAboveComposer } from "./scroll-answer-end";
 
@@ -58,7 +74,7 @@ export type ChatAskHandlers = {
 };
 
 export type QuestionChatActionResult =
-  | { ok: true; result: QuestionRunResult; conversationUid: string; messageUid: string }
+  | { ok: true; result: ChatRunResult; conversationUid: string; messageUid: string }
   | { ok: false; code: ChatErrorCode; conversationUid?: string; messageUid?: string };
 
 export type QuestionTurn = {
@@ -73,9 +89,10 @@ export type QuestionTurn = {
     Extract<QuestionRunResult, { status: "answered" | "needs_clarification" | "insufficient_evidence" }>,
     "status" | "answer"
   >;
+  // What the stored message says about the answer's rating. The screen keeps the rating itself apart from the turn.
+  feedback?: ChatAnswerFeedback;
   failure?: ChatErrorCode;
   pending?: boolean;
-  waitingLonger?: boolean;
   interrupted?: boolean;
   localInFlight?: boolean;
   // The question was sent in this session: it rises in once.
@@ -99,6 +116,7 @@ type QuestionChatProps = {
   consentUnavailable: boolean;
   onConsent: (consented: boolean) => Promise<boolean>;
   onAsk: (input: ChatInput, handlers: ChatAskHandlers) => Promise<QuestionChatActionResult>;
+  answerFeedback: ChatAnswerFeedbackState;
   initialConversationUid: string | null;
   initialMessages: ChatMessage[];
   liveProgress?: LiveChatProgress & { messageUid: string; outcome?: QuestionChatActionResult };
@@ -106,12 +124,13 @@ type QuestionChatProps = {
   onConversationUid: (uid: string) => void;
   // Reports the screen's phase to the page, whose background light follows it.
   onPhaseChange?: (phase: ChatScreenPhase) => void;
+  quota: ChatQuota;
 };
 
 const PERSONAL_MODE_ID = "question-personal-mode";
 const CONSENT_UNAVAILABLE_COPY = "설정을 불러오지 못했어요. 잠시 후 다시 시도해 주세요.";
 
-type SuggestionPicture = "calendar" | "user" | { student: string } | { boss: string };
+type SuggestionPicture = "ticket" | "calendar" | "user" | { boss: string };
 
 // Each suggestion has its own tint (--h) and picture.
 const SUGGESTIONS: Array<{
@@ -121,14 +140,16 @@ const SUGGESTIONS: Array<{
   picture: SuggestionPicture;
   personal?: boolean;
 }> = [
-  { label: "일정", question: "다음 픽업 학생과 기간 알려 줘", hue: "sky", picture: "calendar" },
-  { label: "학생", question: "미카 EX 스킬 효과 정리해 줘", hue: "pink", picture: { student: "10059" } },
-  { label: "총력전", question: "이번 총력전 상위권은 누구를 많이 써?", hue: "amber", picture: { boss: "binah" } },
-  { label: "내 데이터", question: "내가 모집한 학생으로 신비 편성 추천해 줘", hue: "violet", picture: "user", personal: true },
+  { label: "모집", question: "다음 픽업 학생, 뽑는 게 좋을까?", hue: "pink", picture: "ticket" },
+  { label: "이벤트", question: "지금 하는 이벤트에서 어떤 보상부터 챙겨야 해?", hue: "sky", picture: "calendar" },
+  { label: "총력전", question: "총력전 호드에서 미카 없이 가장 높은 순위 편성은 뭐야?", hue: "amber", picture: { boss: "hod" } },
+  { label: "내 데이터", question: "내가 모집한 학생 중에 다음 총력전에 누구를 쓰면 좋을까?", hue: "violet", picture: "user", personal: true },
 ];
 
+export const SESSION_EXPIRED_COPY = "로그인이 만료됐어요. 다시 로그인한 뒤 질문해 주세요.";
 const ERROR_COPY: Record<ChatErrorCode | "question_too_long", string> = {
   rate_limited: "짧은 시간에 요청이 너무 많았어요.",
+  weekly_quota_exceeded: "이번 주 질문 횟수를 모두 사용했어요. 월요일 오전 4시(한국 시간)부터 다시 질문할 수 있어요.",
   service_unavailable: "지금은 AI 챗봇을 사용할 수 없어요.",
   provider_failure: "지금은 AI 챗봇을 사용할 수 없어요.",
   timeout: "답변하는 데 시간이 너무 오래 걸렸어요. 질문을 더 구체적으로 바꿔서 다시 시도해 주세요.",
@@ -140,7 +161,7 @@ const ERROR_COPY: Record<ChatErrorCode | "question_too_long", string> = {
     "내 데이터를 불러오지 못해 답하지 못했어요. 잠시 후 다시 시도하거나, ‘내 데이터 함께 보내기’를 끄고 질문해 주세요. 끄면 동의도 취소돼요.",
   snapshot_too_large:
     "내 데이터가 너무 많아 함께 보낼 수 없어요. ‘내 데이터 함께 보내기’를 끄고 질문해 주세요. 끄면 동의도 취소돼요.",
-  session_expired: "로그인이 만료됐어요. 다시 로그인한 뒤 질문해 주세요.",
+  session_expired: SESSION_EXPIRED_COPY,
   consent_required: "‘내 데이터 함께 보내기’에 대한 동의가 취소된 상태예요. 다시 켜서 동의한 뒤 질문해 주세요.",
   conversation_not_found: "대화를 찾을 수 없어요. 새 대화에서 다시 질문해 주세요.",
   conversation_busy: "이전 질문에 대한 답변을 기다리고 있어요. 답변이 끝난 뒤 다시 보내 주세요.",
@@ -152,6 +173,7 @@ const PROGRESS_TOOL_LABELS: Record<string, { working: string; complete: string }
   get_schedule: { working: "일정 확인 중", complete: "일정 확인" },
   find_students: { working: "학생 찾는 중", complete: "학생 찾기" },
   get_student: { working: "학생 정보 확인 중", complete: "학생 정보 확인" },
+  list_pickup_counts: { working: "학생 정보 확인 중", complete: "학생 정보 확인" },
   get_raid_stats: { working: "통계 확인 중", complete: "통계 확인" },
   search_knowledge: { working: "자료 찾는 중", complete: "자료 찾기" },
   get_knowledge: { working: "자료 확인 중", complete: "자료 확인" },
@@ -293,6 +315,9 @@ function AnswerDetails({
   result,
   reveal,
   n,
+  feedback,
+  onFeedbackFocusChange,
+  onFeedbackOpen,
 }: {
   result: Pick<
     Extract<QuestionRunResult, { status: "answered" | "needs_clarification" | "insufficient_evidence" }>,
@@ -300,6 +325,10 @@ function AnswerDetails({
   >;
   reveal: boolean;
   n: number;
+  // Absent where the answer cannot be rated.
+  feedback?: AnswerFeedbackBinding;
+  onFeedbackFocusChange: (focused: boolean) => void;
+  onFeedbackOpen: (panel: HTMLElement) => void;
 }) {
   const limitations = revealProps(reveal, n);
   const copy = revealProps(reveal, n + 1);
@@ -316,14 +345,20 @@ function AnswerDetails({
         </div>
       ) : null}
       <div style={copy.style} className={copy.className}>
-        <IconButton
-          icon={ClipboardDocumentIcon}
-          label="답변 복사"
-          onClick={() => {
-            void navigator.clipboard?.writeText(chatAnswerCopyText(result.answer)).catch(() => undefined);
-          }}
-          className="size-8 text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg"
-        />
+        <div className="flex items-center gap-0.5">
+          <IconButton
+            icon={ClipboardDocumentIcon}
+            label="답변 복사"
+            onClick={() => {
+              void navigator.clipboard?.writeText(chatAnswerCopyText(result.answer)).catch(() => undefined);
+            }}
+            className={answerActionClassName}
+          />
+          {feedback ? <AnswerFeedbackButtons feedback={feedback} /> : null}
+        </div>
+        {feedback ? (
+          <AnswerFeedbackDetail feedback={feedback} onFocusChange={onFeedbackFocusChange} onOpen={onFeedbackOpen} />
+        ) : null}
       </div>
     </div>
   );
@@ -346,18 +381,25 @@ function AnswerRow({ working = false, children }: { working?: boolean; children:
   );
 }
 
-function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => void }) {
+function AssistantTurn({
+  turn,
+  onRetry,
+  feedback,
+  onFeedbackFocusChange,
+  onFeedbackOpen,
+}: {
+  turn: QuestionTurn;
+  onRetry: () => void;
+  feedback?: AnswerFeedbackBinding;
+  onFeedbackFocusChange: (focused: boolean) => void;
+  onFeedbackOpen: (panel: HTMLElement) => void;
+}) {
   if (turn.pending) {
     return (
       <AnswerRow working>
         <div className={cn(statusRowClassName, "text-base")}>
           <span className="v2-chat-pulse bg-v2-ai-text bg-clip-text text-transparent">답변을 준비하고 있어요</span>
         </div>
-        {turn.waitingLonger ? (
-          <p className={cn("text-xs text-v2-fg-tertiary", indentClassName)}>
-            자료를 확인하고 있어요. 1분 가까이 걸릴 수 있어요.
-          </p>
-        ) : null}
         <ProgressStepList steps={turn.progress ?? []} activeProgressIds={turn.activeProgressIds} className="mt-1.5" />
       </AnswerRow>
     );
@@ -390,6 +432,7 @@ function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => v
         {turn.progress?.length ? <SourcesDisclosure steps={turn.progress} /> : null}
         <p className="mt-3 whitespace-pre-wrap break-keep text-sm leading-6 text-v2-fg">{ERROR_COPY[turn.failure]}</p>
         {turn.failure !== "budget_exhausted" &&
+        turn.failure !== "weekly_quota_exceeded" &&
         turn.failure !== "invalid_request" &&
         turn.failure !== "snapshot_too_large" &&
         turn.failure !== "session_expired" &&
@@ -412,6 +455,7 @@ function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => v
   }[result.status];
   const StatusIcon = status.Icon;
   const reveal = turn.reveal === true;
+  const hasSources = turn.progress?.some((step) => PROGRESS_TOOL_LABELS[step.toolName]) ?? false;
   return (
     <AnswerRow>
       {StatusIcon ? (
@@ -422,16 +466,28 @@ function AssistantTurn({ turn, onRetry }: { turn: QuestionTurn; onRetry: () => v
       ) : (
         <span className="sr-only">{status.label}</span>
       )}
-      {turn.progress?.length ? (
+      {turn.progress && hasSources ? (
         <SourcesDisclosure
           steps={turn.progress}
           className={StatusIcon ? undefined : indentClassName}
         />
       ) : null}
+      {/* Under 35rem the mark lies over the first row, so an answer without a first row leaves one free for it. */}
+      {StatusIcon || hasSources ? null : <div className="h-8 @min-[35rem]/page-available:hidden" />}
       <div className="mt-3">
         <AnswerBlocks blocks={result.answer.blocks} reveal={reveal} />
       </div>
-      <AnswerDetails result={result} reveal={reveal} n={result.answer.blocks.length} />
+      {result.answer.links ? (
+        <AnswerLinks links={result.answer.links} reveal={reveal} n={result.answer.blocks.length} />
+      ) : null}
+      <AnswerDetails
+        result={result}
+        reveal={reveal}
+        n={result.answer.blocks.length + (result.answer.links ? 1 : 0)}
+        feedback={feedback}
+        onFeedbackFocusChange={onFeedbackFocusChange}
+        onFeedbackOpen={onFeedbackOpen}
+      />
     </AnswerRow>
   );
 }
@@ -455,25 +511,26 @@ function toQuestionTurn(message: ChatMessage, loadedAt: Date, replaced?: Questio
     if (message.failureCode === null) throw new Error("Stored failed chat message is missing its failure code.");
     return { ...turn, failure: message.failureCode };
   }
-  if (message.answer) return { ...turn, result: { status: message.status, answer: message.answer } };
+  if (message.answer) {
+    return {
+      ...turn,
+      result: { status: message.status, answer: message.answer },
+      ...(message.feedback ? { feedback: message.feedback } : {}),
+    };
+  }
   return turn;
 }
+
+const SUGGESTION_ICONS = { ticket: TicketIcon, calendar: CalendarDaysIcon, user: UserCircleIcon };
 
 function SuggestionPictureView({ picture }: { picture: SuggestionPicture }) {
   const frame =
     "v2-chat-suggestion-pic grid size-10 shrink-0 place-items-center overflow-hidden rounded-[0.75rem] text-v2-fg @max-[35rem]/page-available:size-[2.125rem]";
-  if (picture === "calendar" || picture === "user") {
-    const Icon = picture === "calendar" ? CalendarDaysIcon : UserCircleIcon;
+  if (typeof picture === "string") {
+    const Icon = SUGGESTION_ICONS[picture];
     return (
       <span className={frame}>
         <Icon className="size-5" aria-hidden="true" />
-      </span>
-    );
-  }
-  if ("student" in picture) {
-    return (
-      <span className={frame}>
-        <StudentPortrait uid={picture.student} className="size-full object-cover" />
       </span>
     );
   }
@@ -490,14 +547,18 @@ export function QuestionChat({
   consentUnavailable,
   onConsent,
   onAsk,
+  answerFeedback,
   initialConversationUid,
   initialMessages,
   liveProgress,
   loadedAt,
   onConversationUid,
   onPhaseChange,
+  quota,
 }: QuestionChatProps) {
   const { stacked } = useV2Page();
+  const timeZone = useDisplayTimeZone();
+  const timeZoneResolved = useIsDisplayTimeZoneResolved();
   const navigation = useNavigation();
   const navigationRef = useRef(navigation);
   navigationRef.current = navigation;
@@ -515,7 +576,8 @@ export function QuestionChat({
   const [composerError, setComposerError] = useState<string | null>(null);
   const [announcement, setAnnouncement] = useState("");
   const [pending, setPending] = useState(false);
-  const [waitingLonger, setWaitingLonger] = useState(false);
+  // The answer whose rating panel has the focus. On a phone the composer steps aside while it does.
+  const [feedbackFocusUid, setFeedbackFocusUid] = useState<string | null>(null);
   const textareaRef = useRef<HTMLTextAreaElement>(null);
   const composerRef = useRef<HTMLDivElement>(null);
   const frameRef = useRef<HTMLDivElement>(null);
@@ -625,6 +687,9 @@ export function QuestionChat({
     };
   }, [latestTurnKey, composerHeight, keyboardBottomInset]);
 
+  const { attach: attachFeedback } = answerFeedback;
+  useEffect(() => attachFeedback(setAnnouncement), [attachFeedback]);
+
   useEffect(() => {
     mountedRef.current = true;
     return () => {
@@ -701,15 +766,6 @@ export function QuestionChat({
       window.visualViewport?.removeEventListener("scroll", updateKeyboardInset);
     };
   }, [stacked]);
-
-  useEffect(() => {
-    if (!pending) return;
-    const timer = window.setTimeout(() => {
-      setWaitingLonger(true);
-      setAnnouncement("자료를 확인하고 있어요. 1분 가까이 걸릴 수 있어요.");
-    }, 10_000);
-    return () => window.clearTimeout(timer);
-  }, [pending]);
 
   useEffect(() => {
     const id = scrollQuestionId.current;
@@ -790,9 +846,9 @@ export function QuestionChat({
 
     stopAnswerScroll.current?.();
     setComposerError(null);
-    setDraft("");
+    // A retry asks the stored question again and keeps what is typed for the next one.
+    if (!existingTurn) setDraft("");
     setPending(true);
-    setWaitingLonger(false);
     setAnnouncement("답변을 준비하고 있어요");
     const activePersonalMode = personalMode;
     const id = existingTurn?.id ?? crypto.randomUUID();
@@ -928,13 +984,17 @@ export function QuestionChat({
     } finally {
       if (isResponseActive()) {
         setPending(false);
-        setWaitingLonger(false);
       }
     }
   };
 
+  const exhausted = quota.limit !== null && chatQuotaState(quota.limit, quota.used).kind === "exhausted";
+  // While the last question is answered the composer waits as usual, and locks after it.
+  const locked = exhausted && !pending;
+  const resetsAt = formatInstant(quota.resetsAt, { timeZone, format: "MM/DD(dd) HH:mm" });
+
   const submitDraft = () => {
-    if (pending || !draft.trim()) return;
+    if (pending || exhausted || !draft.trim()) return;
     void submitQuestion(draft);
   };
 
@@ -960,10 +1020,11 @@ export function QuestionChat({
         <button
           key={suggestion.label}
           type="button"
+          disabled={exhausted}
           onClick={() => chooseSuggestion(suggestion)}
           style={{ "--h": `var(--v2-ai-hue-${suggestion.hue})` } as CSSProperties}
           className={cn(
-            "v2-chat-suggestion flex cursor-pointer items-center gap-3 px-3.5 py-3 text-left text-sm leading-5 break-keep text-v2-fg",
+            "v2-chat-suggestion flex cursor-pointer items-center gap-3 px-3.5 py-3 text-left text-sm leading-5 break-keep text-v2-fg disabled:cursor-not-allowed disabled:opacity-60",
             "@max-[35rem]/page-available:flex-col @max-[35rem]/page-available:items-start @max-[35rem]/page-available:gap-2 @max-[35rem]/page-available:p-3 @max-[35rem]/page-available:text-[0.8125rem] @max-[35rem]/page-available:leading-[1.125rem]",
             v2FocusRing,
           )}
@@ -1033,8 +1094,22 @@ export function QuestionChat({
                   </p>
                 ) : null}
                 <AssistantTurn
-                  turn={{ ...turn, waitingLonger }}
+                  turn={turn}
                   onRetry={() => void submitQuestion(turn.question, turn)}
+                  feedback={
+                    turn.result && turn.messageUid
+                      ? answerFeedback.bind(turn.messageUid, turn.feedback ?? null)
+                      : undefined
+                  }
+                  onFeedbackFocusChange={(focused) => {
+                    const uid = turn.messageUid ?? turn.id;
+                    setFeedbackFocusUid((current) => (focused ? uid : current === uid ? null : current));
+                  }}
+                  onFeedbackOpen={(panel) => {
+                    if (!composerRef.current) return;
+                    stopAnswerScroll.current?.();
+                    stopAnswerScroll.current = scrollAnswerEndAboveComposer(panel, composerRef.current);
+                  }}
                 />
               </article>
             );
@@ -1044,9 +1119,11 @@ export function QuestionChat({
 
       <div
         ref={composerRef}
+        data-page-bottom-bar=""
         style={keyboardBottomInset === null ? undefined : { bottom: `${keyboardBottomInset}px` }}
         className="v2-chat-composer z-10"
         data-covers={composerCovers}
+        data-feedback-focus={feedbackFocusUid !== null}
       >
         {/* biome-ignore lint/a11y/noStaticElementInteractions: the handlers only watch the focus of the controls inside. */}
         <div
@@ -1082,10 +1159,20 @@ export function QuestionChat({
                 }}
                 placeholder="궁금한 점을 입력해 주세요"
                 rows={2}
-                disabled={pending}
+                disabled={pending || exhausted}
                 aria-describedby="question-shortcut-help"
-                className="block max-h-[120px] min-h-12 w-full resize-none bg-transparent py-1 text-base leading-6 text-v2-fg outline-none placeholder:text-v2-fg-tertiary disabled:opacity-60 max-lg:min-h-16 max-lg:py-3"
+                className={cn(
+                  "max-h-[120px] min-h-12 w-full resize-none bg-transparent py-1 text-base leading-6 text-v2-fg outline-none placeholder:text-v2-fg-tertiary disabled:opacity-60 max-lg:min-h-16 max-lg:py-3",
+                  locked ? "hidden" : "block",
+                )}
               />
+              {/* In place of the input, so that the time does not read as typed text. */}
+              {locked ? (
+                <div className="flex min-h-10 min-w-0 flex-1 items-center gap-1.5 text-sm tabular-nums text-v2-fg-tertiary">
+                  <LockClosedIcon className="size-4 shrink-0" aria-hidden="true" />
+                  {timeZoneResolved ? `${resetsAt}부터 가능` : null}
+                </div>
+              ) : null}
               <span id="question-shortcut-help" className="sr-only">
                 Enter로 질문 보내기, Shift+Enter로 줄바꿈
               </span>
@@ -1112,7 +1199,7 @@ export function QuestionChat({
                   aria-label="질문 보내기"
                   title="질문 보내기"
                   onClick={submitDraft}
-                  disabled={pending || !draft.trim()}
+                  disabled={pending || exhausted || !draft.trim()}
                   className={cn(
                     "inline-flex size-9 shrink-0 cursor-pointer items-center justify-center rounded-full bg-v2-ai-user text-v2-on-media v2-interaction-transition hover:opacity-90",
                     "disabled:cursor-not-allowed disabled:bg-v2-inset disabled:bg-none disabled:text-v2-fg-disabled disabled:hover:opacity-100",
@@ -1130,6 +1217,7 @@ export function QuestionChat({
             </div>
           </div>
         </div>
+        <ChatQuotaLine quota={quota} />
         {isStart ? null : footnote}
       </div>
 

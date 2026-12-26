@@ -1,3 +1,4 @@
+import type { ContentNameSegments } from "~/domain/english-content-name";
 import type { EventImage } from "~/domain/event-image";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { Attack, Defense, Terrain } from "~/graphql/graphql";
@@ -12,7 +13,7 @@ export type FutureRaidView = {
   raidType: RaidType;
   seasonIndex?: number;
   boss: string;
-  /** The boss's Korean name, else its Japanese one; null with neither. */
+  /** The boss's Korean name, else its Japanese one; null with neither. The English site takes the English name. */
   name: string | null;
   terrain: Terrain;
   attackType: Attack | null;
@@ -28,6 +29,8 @@ export type FutureOpinionState = {
 export type FutureViewContent = {
   uid: string;
   name: string;
+  /** The runs of `name` on the English site, each with its own language. Korean titles have none. */
+  nameSegments?: ContentNameSegments;
   contentType: EventType | RaidType;
   runType: "first" | "rerun" | "permanent";
   since: UtcIsoString;
@@ -50,8 +53,6 @@ export type FutureViewContent = {
   opinion: FutureOpinionState | null;
   // Recruitment group result edit link for a content with completed students. Null otherwise.
   resultEditLink: string | null;
-  // The recruitment simulator of the content. Null when the simulator does not accept it, or the check failed.
-  simulatorLink: string | null;
   studentAnalysisFavoriteKey: string | null;
   pendingFavoriteKey: string | null;
 };

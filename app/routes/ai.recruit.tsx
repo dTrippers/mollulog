@@ -38,6 +38,7 @@ import type {
 } from "~/components/v2/features/recruit-recommendation/types";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
 import { AsideLinks, PageAside, PageMain, PageToolbar, PanelSheet, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
@@ -79,11 +80,11 @@ import {
 } from "./futures._components/favorited-counts";
 import { settleViewerState, useSettledValue, type ViewerLoaded } from "./futures._components/viewer-state";
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "모집 추천";
   const description = "목표에 맞춰 다가오는 픽업 학생의 모집 우선순위와 근거를 확인해보세요";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
@@ -451,7 +452,7 @@ export default function RecruitRecommendationPage() {
         now,
         timeZone,
       })
-        .map(getCautionText)
+        .map((specialCase) => getCautionText(specialCase))
         .find((text): text is string => text !== null) ?? null;
     return {
       uid: content.uid,

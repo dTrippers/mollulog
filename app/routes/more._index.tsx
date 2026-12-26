@@ -1,10 +1,9 @@
 import { ArrowPathIcon, ChevronRightIcon, HeartIcon, PlusIcon } from "@heroicons/react/16/solid";
-import { LightBulbIcon, MoonIcon, StarIcon } from "@heroicons/react/24/outline";
-import { type ComponentProps, type ReactNode, useEffect, useId, useState } from "react";
+import { LightBulbIcon, StarIcon } from "@heroicons/react/24/outline";
+import { type ReactNode, useEffect, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { Link, useLoaderData, useOutletContext, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { HaloModeIcon } from "~/components/media/HaloModeIcon";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
@@ -12,11 +11,10 @@ import {
   mobileNavigationSettingsAnchorId,
   useMobileNavigationSettingsArrival,
 } from "~/components/v2/layout/navigation/mobile-navigation-tutorial";
-import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "~/components/v2/layout/navigation/NavigationDotMark";
+import { NavigationDotMark } from "~/components/v2/layout/navigation/NavigationDotMark";
 import {
-  GUIDE_DESCRIPTION,
-  GUIDE_TITLE,
   getMoreNavigationSections,
+  localizedBadgeOverride,
   type MoreNavigationSection,
   type NavigationItem,
 } from "~/components/v2/layout/navigation/navigation-menu";
@@ -25,13 +23,11 @@ import { PageMain } from "~/components/v2/layout/PageMain";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { V2Page } from "~/components/v2/layout/V2Page";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
-import { IconButton } from "~/components/v2/primitives/IconButton";
 import { LiveDot } from "~/components/v2/primitives/LiveDot";
 import { Sheet } from "~/components/v2/primitives/Sheet";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
-import { TooltipBubble, useHoldTooltip } from "~/components/v2/primitives/Tooltip";
-import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   MOBILE_NAVIGATION_IDS,
   type MobileNavigationId,
@@ -39,10 +35,16 @@ import {
   normalizeMobileNavigationIds,
 } from "~/domain/mobile-navigation";
 import { applyMenuBadgeOverride, type NavigationDot } from "~/domain/navigation-menu-badges";
-import { trackGoogleAnalyticsEvent, trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
+import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
-import { canonicalLink, socialMeta } from "~/lib/seo";
+import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as guideMessages } from "~/messages/layout/guide";
+import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
+import { messages } from "~/messages/more/page";
 import { resourceImageUrl } from "~/models/assets";
 import type { RootOutletContext } from "~/root";
 import { getMoreViewData, type MoreAccount, type MoreSummary } from "~/views/more";
@@ -51,34 +53,39 @@ type MoreMenuItem = NavigationItem;
 type PinnableItem = NavigationItem & { mobileNavigationId: MobileNavigationId };
 
 const PYROXENE_IMAGE_URL = resourceImageUrl("currency", "2");
-const HALO_MODE_DESCRIPTION = "학생·이벤트 썸네일을 가려요";
 const PIN_SHEET_ID = "more-bottom-tab-pins";
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "더보기 | 몰루로그";
-  const description = "몰루로그의 메뉴, 프로필, 설정을 한곳에서 확인하세요.";
+/** The numbers on an English page are written the same way on the server and in every browser. */
+function formatNumber(value: number, language: SiteLanguage): string {
+  return value.toLocaleString(language === "en" ? "en-US" : undefined);
+}
+
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { documentTitle: title, description } = messages[language];
   return [
     { title },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
-    canonicalLink(location.pathname),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
   const sensei = await getActiveSensei(env, request);
-  return getMoreViewData(env, ctx, sensei);
+  return getMoreViewData(env, ctx, sensei, parseSiteAddress(new URL(request.url).pathname).language);
 };
 
 export default function MoreIndexPage() {
+  const language = useSiteLanguage();
   const { account, summary } = useLoaderData<typeof loader>();
-  const { darkMode, setDarkMode, mobileNavigationIds, setMobileNavigationIds, navigationBarContents, isAdmin } =
+  const { mobileNavigationIds, setMobileNavigationIds, navigationBarContents, isAdmin } =
     useOutletContext<RootOutletContext>();
-  const { haloMode, setHaloMode } = useHaloMode();
 
   const sections = orderMoreSections(
     getMoreNavigationSections({
+      language,
       pathname: "/more",
       upcomingEvent: navigationBarContents.upcomingEvent,
       hasOngoingRaid: navigationBarContents.hasOngoingRaid,
@@ -89,6 +96,7 @@ export default function MoreIndexPage() {
       menuBadgeOverrides: navigationBarContents.menuBadgeOverrides,
       isSignedIn: account !== null,
       isAdmin,
+      canUseChat: navigationBarContents.canUseChat,
       currentUsername: account?.username ?? null,
     }),
   );
@@ -97,35 +105,15 @@ export default function MoreIndexPage() {
   // When the summary fails, the coupon tile keeps the dot from the navigation's own coupon state.
   const hasUnconsumedCoupons = summary ? summary.availableCouponCount > 0 : navigationBarContents.hasUnconsumedCoupons;
 
-  const toggleDarkMode = () => {
-    const nextDarkMode = !darkMode;
-    void submitPreference({ darkMode: nextDarkMode }).catch(() => undefined);
-    setDarkMode(() => nextDarkMode);
-  };
-  const toggleHaloMode = () => {
-    const nextHaloMode = !haloMode;
-    void submitPreference({ haloMode: nextHaloMode }).catch(() => undefined);
-    setHaloMode(nextHaloMode);
-    trackGoogleAnalyticsEvent("halo_mode_toggled", { state: nextHaloMode ? "on" : "off", source: "more" });
-  };
-
-  const guideBadge = applyMenuBadgeOverride("guide", {}, navigationBarContents.menuBadgeOverrides?.guide);
+  const guideBadge = applyMenuBadgeOverride(
+    "guide",
+    {},
+    localizedBadgeOverride(navigationBarContents.menuBadgeOverrides?.guide, language),
+  );
 
   return (
     <V2Page width="reading">
-      <PageHeader
-        title="더보기"
-        readingWidth
-        trailingInline
-        trailing={
-          <DisplayModeButtons
-            darkMode={darkMode}
-            onToggleDarkMode={toggleDarkMode}
-            haloMode={haloMode}
-            onToggleHaloMode={toggleHaloMode}
-          />
-        }
-      />
+      <PageHeader title={navigationMenuMessages[language].menus.more.name} readingWidth />
       <PageMain>
         {/* From a 34rem body width the menus take three columns and show their labels, and the plan cards sit side by
             side. */}
@@ -146,7 +134,7 @@ export default function MoreIndexPage() {
             mobileNavigationIds={mobileNavigationIds}
             onApply={setMobileNavigationIds}
           />
-          <Settings items={settingsItems} signedIn={account !== null} />
+          {account ? <AccountMenus items={settingsItems} /> : null}
         </div>
       </PageMain>
     </V2Page>
@@ -184,80 +172,28 @@ function SectionHeading({ id, children }: { id: string; children: ReactNode }) {
 
 const groupHeadingClassName = "mx-0.5 mb-1.5 text-[0.8125rem] font-semibold text-v2-fg-tertiary";
 
-function BoldMoonIcon(props: ComponentProps<"svg">) {
-  return <MoonIcon strokeWidth={2} {...props} />;
-}
-
-function BoldHaloModeIcon({ className }: { className?: string }) {
-  return <HaloModeIcon strokeWidth={2} className={className} />;
-}
-
-function DisplayModeButtons({
-  darkMode,
-  onToggleDarkMode,
-  haloMode,
-  onToggleHaloMode,
-}: {
-  darkMode: boolean;
-  onToggleDarkMode: () => void;
-  haloMode: boolean;
-  onToggleHaloMode: () => void;
-}) {
-  const haloTooltip = useHoldTooltip<HTMLButtonElement>();
-  const haloDescriptionId = useId();
-  return (
-    <div className="flex items-center gap-0.5">
-      <IconButton
-        icon={BoldMoonIcon}
-        iconSize="md"
-        label="다크 모드"
-        pressed={darkMode}
-        className={darkMode ? undefined : "text-v2-fg-secondary"}
-        onClick={onToggleDarkMode}
-      />
-      <IconButton
-        {...haloTooltip.triggerProps}
-        icon={BoldHaloModeIcon}
-        iconSize="md"
-        label="헤일로 모드"
-        showTitle={false}
-        pressed={haloMode}
-        aria-describedby={haloDescriptionId}
-        className={cn(haloTooltip.triggerClassName, !haloMode && "text-v2-fg-secondary")}
-        onClick={onToggleHaloMode}
-      />
-      <span id={haloDescriptionId} className="sr-only">
-        {HALO_MODE_DESCRIPTION}
-      </span>
-      <TooltipBubble open={haloTooltip.open} anchorRef={haloTooltip.triggerRef} prefer="below" hiddenFromAssistiveTech>
-        <span className="block font-medium">헤일로 모드</span>
-        <span className="block">{HALO_MODE_DESCRIPTION}</span>
-      </TooltipBubble>
-    </div>
-  );
-}
-
 function SignInPrompt() {
   const { showSignIn } = useSignIn();
+  const t = messages[useSiteLanguage()];
   return (
     <section className="flex items-center gap-3 rounded-lg bg-v2-surface p-3.5">
       <SenseiAvatar profileStudentId={null} size="post" />
       <div className="min-w-0 flex-1">
-        <p className="text-sm font-semibold text-v2-fg">로그인 후 이용해 보세요</p>
-        <p className="mt-0.5 text-xs break-keep text-v2-fg-tertiary">
-          청휘석, 학생 성장, 인연 랭크 등 다양한 데이터를 관리할 수 있어요
-        </p>
+        <p className="text-sm font-semibold text-v2-fg">{t.signInTitle}</p>
+        <p className="mt-0.5 text-xs break-keep text-v2-fg-tertiary">{t.signInDescription}</p>
       </div>
       <Button variant="primary" onClick={showSignIn}>
-        로그인
+        {t.signIn}
       </Button>
     </section>
   );
 }
 
-// 몰루로그 활용 가이드 sits right below the sign-in prompt or the account summary, as a one-line surface row. The
+// 가이드 sits right below the sign-in prompt or the account summary, as a one-line surface row. The
 // description shares the line only from a 34rem body width.
 function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: NavigationDot }) {
+  const language = useSiteLanguage();
+  const guide = guideMessages[language];
   return (
     <Link
       to="/guide"
@@ -270,9 +206,9 @@ function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: Navigation
       <LightBulbIcon className="size-5 shrink-0 text-v2-accent" aria-hidden="true" />
       <span className="flex min-w-0 flex-1 items-center gap-x-2">
         <span className="flex shrink-0 items-center gap-x-1.5">
-          <span className="text-sm font-semibold text-v2-fg">{GUIDE_TITLE}</span>
+          <span className="text-sm font-semibold text-v2-fg">{navigationMenuMessages[language].menus.guide.name}</span>
           {badgeLabel ? (
-            badgeLabel === "진행중" ? (
+            badgeLabel === navigationMenuMessages[language].badges.ongoing ? (
               <LiveLabel />
             ) : (
               <span className="text-xs font-medium text-v2-fg-secondary">{badgeLabel}</span>
@@ -281,12 +217,12 @@ function GuideEntry({ badgeLabel, dot }: { badgeLabel?: string; dot?: Navigation
           {dot ? (
             <>
               <NavigationDotMark dot={dot} className="shrink-0" />
-              <span className="sr-only">, {NAVIGATION_DOT_LABELS[dot]}</span>
+              <span className="sr-only">, {navigationDotMessages[language][dot]}</span>
             </>
           ) : null}
         </span>
         <span className="hidden min-w-0 truncate text-xs text-v2-fg-tertiary @min-[34rem]/more:block">
-          {GUIDE_DESCRIPTION}
+          {guide.description}
         </span>
       </span>
       <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
@@ -303,6 +239,8 @@ function AccountSummary({
   summary: MoreSummary | null;
   hasUnconsumedCoupons: boolean;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const revalidator = useRevalidator();
   const retrying = revalidator.state !== "idle";
   return (
@@ -311,7 +249,7 @@ function AccountSummary({
         <SenseiAvatar profileStudentId={account.profileStudentId} size="account" />
         <p className="min-w-0 flex-1 truncate text-base font-semibold text-v2-fg">@{account.username}</p>
         <Link to={`/@${account.username}`} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-          내 프로필
+          {t.myProfile}
         </Link>
       </div>
       {summary ? null : (
@@ -325,29 +263,29 @@ function AccountSummary({
                 className={cn("size-3.5", retrying && "animate-spin motion-reduce:animate-none")}
                 aria-hidden="true"
               />
-              다시 시도
+              {t.retry}
             </Button>
           }
         >
-          내 정보를 불러오지 못했어요.
+          {t.summaryFailed}
         </StatusNotice>
       )}
       <div className="mt-3 grid grid-cols-3 gap-1.5">
         <SummaryTile
           to={`/@${account.username}/students`}
-          label="모집한 학생"
-          value={summary ? <Count value={summary.recruitedStudentCount} unit="명" /> : null}
+          label={t.recruitedStudents}
+          value={summary ? <Count value={summary.recruitedStudentCount} unit={t.studentUnit} /> : null}
         />
         <SummaryTile
           to={`/@${account.username}/pickups`}
-          label="모집 기록"
-          value={summary ? <Count value={summary.pickupHistoryCount} unit="건" /> : null}
+          label={t.pickupHistory}
+          value={summary ? <Count value={summary.pickupHistoryCount} unit={t.pickupHistoryUnit} /> : null}
         />
         <SummaryTile
           to="/coupons"
-          label="쿠폰"
+          label={t.coupons}
           dot={hasUnconsumedCoupons}
-          value={summary ? <Count value={summary.availableCouponCount} unit="개 사용 가능" /> : null}
+          value={summary ? <Count value={summary.availableCouponCount} unit={t.couponUnit} /> : null}
         />
       </div>
     </section>
@@ -355,10 +293,11 @@ function AccountSummary({
 }
 
 function Count({ value, unit }: { value: number; unit: string }) {
+  const language = useSiteLanguage();
   return (
     <>
-      <span className="tabular-nums">{value.toLocaleString()}</span>
-      <span className="ml-px text-[0.8125rem] font-medium text-v2-fg-secondary">{unit}</span>
+      <span className="tabular-nums">{formatNumber(value, language)}</span>
+      {unit ? <span className="ml-px text-[0.8125rem] font-medium text-v2-fg-secondary">{unit}</span> : null}
     </>
   );
 }
@@ -375,6 +314,7 @@ function SummaryTile({
   value: ReactNode | null;
   dot?: boolean;
 }) {
+  const language = useSiteLanguage();
   return (
     <Link
       to={to}
@@ -384,9 +324,9 @@ function SummaryTile({
       )}
     >
       <span className="flex min-w-0 items-center gap-1 text-xs text-v2-fg-tertiary">
-        <span className="truncate">{label}</span>
+        <span className={language === "ko" ? "truncate" : "leading-4"}>{label}</span>
         {dot ? <NavigationDotMark dot="account" className="shrink-0" /> : null}
-        {dot ? <span className="sr-only">, {NAVIGATION_DOT_LABELS.account}</span> : null}
+        {dot ? <span className="sr-only">, {navigationDotMessages[language].account}</span> : null}
       </span>
       <span className="mt-0.5 min-h-7 text-lg font-semibold text-v2-fg">{value}</span>
     </Link>
@@ -394,9 +334,10 @@ function SummaryTile({
 }
 
 function MyPlans({ summary }: { summary: MoreSummary | null }) {
+  const t = messages[useSiteLanguage()];
   return (
     <section aria-labelledby="more-my-plans">
-      <SectionHeading id="more-my-plans">내 계획</SectionHeading>
+      <SectionHeading id="more-my-plans">{t.myPlans}</SectionHeading>
       <div className="grid gap-2 @min-[34rem]/more:grid-cols-2">
         <PyroxenePlanCard summary={summary} />
         <RelationshipPlanCard summary={summary} />
@@ -421,20 +362,22 @@ function PlanCardHeader({ title, badge, meta }: { title: string; badge?: ReactNo
 }
 
 function PyroxenePlanCard({ summary }: { summary: MoreSummary | null }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const pyroxene = summary?.pyroxene ?? null;
   const nextStudents = pyroxene?.nextStudents ?? [];
   const scheduleLabel = pyroxene?.nextTimelineLabel ?? null;
 
   return (
     <Link to="/utils/pyroxene" className={cn(planCardClassName, v2FocusRing)}>
-      <PlanCardHeader title="다가오는 모집" badge={scheduleLabel ? <ScheduleLabel label={scheduleLabel} /> : null} />
+      <PlanCardHeader
+        title={t.upcomingRecruitment}
+        badge={scheduleLabel ? <ScheduleLabel label={scheduleLabel} /> : null}
+      />
       {!summary ? null : !pyroxene ? (
-        <PlanStatus
-          primary="현재 보유 재화를 입력해 주세요"
-          secondary="관심 학생 모집 시점의 예상 청휘석을 계산할 수 있어요"
-        />
+        <PlanStatus primary={t.enterResources} secondary={t.enterResourcesDescription} />
       ) : nextStudents.length === 0 ? (
-        <PlanStatus primary="관심 학생 모집 일정이 없어요" secondary={getHoldingsLine(pyroxene)} />
+        <PlanStatus primary={t.noFavoriteSchedule} secondary={getHoldingsLine(pyroxene, language)} />
       ) : (
         // When the value does not fit beside the portraits, it moves below them as a whole.
         <div className="flex min-w-0 flex-wrap items-center gap-x-3.5 gap-y-2">
@@ -444,9 +387,9 @@ function PyroxenePlanCard({ summary }: { summary: MoreSummary | null }) {
             ))}
           </div>
           <div className="min-w-0">
-            <p className="text-xs text-v2-fg-tertiary">예상 청휘석</p>
+            <p className="text-xs text-v2-fg-tertiary">{t.expectedPyroxene}</p>
             {pyroxene.expectedPyroxene === null ? (
-              <p className="mt-0.5 text-sm text-v2-fg">계산할 수 없어요</p>
+              <p className="mt-0.5 text-sm text-v2-fg">{t.cannotCalculate}</p>
             ) : (
               // Each amount keeps its number and unit on one line; only the space around "+" can break.
               <p className="mt-0.5 flex flex-wrap items-center text-[0.9375rem] font-semibold text-v2-fg">
@@ -457,14 +400,14 @@ function PyroxenePlanCard({ summary }: { summary: MoreSummary | null }) {
                     className="-my-0.5 mr-1 size-5.5 object-contain"
                     loading="lazy"
                   />
-                  <span className="tabular-nums">{pyroxene.expectedPyroxene.toLocaleString()}</span>
-                  <PlanUnit>개</PlanUnit>
+                  <span className="tabular-nums">{formatNumber(pyroxene.expectedPyroxene, language)}</span>
+                  {t.pyroxeneUnit ? <PlanUnit>{t.pyroxeneUnit}</PlanUnit> : null}
                 </span>
                 <span className="mx-1.5 font-medium text-v2-fg-tertiary">+</span>
                 <span className="whitespace-nowrap">
-                  <PlanUnit>티켓 </PlanUnit>
-                  <span className="tabular-nums">{(pyroxene.expectedTicketTrialCount ?? 0).toLocaleString()}</span>
-                  <PlanUnit>회</PlanUnit>
+                  {t.ticketPrefix ? <PlanUnit>{t.ticketPrefix}</PlanUnit> : null}
+                  <span className="tabular-nums">{formatNumber(pyroxene.expectedTicketTrialCount ?? 0, language)}</span>
+                  <PlanUnit>{t.ticketUnit({ count: pyroxene.expectedTicketTrialCount ?? 0 })}</PlanUnit>
                 </span>
               </p>
             )}
@@ -479,33 +422,45 @@ function PlanUnit({ children }: { children: ReactNode }) {
   return <span className="text-[0.84375rem] font-medium text-v2-fg-secondary">{children}</span>;
 }
 
-function getHoldingsLine(pyroxene: NonNullable<MoreSummary["pyroxene"]>): string {
+function getHoldingsLine(pyroxene: NonNullable<MoreSummary["pyroxene"]>, language: SiteLanguage): string {
+  const t = messages[language];
   const ticketCount = pyroxene.oneTimeTicket + pyroxene.tenTimeTicket * 10;
-  const items = [`현재 보유 ${pyroxene.pyroxene.toLocaleString()}개`];
+  const items = [t.heldPyroxene({ count: pyroxene.pyroxene })];
   if (pyroxene.favoritedRecruitmentCount > 0) {
-    items.push(`관심 모집 ${pyroxene.favoritedRecruitmentCount.toLocaleString()}건`);
+    items.push(t.favoritedRecruitments({ count: pyroxene.favoritedRecruitmentCount }));
   } else if (ticketCount > 0) {
-    items.push(`티켓 ${ticketCount.toLocaleString()}회`);
+    items.push(t.heldTickets({ count: ticketCount }));
   }
   return items.join(" / ");
 }
 
 function ScheduleLabel({ label }: { label: string }) {
+  const t = messages[useSiteLanguage()];
   if (label === "진행중") {
     return <LiveLabel />;
   }
+  // The view writes the label as `D-<days>`, with the count rounded up, so 1 is any time in the next 24 hours.
+  const days = Number(/^D-(\d+)$/.exec(label)?.[1]);
+  const text = Number.isNaN(days)
+    ? label
+    : days === 0
+      ? t.scheduleToday
+      : days === 1
+        ? t.scheduleWithinDay
+        : t.scheduleInDays({ days });
   return (
     <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-v2-inset px-2 text-xs font-medium text-v2-fg-secondary tabular-nums">
-      {label}
+      {text}
     </span>
   );
 }
 
 function LiveLabel({ className }: { className?: string }) {
+  const { ongoing } = navigationMenuMessages[useSiteLanguage()].badges;
   return (
     <span className={cn("inline-flex shrink-0 items-center gap-1 text-xs font-semibold text-v2-live", className)}>
       <LiveDot />
-      <span className="min-w-0 truncate">진행중</span>
+      <span className="min-w-0 truncate">{ongoing}</span>
     </span>
   );
 }
@@ -520,23 +475,36 @@ function PlanStatus({ primary, secondary }: { primary: string; secondary: string
 }
 
 // A planned student is one the user registered, so the image goes without a caption. Its name is the alt text.
-function getStudentImageLabel(name: string): string {
-  const { name: mainName, variant } = splitVisibleStudentName(name);
+function getStudentImageLabel(name: GameText): string {
+  // Only Korean names carry the older form of a variant that this rewrites.
+  if (gameTextLang(name)) return gameTextValue(name);
+  const { name: mainName, variant } = splitVisibleStudentName(gameTextValue(name));
   return variant ? `${mainName}(${variant})` : mainName;
 }
 
 // A pickup student who is not in the catalog yet has no image, so it shows the unlisted image with its name.
-function MiniPortrait({ uid, name }: { uid: string | null; name: string | null }) {
-  return (
+function MiniPortrait({ uid, name }: { uid: string | null; name: GameText | null }) {
+  const language = useSiteLanguage();
+  const portrait = (
     <StudentPortrait
       uid={uid ?? "unlisted"}
-      alt={name ? getStudentImageLabel(name) : ""}
+      alt={name ? (language === "ko" ? getStudentImageLabel(name) : gameTextValue(name)) : ""}
       className="h-9 w-7.5 shrink-0 rounded object-cover"
     />
+  );
+  const lang = gameTextLang(name);
+  return lang ? (
+    <span lang={lang} className="contents">
+      {portrait}
+    </span>
+  ) : (
+    portrait
   );
 }
 
 function RelationshipPlanCard({ summary }: { summary: MoreSummary | null }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const relationship = summary?.relationship ?? null;
   const targetStudents = relationship?.targetStudents ?? [];
 
@@ -544,15 +512,15 @@ function RelationshipPlanCard({ summary }: { summary: MoreSummary | null }) {
     <div className={cn("relative", planCardClassName)}>
       <Link
         to="/utils/relationship"
-        aria-label="인연 랭크 계산기 열기"
+        aria-label={t.openRelationship}
         className={cn("absolute inset-0 rounded-lg", v2FocusRing)}
       />
       <div className="pointer-events-none relative">
         <PlanCardHeader
-          title="인연 랭크 계산기"
+          title={t.relationshipCalculator}
           meta={
             relationship && relationship.targetStudentCount > 0
-              ? `${relationship.targetStudentCount.toLocaleString()}명의 학생 관리 중`
+              ? t.trackedStudents({ count: relationship.targetStudentCount })
               : null
           }
         />
@@ -560,13 +528,18 @@ function RelationshipPlanCard({ summary }: { summary: MoreSummary | null }) {
       {!relationship ? null : targetStudents.length > 0 ? (
         <div className="pointer-events-none relative flex flex-wrap gap-x-4 gap-y-2">
           {targetStudents.map((student) => {
-            const imageLabel = student.name ? getStudentImageLabel(student.name) : null;
-            const levelLabel = student.currentLevel == null ? null : `현재 인연 랭크 ${student.currentLevel}`;
+            // A name in another language is read from the image, which is marked with that language.
+            const otherLanguage = gameTextLang(student.name) !== undefined;
+            const imageLabel = student.name && !otherLanguage ? getStudentImageLabel(student.name) : null;
+            const levelLabel =
+              student.currentLevel == null ? null : t.currentRelationship({ level: student.currentLevel });
             return (
               <Link
                 key={student.uid}
                 to={`/utils/relationship?studentUid=${encodeURIComponent(student.uid)}`}
-                aria-label={[imageLabel, levelLabel].filter(Boolean).join(", ") || undefined}
+                aria-label={
+                  otherLanguage ? undefined : [imageLabel, levelLabel].filter(Boolean).join(", ") || undefined
+                }
                 className={cn("pointer-events-auto flex items-center gap-1.5 rounded", v2FocusRing)}
               >
                 <MiniPortrait uid={student.uid} name={student.name} />
@@ -585,7 +558,7 @@ function RelationshipPlanCard({ summary }: { summary: MoreSummary | null }) {
           <span className="flex size-6 items-center justify-center rounded-full bg-v2-inset">
             <PlusIcon className="size-4" aria-hidden="true" />
           </span>
-          {relationship.savedCount > 0 ? "목표 없음" : "추가"}
+          {relationship.savedCount > 0 ? t.noGoals : t.add}
         </div>
       )}
     </div>
@@ -593,9 +566,10 @@ function RelationshipPlanCard({ summary }: { summary: MoreSummary | null }) {
 }
 
 function AllMenus({ sections }: { sections: MoreNavigationSection[] }) {
+  const t = messages[useSiteLanguage()];
   return (
     <section aria-labelledby="more-all-menus">
-      <SectionHeading id="more-all-menus">모든 메뉴</SectionHeading>
+      <SectionHeading id="more-all-menus">{t.allMenus}</SectionHeading>
       <div className="flex flex-col gap-4">
         {sections.map((section) => (
           <div key={section.id}>
@@ -612,15 +586,16 @@ function AllMenus({ sections }: { sections: MoreNavigationSection[] }) {
   );
 }
 
-// Every cell is one 36px line, whatever its label, dot, or name length. A long name truncates, and the full name stays
-// in the title and the accessible name.
+// Every cell is 36px high, whatever its label, dot, or name length. A long Korean name truncates, and the full name
+// stays in the title and the accessible name. English names are longer, so they take a second line instead.
 function MenuCell({ item }: { item: MoreMenuItem }) {
+  const language = useSiteLanguage();
   const Icon = item.OutlineIcon;
   const content = (
     <>
       <Icon className="size-5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-      <span className="flex min-w-0 flex-1 items-center whitespace-nowrap">
-        <span className="min-w-0 truncate">{item.name}</span>
+      <span className={cn("flex min-w-0 flex-1 items-center", language === "ko" ? "whitespace-nowrap" : "leading-4")}>
+        <span className={cn("min-w-0", language === "ko" ? "truncate" : "line-clamp-2")}>{item.name}</span>
         {item.badgeLabel ? <MenuLabel label={item.badgeLabel} /> : null}
         {item.dot ? <NavigationDotMark dot={item.dot} className="ml-1 shrink-0" /> : null}
       </span>
@@ -643,7 +618,7 @@ function MenuCell({ item }: { item: MoreMenuItem }) {
     <Link
       to={item.to}
       title={item.name}
-      aria-label={getMoreMenuItemAriaLabel(item)}
+      aria-label={getMoreMenuItemAriaLabel(item, language)}
       className={cn(
         className,
         "text-v2-fg hover:bg-v2-hover active:bg-v2-filled-hover v2-interaction-transition",
@@ -662,19 +637,21 @@ function MenuCell({ item }: { item: MoreMenuItem }) {
 // Two columns hide the label, so a label never makes a cell taller. Three columns show it after the name, and it
 // truncates before the name does.
 function MenuLabel({ label }: { label: string }) {
+  const { ongoing } = navigationMenuMessages[useSiteLanguage()].badges;
   const placement = "ml-1.5 min-w-0 shrink-[1000] hidden @min-[34rem]/more:inline-flex";
-  if (label === "진행중") {
+  if (label === ongoing) {
     return <LiveLabel className={cn(placement, "overflow-hidden")} />;
   }
   return <span className={cn(placement, "truncate text-xs text-v2-fg-secondary")}>{label}</span>;
 }
 
-function getMoreMenuItemAriaLabel(item: MoreMenuItem): string {
+function getMoreMenuItemAriaLabel(item: MoreMenuItem, language: SiteLanguage): string {
+  const t = messages[language];
   const label = item.badgeLabel ? `${item.name}, ${item.badgeLabel}` : item.name;
   if (!item.dot) return label;
-  if (item.dot === "attention" && item.to === "/news") return `${label}, 새 소식 있음`;
-  if (item.dot === "account" && item.to === "/contact") return `${label}, 읽지 않은 답변 있음`;
-  return `${label}, ${NAVIGATION_DOT_LABELS[item.dot]}`;
+  if (item.dot === "attention" && item.to === "/news") return `${label}, ${t.newNews}`;
+  if (item.dot === "account" && item.to === "/contact") return `${label}, ${t.unreadReplies}`;
+  return `${label}, ${navigationDotMessages[language][item.dot]}`;
 }
 
 function BottomTabPins({
@@ -686,6 +663,8 @@ function BottomTabPins({
   mobileNavigationIds: MobileNavigationPair;
   onApply: (ids: MobileNavigationPair) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const arrival = useMobileNavigationSettingsArrival();
   const [sheetOpen, setSheetOpen] = useState(false);
   const [pendingItem, setPendingItem] = useState<PinnableItem | null>(null);
@@ -739,10 +718,8 @@ function BottomTabPins({
       aria-labelledby="more-bottom-tab-pins-title"
       className="relative scroll-mt-[var(--mobile-header-height)]"
     >
-      <SectionHeading id="more-bottom-tab-pins-title">하단 탭 고정</SectionHeading>
-      <p className="-mt-1 mb-2.5 text-[0.8125rem] break-keep text-v2-fg-tertiary">
-        즐겨찾는 메뉴를 하단 탭에 고정할 수 있어요
-      </p>
+      <SectionHeading id="more-bottom-tab-pins-title">{t.pinTitle}</SectionHeading>
+      <p className="-mt-1 mb-2.5 text-[0.8125rem] break-keep text-v2-fg-tertiary">{t.pinDescription}</p>
       <div className="flex items-center gap-3.5 rounded-lg bg-v2-surface py-2 pr-2 pl-3.5">
         <ul className="flex min-w-0 flex-1 flex-wrap items-center gap-x-3.5 gap-y-1">
           {pinnedItems.map((item) => {
@@ -756,7 +733,7 @@ function BottomTabPins({
           })}
         </ul>
         <Button aria-haspopup="dialog" onClick={openSheet}>
-          바꾸기
+          {t.change}
         </Button>
       </div>
       {arrival > 0 ? (
@@ -769,8 +746,8 @@ function BottomTabPins({
       <Sheet
         open={sheetOpen}
         Icon={StarIcon}
-        title={pendingItem ? `${pendingItem.name} 고정` : "하단 탭 고정"}
-        description={pendingItem ? "하단 탭에서 교체할 메뉴를 선택해 주세요" : undefined}
+        title={pendingItem ? t.pinMenu({ name: pendingItem.name }) : t.pinTitle}
+        description={pendingItem ? t.chooseReplaced : undefined}
         panelId={PIN_SHEET_ID}
         onClose={() => {
           if (!isSaving) setSheetOpen(false);
@@ -796,7 +773,7 @@ function BottomTabPins({
                     <CurrentIcon className="size-5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                   ) : null}
                   <span className="min-w-0 flex-1">
-                    <span className="block text-xs text-v2-fg-tertiary">{slot === 0 ? "3번째 탭" : "4번째 탭"}</span>
+                    <span className="block text-xs text-v2-fg-tertiary">{t.tab({ position: slot + 3 })}</span>
                     {currentItem ? (
                       <span className="mt-px block truncate text-sm font-semibold text-v2-fg">
                         {currentItem.mobileLabel ?? currentItem.name}
@@ -812,12 +789,12 @@ function BottomTabPins({
                     {savingSlot === slot ? (
                       <ArrowPathIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
                     ) : null}
-                    이 탭과 교체
+                    {t.replaceTab}
                   </span>
                 </button>
               );
             })}
-            {saveFailed ? <StatusNotice tone="danger">저장하지 못했어요.</StatusNotice> : null}
+            {saveFailed ? <StatusNotice tone="danger">{t.saveFailed}</StatusNotice> : null}
           </div>
         ) : (
           <div className="grid grid-cols-2 gap-0.5">
@@ -829,7 +806,7 @@ function BottomTabPins({
                   type="button"
                   key={item.mobileNavigationId}
                   disabled={slot >= 0}
-                  aria-label={slot >= 0 ? `${item.name}, 현재 ${slot + 3}번째 하단 탭에 고정됨` : undefined}
+                  aria-label={slot >= 0 ? t.pinnedAt({ name: item.name, position: slot + 3 }) : undefined}
                   onClick={() => {
                     setSaveFailed(false);
                     setPendingItem(item);
@@ -841,8 +818,10 @@ function BottomTabPins({
                 >
                   <Icon className="size-5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className="block truncate">{item.name}</span>
-                    {slot >= 0 ? <span className="block text-xs">{slot + 3}번째 탭</span> : null}
+                    <span className={cn("block", language === "ko" ? "truncate" : "line-clamp-2 leading-4")}>
+                      {item.name}
+                    </span>
+                    {slot >= 0 ? <span className="block text-xs">{t.tab({ position: slot + 3 })}</span> : null}
                   </span>
                 </button>
               );
@@ -854,22 +833,21 @@ function BottomTabPins({
   );
 }
 
-function Settings({ items, signedIn }: { items: MoreMenuItem[]; signedIn: boolean }) {
+function AccountMenus({ items }: { items: MoreMenuItem[] }) {
+  const language = useSiteLanguage();
   return (
-    <section aria-labelledby="more-settings">
-      <h2 id="more-settings" className={groupHeadingClassName}>
-        설정
+    <section aria-labelledby="more-account">
+      <h2 id="more-account" className={groupHeadingClassName}>
+        {messages[language].account}
       </h2>
       <div className="grid gap-0.5 rounded-lg bg-v2-surface p-1 @min-[34rem]/more:grid-cols-3">
         {items.map((item) => (
           <MenuCell key={item.menuId ?? item.to} item={item} />
         ))}
       </div>
-      {signedIn ? (
-        <Link to="/signout" className={v2ButtonClassName({ variant: "danger-text", size: "sm", className: "mt-1.5" })}>
-          로그아웃
-        </Link>
-      ) : null}
+      <Link to="/signout" className={v2ButtonClassName({ variant: "danger-text", size: "sm", className: "mt-1.5" })}>
+        {navigationMenuMessages[language].menus.signOut.name}
+      </Link>
     </section>
   );
 }

@@ -870,7 +870,11 @@ describe("event rows that name their event only by shop_content_uid", () => {
     });
     await getEventShopContentForMetadata(env, metadata as EventMetadata);
 
-    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), { eventUid: "854", runType: RunTypeEnum.First });
+    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), {
+      eventUid: "854",
+      runType: RunTypeEnum.First,
+      english: false,
+    });
   });
 });
 
@@ -1158,10 +1162,12 @@ describe("getEventShopContent", () => {
       expect.any(Function),
       expect.any(Function),
       false,
+      { rejectOnForcedRefresh: false },
     );
     expect(mockedRunQuery).toHaveBeenCalledWith(expect.any(Object), {
       eventUid: "linked-event",
       runType: "permanent",
+      english: false,
     });
   });
 
@@ -1191,6 +1197,18 @@ describe("getEventShopContent", () => {
       expect.any(Function),
       expect.any(Function),
       true,
+      { rejectOnForcedRefresh: false },
+    );
+
+    // The hourly English refresh has its own snapshot and must see a failed read.
+    await getEventShopContent(env, "main-story-timeline", true, undefined, "en");
+    expect(mockedFetchLazySourceCached).toHaveBeenLastCalledWith(
+      env,
+      "source::event-shop::v9::contentUid=linked-event::language=en::runType=permanent",
+      expect.any(Function),
+      expect.any(Function),
+      true,
+      { rejectOnForcedRefresh: true },
     );
   });
 
@@ -1206,6 +1224,7 @@ describe("getEventShopContent", () => {
       expect.any(Function),
       expect.any(Function),
       false,
+      { rejectOnForcedRefresh: false },
     );
   });
 
@@ -1871,6 +1890,7 @@ describe("getEventMinigameType", () => {
       expect.any(Function),
       expect.any(Function),
       false,
+      { rejectOnForcedRefresh: false },
     );
 
     const queryCall = mockedRunQuery.mock.calls[0];

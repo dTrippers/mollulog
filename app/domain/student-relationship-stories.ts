@@ -1,3 +1,6 @@
+import { englishName } from "~/domain/student-english-texts";
+import type { GameText, GameTextLanguage } from "~/lib/game-text";
+
 /** A JP relationship story row as BAQL's `StudentVariant.relationshipStories(region: jp)` returns it. */
 export type RelationshipStoryRow = {
   uid: string;
@@ -13,10 +16,33 @@ export type StudentRelationshipStory = {
   uid: string;
   episode: number;
   title: string;
+  /** Set when the title is not in the language of the page. */
+  titleLang?: GameTextLanguage;
   favorRank: number;
   pyroxeneAmount: number;
   memoryLobby: boolean;
 };
+
+/**
+ * The episodes of the English site. A title that exists only in Japanese keeps its language, and an episode without an
+ * English or Japanese title says so.
+ */
+export function buildEnglishStudentRelationshipStories(
+  rows: readonly (Omit<RelationshipStoryRow, "title"> & { title: GameText | null })[],
+): StudentRelationshipStory[] {
+  return rows.map((row) => {
+    const { name, lang } = englishName(row.title);
+    return {
+      uid: row.uid,
+      episode: row.episode,
+      title: name,
+      ...(lang ? { titleLang: lang } : {}),
+      favorRank: row.favorRank,
+      pyroxeneAmount: row.pyroxeneAmount,
+      memoryLobby: row.memoryLobby,
+    };
+  });
+}
 
 export class RelationshipStoryTitleMissingError extends Error {
   constructor(readonly storyUid: string) {

@@ -1,6 +1,7 @@
 import type { AuthenticationResponseJSON } from "@simplewebauthn/server";
 import type { SessionStorage } from "react-router";
 import { createCookieSessionStorage, redirect } from "react-router";
+import { parseSiteAddress } from "~/lib/site-language";
 import { type AuthProvider, assertDiscordIdentityOwnership, getSenseiByAuthIdentity } from "~/models/auth-identity";
 import { verifyPasskeyAuthentication } from "~/models/passkey";
 import { createPendingSenseiRegistration, type PendingSenseiRegistration } from "~/models/pending-sensei-registration";
@@ -46,11 +47,14 @@ export function redirectTo(request: Request): string | null {
     }
     try {
       const target = new URL(decodedURIComponent, "https://mollulog.invalid");
+      const { sitePath } = parseSiteAddress(target.pathname);
       if (
         !decodedURIComponent.startsWith("/") ||
         decodedURIComponent.startsWith("//") ||
         target.origin !== "https://mollulog.invalid" ||
-        target.pathname.startsWith("/unauthorized")
+        // Without its language prefix this path would name another host.
+        sitePath.startsWith("//") ||
+        sitePath.startsWith("/unauthorized")
       ) {
         return null;
       }

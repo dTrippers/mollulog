@@ -1,3 +1,5 @@
+import { readStudentExSkillWriteError } from "~/models/student";
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import { and, eq, isNotNull, isNull, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { nanoid } from "nanoid/non-secure";
@@ -92,7 +94,7 @@ const studentGrowthColumns = {
 
 const growthRanges = {
   targetLevel: { label: "목표 레벨", min: 1, max: 90 },
-  targetSkillEx: { label: "목표 EX 스킬", min: 1, max: 5 },
+  targetSkillEx: { label: "목표 EX 스킬", min: 1, max: EX_SKILL_MAX_LEVEL },
   targetSkillNormal: { label: "목표 기본 스킬", min: 1, max: 10 },
   targetSkillEnhanced: { label: "목표 강화 스킬", min: 1, max: 10 },
   targetSkillSub: { label: "목표 서브 스킬", min: 1, max: 10 },
@@ -223,6 +225,8 @@ export async function saveStudentGrowthAndCurrentState(
   requestMode: StudentStateRequestMode = "legacy",
 ): Promise<void> {
   validateStudentGrowthInput(targets);
+  const exSkillError = await readStudentExSkillWriteError(env, studentUid, currentState?.skillEx, targets.targetSkillEx);
+  if (exSkillError) throw new StudentGrowthValidationError(exSkillError);
 
   await withDb(env, async (db) => {
     await db.transaction(async (tx) => {
@@ -424,6 +428,8 @@ export async function getStudentGrowthWithMetadata(
 
 export async function upsertStudentGrowth(env: Env, senseiId: number, studentUid: string, input: StudentGrowthInput) {
   validateStudentGrowthInput(input);
+  const exSkillError = await readStudentExSkillWriteError(env, studentUid, input.targetSkillEx);
+  if (exSkillError) throw new StudentGrowthValidationError(exSkillError);
   await withDb(env, async (db) => {
     await db.transaction(async (tx) => {
       await withStudentStateProjection(

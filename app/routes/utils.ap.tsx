@@ -4,6 +4,7 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, useFetcher, useLoaderData, useSearchParams } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { calculateShopApRequirement } from "~/domain/event-shop/calculations/calculate-shop-ap";
 import { calculateResourceLedger } from "~/domain/event-shop/calculations/ledger";
@@ -65,12 +66,18 @@ import ApPlannerListSkeleton from "~/routes/utils.ap._components/ApPlannerListSk
 import ApTimelineEvent from "~/routes/utils.ap._components/ApTimelineEvent";
 import type { IntegratedPlannerShopEvent, IntegratedPlannerTimelineEvent } from "~/views/integrated-planner";
 import { getIntegratedPlannerData } from "~/views/integrated-planner";
-import { socialMeta } from "~/lib/seo";
+import { getLogger } from "~/lib/observability.server";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/ap-planner/page";
+import { AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES } from "~/routes/utils.ap._components/ap-charge-overlap";
+import { loadPlannerNamer } from "~/views/planner-namer";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 const KST = "Asia/Seoul";
 const EMPTY_JANKEN_STAGE_PLAYS: Record<string, number> = {};
-const AP_CHARGE_EXCEPTION_OVERLAP_MESSAGE =
-  "기간이 기존 AP 충전 예외와 겹쳐 적용하지 못했어요. 청휘석 플래너에서 기존 예외를 먼저 수정해주세요.";
+// Thrown inside the options update and recognized again in the catch below; the response is in the request language.
+const AP_CHARGE_EXCEPTION_OVERLAP_MESSAGE = AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES.ko;
 
 type ApActionResult = {
   success: boolean;
@@ -102,21 +109,27 @@ type CalculatedApEvent = {
   actionError: string | null;
 };
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "AP 플래너";
-  const description = "이벤트 상점 목표에 필요한 AP와 AP 모으기 순서를 확인해보세요";
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { title, description } = messages[language];
   return [
-    { title: `${title} | 몰루로그` },
+    { title: `${title} | ${SITE_NAMES[language]}` },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
 export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
-  const user = await getActiveSensei(env, request);
-  const planner = await getIntegratedPlannerData(env, user?.id ?? null, ctx);
-  return { ...planner, signedIn: user !== null, now: new Date().toISOString() };
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const logger = getLogger(env, ctx, { route: "utils.ap.loader" });
+  const [user, { namer, namesUnavailable }] = await Promise.all([
+    getActiveSensei(env, request),
+    loadPlannerNamer(env, language, (error) => logger.error("Failed to read planner names", error)),
+  ]);
+  const planner = await getIntegratedPlannerData(env, user?.id ?? null, ctx, namer);
+  return { ...planner, namesUnavailable, signedIn: user !== null, now: new Date().toISOString() };
 };
 
 function actionResponse(
@@ -181,6 +194,8 @@ async function canonicalShopEvent(env: Env, eventUid: string, ctx?: ExecutionCon
 
 export const action = async ({ request, context }: ActionFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
+  const language = parseSiteAddress(new URL(request.url).pathname).language;
+  const t = messages[language];
   const user = await getActiveSensei(env, request);
   const formData = await request.formData();
   const intent = formString(formData, "intent", 80);
@@ -205,8 +220,8 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       requestId,
       failedDocuments,
     );
-  if (!intent) return respond(false, "unknown", eventUid, "요청 내용을 확인해주세요.", 400);
-  if (!user) return respond(false, intent, eventUid, "로그인이 필요해요.", 401);
+  if (!intent) return respond(false, "unknown", eventUid, t.checkRequest, 400);
+  if (!user) return respond(false, intent, eventUid, t.signInRequired, 401);
 
   try {
     if (intent === "save-conditions") {
@@ -225,7 +240,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
         apChargeCount === null ||
         (!saveAp && !savePyroxene)
       ) {
-        return respond(false, intent, undefined, "플레이 조건을 확인해주세요.", 400);
+        return respond(false, intent, undefined, t.checkSettings, 400);
       }
       const parseNullable = (raw: string, field: "accountLevel" | "cafeRank" | "comfort") => {
         if (raw === "") return null;
@@ -241,13 +256,13 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
         (cafeRankRaw !== "" && cafeRank === null) ||
         (comfortRaw !== "" && comfort === null)
       ) {
-        return respond(false, intent, undefined, "입력한 플레이 조건을 확인해주세요.", 400);
+        return respond(false, intent, undefined, t.checkEnteredSettings, 400);
       }
       if (cafeRank === null && comfortRaw !== "") {
-        return respond(false, intent, undefined, "카페 랭크를 먼저 입력해주세요.", 400);
+        return respond(false, intent, undefined, t.cafeRankFirst, 400);
       }
       if (cafeRank !== null && comfort !== null && comfort > comfortMaximum(cafeRank)) {
-        return respond(false, intent, undefined, "입력한 플레이 조건을 확인해주세요.", 400);
+        return respond(false, intent, undefined, t.checkEnteredSettings, 400);
       }
 
       const updates: Array<{ document: "ap" | "pyroxene"; run: () => Promise<void> }> = [];
@@ -260,10 +275,10 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
               user.id,
               (current) => {
                 let next = current;
-                next = updateCondition(next, "accountLevel", accountLevel);
-                next = updateCondition(next, "cafeRank", cafeRank);
-                next = updateCondition(next, "comfort", comfort);
-                next = updateCondition(next, "tacticalApShopCount", tacticalApShopCount);
+                next = updateCondition(next, "accountLevel", accountLevel, language);
+                next = updateCondition(next, "cafeRank", cafeRank, language);
+                next = updateCondition(next, "comfort", comfort, language);
+                next = updateCondition(next, "tacticalApShopCount", tacticalApShopCount, language);
                 return { state: next, result: undefined };
               },
               ctx,
@@ -299,12 +314,12 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           (result) => result.status === "rejected" && isPlannerStateRevisionConflictError(result.reason),
         );
         const error = hasRevisionConflict
-          ? "다른 탭이나 기기에서 플래너가 바뀌었어요. 최신 내용을 확인한 뒤 다시 시도해주세요."
+          ? t.conflict
           : failedDocuments.length === 2
-            ? "AP 조건과 매일 AP 충전 설정을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요."
+            ? t.bothSaveFailed
             : failedDocuments[0] === "ap"
-              ? "AP 조건을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요."
-              : "매일 AP 충전 설정을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.";
+              ? t.apSaveFailed
+              : t.refillSaveFailed;
         return respond(
           false,
           intent,
@@ -319,10 +334,10 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
     }
 
     if (intent === "add-plan" || intent === "remove-plan") {
-      if (!eventUid) return respond(false, intent, undefined, "이벤트를 확인해주세요.", 400);
+      if (!eventUid) return respond(false, intent, undefined, t.checkEvent, 400);
       if (intent === "add-plan") {
         if (!(await canonicalShopEvent(env, eventUid, ctx)))
-          return respond(false, intent, eventUid, "이벤트 상점 정보를 확인할 수 없어요.", 404);
+          return respond(false, intent, eventUid, t.shopUnavailable, 404);
       }
       await updateAccountApState(
         env,
@@ -331,7 +346,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
           const eventPlans = { ...current.eventPlans };
           if (intent === "add-plan") {
             if (!Object.hasOwn(eventPlans, eventUid) && Object.keys(eventPlans).length >= 500) {
-              throw new Error("AP 모으기 계산이 너무 많아요.");
+              throw new Error(t.tooManyPlans);
             }
             eventPlans[eventUid] ??= { accessAt: null };
           } else {
@@ -347,17 +362,17 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
     if (intent === "add-plan-with-access") {
       const rawAccessAt = formString(formData, "accessAt", 40);
       if (!eventUid || !rawAccessAt || !Number.isFinite(Date.parse(rawAccessAt))) {
-        return respond(false, intent, eventUid, "접속할 시각을 확인해주세요.", 400);
+        return respond(false, intent, eventUid, t.checkAccessTime, 400);
       }
       const content = await canonicalShopEvent(env, eventUid, ctx);
       if (!content?.startAt || !content.endAt) {
-        return respond(false, intent, eventUid, "이벤트 시작·종료 시각을 확인할 수 없어요.", 400);
+        return respond(false, intent, eventUid, t.eventTimesUnavailable, 400);
       }
       if (
         Date.parse(rawAccessAt) < Date.parse(content.startAt) ||
         Date.parse(rawAccessAt) >= Date.parse(content.endAt)
       ) {
-        return respond(false, intent, eventUid, "이벤트 시작 이후 종료 전 시각을 입력해주세요.", 400);
+        return respond(false, intent, eventUid, t.accessOutsideEvent, 400);
       }
       await updateAccountApState(
         env,
@@ -365,7 +380,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
         (current) => {
           const eventPlans = { ...current.eventPlans };
           if (!Object.hasOwn(eventPlans, eventUid) && Object.keys(eventPlans).length >= 500) {
-            throw new Error("AP 모으기 계산이 너무 많아요.");
+            throw new Error(t.tooManyPlans);
           }
           eventPlans[eventUid] = {
             ...eventPlans[eventUid],
@@ -381,24 +396,24 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
     if (intent === "save-access-time") {
       const rawAccessAt = formString(formData, "accessAt", 40);
       if (!eventUid || !rawAccessAt || !Number.isFinite(Date.parse(rawAccessAt))) {
-        return respond(false, intent, eventUid, "접속할 시각을 확인해주세요.", 400);
+        return respond(false, intent, eventUid, t.checkAccessTime, 400);
       }
       const content = await canonicalShopEvent(env, eventUid, ctx);
       if (!content?.startAt || !content.endAt) {
-        return respond(false, intent, eventUid, "이벤트 시작·종료 시각을 확인할 수 없어요.", 400);
+        return respond(false, intent, eventUid, t.eventTimesUnavailable, 400);
       }
       if (
         Date.parse(rawAccessAt) < Date.parse(content.startAt) ||
         Date.parse(rawAccessAt) >= Date.parse(content.endAt)
       ) {
-        return respond(false, intent, eventUid, "이벤트 시작 이후 종료 전 시각을 입력해주세요.", 400);
+        return respond(false, intent, eventUid, t.accessOutsideEvent, 400);
       }
       await updateAccountApState(
         env,
         user.id,
         (current) => {
           const plan = current.eventPlans[eventUid];
-          if (!plan) throw new Error("먼저 AP 모으기 계산을 등록해주세요.");
+          if (!plan) throw new Error(t.planMissing);
           return {
             state: {
               ...current,
@@ -430,7 +445,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
         !/^\d{4}-\d{2}-\d{2}$/.test(startDate) ||
         !/^\d{4}-\d{2}-\d{2}$/.test(endDate)
       ) {
-        return respond(false, intent, eventUid, "AP 충전 예외를 확인해주세요.", 400);
+        return respond(false, intent, eventUid, t.checkException, 400);
       }
       await updatePyroxenePlannerOptions(
         env,
@@ -450,7 +465,7 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
 
     if (intent === "remove-charge-exception") {
       const uid = formString(formData, "uid", 128);
-      if (!uid) return respond(false, intent, eventUid, "AP 충전 예외를 확인해주세요.", 400);
+      if (!uid) return respond(false, intent, eventUid, t.checkException, 400);
       await updatePyroxenePlannerOptions(
         env,
         user.id,
@@ -469,43 +484,33 @@ export const action = async ({ request, context }: ActionFunctionArgs) => {
       return respond(true, intent, eventUid);
     }
 
-    return respond(false, intent, eventUid, "요청 내용을 확인해주세요.", 400);
+    return respond(false, intent, eventUid, t.checkRequest, 400);
   } catch (error) {
     if (isPlannerStateRevisionConflictError(error)) {
-      return respond(
-        false,
-        intent,
-        eventUid,
-        "다른 탭이나 기기에서 플래너가 바뀌었어요. 최신 내용을 확인한 뒤 다시 시도해주세요.",
-        409,
-        true,
-      );
+      return respond(false, intent, eventUid, t.conflict, 409, true);
     }
     if (error instanceof Error && error.message === AP_CHARGE_EXCEPTION_OVERLAP_MESSAGE) {
-      return respond(false, intent, eventUid, AP_CHARGE_EXCEPTION_OVERLAP_MESSAGE, 409);
+      return respond(false, intent, eventUid, AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES[language], 409);
     }
     if (
       intent === "apply-charge-exception" &&
       error instanceof Error &&
       error.message.includes("AP 충전 예외를 확인")
     ) {
-      return respond(false, intent, eventUid, "AP 충전 예외를 확인해주세요.", 400);
+      return respond(false, intent, eventUid, t.checkException, 400);
     }
-    if (
-      error instanceof Error &&
-      ["카페 랭크를 먼저 입력해주세요.", "먼저 AP 모으기 계산을 등록해주세요."].includes(error.message)
-    ) {
+    if (error instanceof Error && [t.cafeRankFirst, t.planMissing].includes(error.message)) {
       return respond(false, intent, eventUid, error.message, 400);
     }
     if (intent === "apply-charge-exception" && error instanceof Error && error.message.includes("겹쳐")) {
-      return respond(false, intent, eventUid, AP_CHARGE_EXCEPTION_OVERLAP_MESSAGE, 409);
+      return respond(false, intent, eventUid, AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES[language], 409);
     }
     const message =
       intent === "save-conditions"
-        ? "플레이 조건을 저장하지 못했어요. 다시 시도해주세요."
+        ? t.settingsSaveFailed
         : intent === "apply-charge-exception" || intent === "remove-charge-exception"
-          ? "청휘석 플래너 설정을 저장하지 못했어요. 다시 시도해주세요."
-          : "AP 모으기 계산을 저장하지 못했어요. 다시 시도해주세요.";
+          ? t.pyroxeneSaveFailed
+          : t.planSaveFailed;
     return respond(false, intent, eventUid, message, 500);
   }
 };
@@ -579,7 +584,8 @@ function calculateShopRequiredAp(
     minigameConfig?.minigameType === "card_game" && minigameConfig.cardGame?.status === "available"
       ? minigameConfig.cardGame.config
       : null;
-  const cardGameRemainingRuns = cardGameConfig && savedCardGamePlan ? cardGameRemaining(cardGameConfig, savedCardGamePlan) : null;
+  const cardGameRemainingRuns =
+    cardGameConfig && savedCardGamePlan ? cardGameRemaining(cardGameConfig, savedCardGamePlan) : null;
   const bonusSummary = calculateBonusSummary({
     eventRewardBonus,
     selectedStudentUids: state.selectedBonusStudentUids,
@@ -605,11 +611,11 @@ function calculateShopRequiredAp(
           ? [{ ...cardGameRemainingRuns.entry.resource, quantity: cardGameRemainingRuns.entry.quantity }]
           : []
         : calculateMinigamePaymentCosts(
-          minigameConfig,
-          state.minigamePlayCount,
-          state.minigamePaymentQuantityMode,
-          state.minigameStartRound,
-        )
+            minigameConfig,
+            state.minigamePlayCount,
+            state.minigamePaymentQuantityMode,
+            state.minigameStartRound,
+          )
     : undefined;
   const minigamePaymentCosts =
     minigameConfig?.minigameType === "card_flip"
@@ -669,7 +675,12 @@ function getCardGamePlan(
   return shop.shopStateUid ? (progress?.[shop.shopStateUid] ?? null) : null;
 }
 
-function updateCondition(state: ApPlannerState, field: ApConditionField, value: number | null): ApPlannerState {
+function updateCondition(
+  state: ApPlannerState,
+  field: ApConditionField,
+  value: number | null,
+  language: SiteLanguage,
+): ApPlannerState {
   const next = { ...state };
   if (field === "accountLevel") next.accountLevel = value;
   else if (field === "cafeRank") {
@@ -682,7 +693,7 @@ function updateCondition(state: ApPlannerState, field: ApConditionField, value: 
           : Math.min(state.comfort, comfortMaximum(value));
   } else if (field === "comfort") {
     if (state.cafeRank === null) {
-      if (value !== null) throw new Error("카페 랭크를 먼저 입력해주세요.");
+      if (value !== null) throw new Error(messages[language].cafeRankFirst);
       next.comfort = null;
     } else {
       next.comfort = value === null ? comfortMaximum(state.cafeRank) : value;
@@ -691,7 +702,7 @@ function updateCondition(state: ApPlannerState, field: ApConditionField, value: 
     next.tacticalApShopCount = value ?? 0;
   }
   const normalized = normalizeApPlannerState(next);
-  if (!normalized) throw new Error("입력한 플레이 조건을 확인해주세요.");
+  if (!normalized) throw new Error(messages[language].checkEnteredSettings);
   return normalized;
 }
 
@@ -701,18 +712,25 @@ function isAccessAtWithinEvent(event: ApDisplayEvent, accessAt: string) {
   return Number.isFinite(timestamp) && timestamp >= Date.parse(event.startAt) && timestamp < Date.parse(event.endAt);
 }
 
+type MonthNumber = keyof typeof messages.ko.months;
+
 function ApMonthDivider({ month }: { month: string }) {
+  const t = messages[useSiteLanguage()];
   const [year, number] = month.split("-");
   return (
     <div className="pb-2 pt-3">
-      <span className="text-sm font-semibold tabular-nums text-muted-foreground">{Number(number)}월</span>
-      <span className="sr-only">{year}년</span>
+      <span className="text-sm font-semibold tabular-nums text-muted-foreground">
+        {t.months[String(Number(number)) as MonthNumber]}
+      </span>
+      <span className="sr-only">{t.yearLabel({ year: year ?? "" })}</span>
     </div>
   );
 }
 
 export default function ApPlannerRoute() {
   const loaderData = useLoaderData<typeof loader>();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const fetcher = useFetcher<typeof action>();
   const guestPlanner = useGuestPlanner();
   const [searchParams] = useSearchParams();
@@ -750,7 +768,7 @@ export default function ApPlannerRoute() {
       .filter((record) => record.source === "package_ap")
       .map(({ eventAt, autoRepurchase }) => ({ eventAt, autoRepurchase }));
   }, [guestEnvelope, loaderData.accountState, loaderData.signedIn]);
-  const apPackageSummary = apPackagePanelSummary(apPackageRecords, loaderData.now);
+  const apPackageSummary = apPackagePanelSummary(apPackageRecords, loaderData.now, language);
   const conditionsReady = loaderData.signedIn ? loaderData.accountStateStatus === "available" : Boolean(guestEnvelope);
   const isSaving = fetcher.state !== "idle";
   const actionEventUid = fetcher.data?.eventUid;
@@ -842,17 +860,17 @@ export default function ApPlannerRoute() {
       const plan = effectiveApState.eventPlans[entry.timelineUid] ?? null;
       const shopError =
         loaderData.signedIn && loaderData.accountStateStatus !== "available"
-          ? "계정 AP 플래너 정보를 불러오지 못했어요."
+          ? t.accountUnavailable
           : entry.shop.status !== "available"
-            ? "이벤트 상점 정보를 불러오지 못했어요."
+            ? t.shopLoadFailed
             : entry.shop.accountStateStatus !== "available" && loaderData.signedIn
-              ? "상점 계산 상태를 불러오지 못했어요."
+              ? t.shopStateLoadFailed
               : null;
       const guestStorageError =
         !loaderData.signedIn && guestPlanner.snapshot?.status === "corrupt"
-          ? "게스트 플래너 저장을 읽지 못했어요."
+          ? t.guestCorrupt
           : !loaderData.signedIn && guestPlanner.snapshot?.status === "unavailable"
-            ? "게스트 플래너 저장소를 사용할 수 없어요."
+            ? t.guestUnavailable
             : null;
       const shopState = loaderData.signedIn ? entry.shop.accountState : getGuestShopState(guestPlans, entry.shop);
       let shopTargetExists = false;
@@ -869,13 +887,13 @@ export default function ApPlannerRoute() {
           );
           shopTargetExists = !required || required.hasUnobtainableTargets || hasApShopTarget(required.requiredAp);
           if (!required) {
-            calculationError = "보물찾기가 포함된 AP는 이벤트 상점 계산기에서 확인해주세요.";
+            calculationError = t.treasureHunt;
           } else if (shopTargetExists) {
             if (required.hasUnobtainableTargets) {
               rewardDataPending = true;
-              calculationError = "해당 이벤트의 퀘스트/미니게임 보상 데이터를 준비중이에요. 조금만 기다려주세요.";
+              calculationError = t.rewardPending;
             } else if (!entry.endAt) {
-              calculationError = "이벤트 종료 시각을 확인할 수 없어 AP를 계산하지 못했어요.";
+              calculationError = t.endUnknown;
             } else {
               const event: ApPlannerEvent = {
                 timelineUid: entry.timelineUid,
@@ -894,11 +912,12 @@ export default function ApPlannerRoute() {
                 options: pyroxeneOptions,
                 packageRecords: apPackageRecords,
                 previousPlannedEvents,
+                language,
               });
             }
           }
         } catch {
-          calculationError = "이 이벤트의 AP 계산을 완료하지 못했어요.";
+          calculationError = t.calculationFailed;
         }
       }
       return {
@@ -927,6 +946,8 @@ export default function ApPlannerRoute() {
     loaderData.signedIn,
     pyroxeneOptions,
     apPackageRecords,
+    language,
+    t,
   ]);
 
   useEffect(() => {
@@ -949,7 +970,7 @@ export default function ApPlannerRoute() {
   });
   const listSkeletonGroups = [...loadingGroups.entries()].map(([month, monthEvents]) => {
     const [, number] = month.split("-");
-    return { month: `${Number(number)}월`, events: monthEvents };
+    return { month: t.months[String(Number(number)) as MonthNumber], events: monthEvents };
   });
   const deepLinkResolved = eventUidFromQuery ? events.some((event) => event.timelineUid === eventUidFromQuery) : true;
   const canEdit = loaderData.signedIn
@@ -981,13 +1002,13 @@ export default function ApPlannerRoute() {
       const result = await guestPlanner.update((current) => {
         const currentAp = current.document.ap ?? createEmptyApPlannerState();
         const nextAp = normalizeApPlannerState(update(currentAp));
-        if (!nextAp) throw new Error("AP 플래너 내용을 확인해주세요.");
+        if (!nextAp) throw new Error("Invalid AP planner state");
         return { ...current, document: { ...current.document, ap: nextAp } };
       });
       if (!("envelope" in result) || result.status === "conflict") {
         setGuestErrors((current) => ({
           ...current,
-          [errorKey]: "게스트 AP 플래너를 저장하지 못했어요. 입력을 보존하고 다시 시도해주세요.",
+          [errorKey]: t.guestApSaveKept,
         }));
         return false;
       } else {
@@ -1002,17 +1023,17 @@ export default function ApPlannerRoute() {
     } catch {
       setGuestErrors((current) => ({
         ...current,
-        [errorKey]: "게스트 AP 플래너를 저장하지 못했어요. 다시 시도해주세요.",
+        [errorKey]: t.guestApSaveFailed,
       }));
       return false;
     }
   };
 
   const saveConditions = async (values: ApPlannerConditionValues): Promise<boolean> => {
-    let nextAp = updateCondition(effectiveApState, "accountLevel", values.accountLevel);
-    nextAp = updateCondition(nextAp, "cafeRank", values.cafeRank);
-    nextAp = updateCondition(nextAp, "comfort", values.comfort);
-    nextAp = updateCondition(nextAp, "tacticalApShopCount", values.tacticalApShopCount);
+    let nextAp = updateCondition(effectiveApState, "accountLevel", values.accountLevel, language);
+    nextAp = updateCondition(nextAp, "cafeRank", values.cafeRank, language);
+    nextAp = updateCondition(nextAp, "comfort", values.comfort, language);
+    nextAp = updateCondition(nextAp, "tacticalApShopCount", values.tacticalApShopCount, language);
     const saveAp =
       nextAp.accountLevel !== effectiveApState.accountLevel ||
       nextAp.cafeRank !== effectiveApState.cafeRank ||
@@ -1034,7 +1055,7 @@ export default function ApPlannerRoute() {
         savePyroxene: String(savePyroxene),
       });
       if (!result.success) {
-        setConditionSaveError(result.error ?? "플레이 조건을 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.");
+        setConditionSaveError(result.error ?? t.conditionsSaveKept);
         return false;
       }
       return true;
@@ -1046,19 +1067,19 @@ export default function ApPlannerRoute() {
         let next = current;
         if (saveAp) {
           const currentAp = next.document.ap ?? createEmptyApPlannerState();
-          let updatedAp = updateCondition(currentAp, "accountLevel", values.accountLevel);
-          updatedAp = updateCondition(updatedAp, "cafeRank", values.cafeRank);
-          updatedAp = updateCondition(updatedAp, "comfort", values.comfort);
-          updatedAp = updateCondition(updatedAp, "tacticalApShopCount", values.tacticalApShopCount);
+          let updatedAp = updateCondition(currentAp, "accountLevel", values.accountLevel, language);
+          updatedAp = updateCondition(updatedAp, "cafeRank", values.cafeRank, language);
+          updatedAp = updateCondition(updatedAp, "comfort", values.comfort, language);
+          updatedAp = updateCondition(updatedAp, "tacticalApShopCount", values.tacticalApShopCount, language);
           const normalized = normalizeApPlannerState(updatedAp);
-          if (!normalized) throw new Error("AP 플래너 내용을 확인해주세요.");
+          if (!normalized) throw new Error("Invalid AP planner state");
           next = { ...next, document: { ...next.document, ap: normalized } };
         }
         if (savePyroxene) next = setGuestPlannerApChargeCount(next, values.apChargeCount);
         return next;
       });
       if (!("envelope" in result) || result.status === "conflict") {
-        setConditionSaveError("게스트 플래너를 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.");
+        setConditionSaveError(t.guestSaveKept);
         return false;
       }
       setGuestErrors((current) => {
@@ -1069,7 +1090,7 @@ export default function ApPlannerRoute() {
       trackGoogleAnalyticsEvent("ap_plan_saved", { action: "save-conditions" });
       return true;
     } catch {
-      setConditionSaveError("게스트 플래너를 저장하지 못했어요. 입력값은 유지돼요. 다시 시도해주세요.");
+      setConditionSaveError(t.guestSaveKept);
       return false;
     }
   };
@@ -1100,7 +1121,7 @@ export default function ApPlannerRoute() {
     return updateGuestAp(
       (current) => {
         const plan = current.eventPlans[event.timelineUid];
-        if (!plan) throw new Error("먼저 AP 모으기 계산을 등록해주세요.");
+        if (!plan) throw new Error(t.planMissing);
         return {
           ...current,
           eventPlans: {
@@ -1128,7 +1149,7 @@ export default function ApPlannerRoute() {
       (current) => {
         const eventPlans = { ...current.eventPlans };
         if (!Object.hasOwn(eventPlans, event.timelineUid) && Object.keys(eventPlans).length >= 500) {
-          throw new Error("AP 모으기 계산이 너무 많아요.");
+          throw new Error(t.tooManyPlans);
         }
         eventPlans[event.timelineUid] = {
           ...eventPlans[event.timelineUid],
@@ -1161,13 +1182,13 @@ export default function ApPlannerRoute() {
       })
       .then((snapshot) => {
         if (overlapsLatestException) {
-          setGuestErrors((current) => ({ ...current, [eventUid]: AP_CHARGE_EXCEPTION_OVERLAP_MESSAGE }));
+          setGuestErrors((current) => ({ ...current, [eventUid]: AP_CHARGE_EXCEPTION_OVERLAP_MESSAGES[language] }));
           return;
         }
         if (!("envelope" in snapshot) || snapshot.status === "conflict") {
           setGuestErrors((current) => ({
             ...current,
-            [eventUid]: "청휘석 플래너 설정을 저장하지 못했어요. 다시 시도해주세요.",
+            [eventUid]: t.pyroxeneSaveFailed,
           }));
         } else {
           trackGoogleAnalyticsEvent("ap_plan_saved", { action: "apply-charge-exception" });
@@ -1181,7 +1202,7 @@ export default function ApPlannerRoute() {
       .catch(() =>
         setGuestErrors((current) => ({
           ...current,
-          [eventUid]: "청휘석 플래너 설정을 저장하지 못했어요. 다시 시도해주세요.",
+          [eventUid]: t.pyroxeneSaveFailed,
         })),
       );
   };
@@ -1197,7 +1218,7 @@ export default function ApPlannerRoute() {
         if (!("envelope" in snapshot) || snapshot.status === "conflict") {
           setGuestErrors((current) => ({
             ...current,
-            [eventUid]: "청휘석 플래너 설정을 저장하지 못했어요. 다시 시도해주세요.",
+            [eventUid]: t.pyroxeneSaveFailed,
           }));
         } else {
           trackGoogleAnalyticsEvent("ap_plan_saved", { action: "remove-charge-exception" });
@@ -1211,7 +1232,7 @@ export default function ApPlannerRoute() {
       .catch(() =>
         setGuestErrors((current) => ({
           ...current,
-          [eventUid]: "청휘석 플래너 설정을 저장하지 못했어요. 다시 시도해주세요.",
+          [eventUid]: t.pyroxeneSaveFailed,
         })),
       );
   };
@@ -1247,32 +1268,32 @@ export default function ApPlannerRoute() {
   return (
     <>
       <Page
-        title="AP 플래너"
-        description="이벤트 상점 목표에 필요한 AP와 AP 모으기 순서를 확인해보세요"
+        title={t.title}
+        description={t.description}
         links={[
           {
             Icon: CreditCardIcon,
-            title: "청휘석 플래너",
-            shortTitle: "청휘석",
-            description: "AP 충전 설정도 함께 관리해요",
+            title: t.pyroxenePlanner,
+            shortTitle: t.pyroxeneShort,
+            description: t.pyroxeneLinkHelp,
             to: "/utils/pyroxene",
           },
           {
             Icon: CalendarIcon,
-            title: "통합 플래너",
-            shortTitle: "통합",
-            description: "이벤트 일정을 날짜별로 확인해보세요",
+            title: t.fullPlanner,
+            shortTitle: t.fullShort,
+            description: t.fullLinkHelp,
             to: "/planner",
           },
         ]}
         panels={[
           {
-            title: "플레이 조건",
-            description: "AP 계산에 필요한 조건을 설정해주세요",
+            title: t.settings,
+            description: t.settingsHelp,
             Icon: Cog6ToothIcon,
             headerAction: (
               <Button
-                text="수정"
+                text={t.edit}
                 size="xs"
                 variant="default"
                 disabled={!canEdit || isSaving}
@@ -1294,39 +1315,32 @@ export default function ApPlannerRoute() {
         onPanelCloseRequestHandled={onPanelCloseRequestHandled}
       >
         <div className="space-y-3">
-          {hasAnyDataError ? (
-            <Callout tone="destructive" title="일정이나 이벤트 상점 정보를 불러오지 못했어요." />
-          ) : null}
+          {loaderData.namesUnavailable ? <NamesUnavailableNotice /> : null}
+          {hasAnyDataError ? <Callout tone="destructive" title={t.dataLoadFailed} /> : null}
           {loaderData.signedIn && loaderData.accountStateStatus !== "available" ? (
-            <Callout tone="destructive" title="계정 AP 플래너 정보를 불러오지 못했어요." />
+            <Callout tone="destructive" title={t.accountUnavailable} />
           ) : null}
           {hasGuestDataError ? (
             <Callout
               tone={guestStatus === "conflict" ? "warning" : "destructive"}
-              title={
-                guestStatus === "conflict"
-                  ? "여러 탭의 게스트 계획을 안전하게 저장하지 못했어요."
-                  : "게스트 플래너 저장을 불러오지 못했어요."
-              }
-              description={guestStatus === "unavailable" ? "이 브라우저의 저장소를 사용할 수 없어요." : undefined}
+              title={guestStatus === "conflict" ? t.guestConflict : t.guestLoadFailed}
+              description={guestStatus === "unavailable" ? t.browserStorageUnavailable : undefined}
             />
           ) : null}
-          {!loaderData.signedIn && guestStatus === "memory" ? (
-            <Callout tone="warning" title="게스트 AP 플래너를 브라우저에 저장하지 못했어요." />
-          ) : null}
+          {!loaderData.signedIn && guestStatus === "memory" ? <Callout tone="warning" title={t.guestMemory} /> : null}
           {globalActionError ? <Callout tone="destructive" title={globalActionError} /> : null}
           {eventUidFromQuery &&
           !deepLinkResolved &&
           loaderData.timelineEventsStatus === "available" &&
           loaderData.shopEventsStatus === "available" ? (
             <div role="status" className="rounded-md bg-muted px-3 py-2 text-sm text-muted-foreground">
-              요청한 이벤트를 찾지 못했어요.
+              {t.eventNotFound}
             </div>
           ) : null}
           <div className="flex flex-wrap items-center gap-2">
-            <h2 className="mr-auto whitespace-nowrap text-lg font-semibold">이벤트 별 AP 계획</h2>
+            <h2 className="mr-auto whitespace-nowrap text-lg font-semibold">{t.listHeading}</h2>
             <Button
-              text="계산 방식"
+              text={t.method}
               icon={QuestionMarkCircleIcon}
               size="xs"
               variant="default"
@@ -1336,10 +1350,10 @@ export default function ApPlannerRoute() {
           {!loaderData.signedIn && guestStatus === "loading" ? (
             <ApPlannerListSkeleton groups={listSkeletonGroups} />
           ) : groupedEvents.size === 0 ? (
-            <EmptyView text="표시할 이벤트 상점이 없어요" />
+            <EmptyView text={t.empty} />
           ) : (
             [...groupedEvents.entries()].map(([month, monthEvents]) => (
-              <section key={month} aria-label={`${month} 이벤트 AP`}>
+              <section key={month} aria-label={t.monthEvents({ month })}>
                 <ApMonthDivider month={month} />
                 <div className="space-y-3">
                   {monthEvents.map((entry) => (

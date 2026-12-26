@@ -1,5 +1,31 @@
-import { describe, expect, it } from "@jest/globals";
-import { getRoutePageMetadata, routeIdToPattern } from "~/lib/route-pattern";
+import { afterEach, describe, expect, it } from "@jest/globals";
+import {
+  getRememberedRoutePattern,
+  getRoutePageMetadata,
+  rememberRoutePattern,
+  routeIdToPattern,
+} from "~/lib/route-pattern";
+
+describe("remembered route patterns", () => {
+  const originalWindow = Object.getOwnPropertyDescriptor(globalThis, "window");
+  afterEach(() => {
+    if (originalWindow) Object.defineProperty(globalThis, "window", originalWindow);
+    else Reflect.deleteProperty(globalThis, "window");
+  });
+
+  it("finds the pattern of a visited screen by its address in either language", () => {
+    Object.defineProperty(globalThis, "window", {
+      configurable: true,
+      value: { location: { origin: "https://mollulog.net" } },
+    });
+    // The router's location, which is remembered, has no language prefix.
+    rememberRoutePattern("/students/10000", "/students/:id");
+
+    expect(getRememberedRoutePattern("/students/10000")).toBe("/students/:id");
+    expect(getRememberedRoutePattern("https://mollulog.net/en/students/10000")).toBe("/students/:id");
+    expect(getRememberedRoutePattern("https://other.example/en/students/10000")).toBeUndefined();
+  });
+});
 
 describe("route patterns", () => {
   it.each([
@@ -10,7 +36,7 @@ describe("route patterns", () => {
     ["routes/raids.$raidType.$seasonIndex.ranks", "/raids/:raidType/:seasonIndex/ranks"],
     ["routes/timelines.$uid_", "/timelines/:uid"],
     ["routes/$username._index", "/:username"],
-    ["routes/security-campaign[.]share", "/security-campaign.share"],
+    ["routes/[sitemap.xml]", "/sitemap.xml"],
   ])("maps %s to %s", (routeId, expected) => {
     expect(routeIdToPattern(routeId)).toBe(expected);
   });

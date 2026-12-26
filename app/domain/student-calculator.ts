@@ -1,5 +1,10 @@
+import type { StudentTextLanguages } from "~/domain/student-english-texts";
 import { EQUIPMENT_LEVEL_MAX_LEVEL } from "~/domain/student-growth-state";
-import { selectUniqueMaximalSkillConfiguration } from "~/domain/student-skill-configuration";
+import {
+  EX_SKILL_MAX_LEVEL,
+  getStudentExSkillMaxLevel,
+  selectUniqueMaximalSkillConfiguration,
+} from "~/domain/student-skill-configuration";
 import type {
   StudentCatalogStat,
   StudentCatalogStatGrowthType,
@@ -9,11 +14,26 @@ import type {
 } from "~/graphql/graphql";
 import { StudentSkillModifierActivation, StudentSkillModifierPersistence } from "~/graphql/graphql";
 
+type DetailStudent = NonNullable<StudentDetailQuery["student"]>;
+type DetailStudentCatalog = NonNullable<DetailStudent["catalog"]>;
+type DetailCatalog = NonNullable<StudentDetailQuery["studentCatalog"]>;
+
+/** The texts the English site shows in another language carry that language beside them. */
 export type StudentCalculatorSource = Pick<
-  NonNullable<StudentDetailQuery["student"]>,
-  "uid" | "name" | "initialTier" | "attackType" | "equipments" | "catalog" | "skills" | "character" | "studentVariant"
->;
-export type StudentCalculatorCatalog = NonNullable<StudentDetailQuery["studentCatalog"]>;
+  DetailStudent,
+  "uid" | "name" | "initialTier" | "attackType" | "equipments" | "character" | "studentVariant"
+> & {
+  catalog?:
+    | (Omit<DetailStudentCatalog, "weapon" | "gear"> & {
+        weapon: DetailStudentCatalog["weapon"] & StudentTextLanguages;
+        gear?: (NonNullable<DetailStudentCatalog["gear"]> & StudentTextLanguages) | null;
+      })
+    | null;
+  skills: Array<DetailStudent["skills"][number] & StudentTextLanguages>;
+};
+export type StudentCalculatorCatalog = Omit<DetailCatalog, "equipment"> & {
+  equipment: Array<DetailCatalog["equipment"][number] & StudentTextLanguages>;
+};
 
 export const EQUIPMENT_SLOT_UNLOCK_LEVELS = [1, 10, 20] as const;
 
@@ -94,10 +114,11 @@ export function roundAwayFromZero(value: number): number {
 }
 
 export function resolveStudentCalculatorState(
-  student: Pick<StudentCalculatorSource, "initialTier"> & Partial<Pick<StudentCalculatorSource, "equipments">>,
+  student: Pick<StudentCalculatorSource, "initialTier"> & Partial<Pick<StudentCalculatorSource, "equipments" | "skills">>,
   state: StudentCalculatorState,
   catalog?: StudentCalculatorCatalog,
 ): ResolvedStudentCalculatorState {
+  const exSkillMaxLevel = getStudentExSkillMaxLevel(student.skills ?? []) ?? EX_SKILL_MAX_LEVEL;
   const tier = clampInteger(state.tier ?? student.initialTier, student.initialTier, 9);
   const weaponStar = Math.max(0, tier - 5);
   const weaponLevelMax = weaponStar === 0 ? 0 : 20 + weaponStar * 10;
@@ -118,7 +139,7 @@ export function resolveStudentCalculatorState(
     level: clampInteger(state.level ?? 1, 1, 90),
     tier,
     bond: clampInteger(state.bond ?? 1, 1, 100),
-    skillEx: clampInteger(state.skillEx ?? 1, 1, 5),
+    skillEx: clampInteger(state.skillEx ?? 1, 1, exSkillMaxLevel),
     skillNormal: clampInteger(state.skillNormal ?? 1, 1, 10),
     skillEnhanced: clampInteger(state.skillEnhanced ?? 1, 1, 10),
     skillSub: clampInteger(state.skillSub ?? 1, 1, 10),
@@ -312,7 +333,8 @@ export function selectStudentSkills(
     slot.skills.flatMap((reference) => {
       const skill = reference.skillUid ? skillByUid.get(reference.skillUid) : undefined;
       if (!skill) return [];
-      return [{ ...skill, slot: slot.slot, position: reference.position, selectedLevel: levelBySlot[slot.slot] }];
+      const selectedLevel = slot.slot === "ex" ? Math.min(levelBySlot.ex, skill.maxLevel) : levelBySlot[slot.slot];
+      return [{ ...skill, slot: slot.slot, position: reference.position, selectedLevel }];
     }),
   );
 }

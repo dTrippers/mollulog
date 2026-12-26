@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import {
   ABILITY_RELEASE_MAX_LEVEL,
   assertAbilityReleaseAvailable,
@@ -57,7 +58,7 @@ export const studentStateCurrentFields: readonly StudentStateFieldDefinition<Stu
   { key: "bond", label: "인연 랭크", min: 1, max: 100 },
   { key: "level", label: "학생 Lv", min: 1, max: 90 },
   { key: "weaponLevel", label: "고유무기 Lv", min: 0, max: WEAPON_LEVEL_MAX_LEVEL },
-  { key: "skillEx", label: "EX 스킬", min: 1, max: 5 },
+  { key: "skillEx", label: "EX 스킬", min: 1, max: EX_SKILL_MAX_LEVEL },
   { key: "skillNormal", label: "기본 스킬", min: 1, max: 10 },
   { key: "skillEnhanced", label: "강화 스킬", min: 1, max: 10 },
   { key: "skillSub", label: "서브 스킬", min: 1, max: 10 },
@@ -75,7 +76,7 @@ export const studentStateTargetFields: readonly StudentStateFieldDefinition<Stud
   { key: "targetBond", label: "인연 랭크", min: 1, max: 100 },
   { key: "targetLevel", label: "학생 Lv", min: 1, max: 90 },
   { key: "targetWeaponLevel", label: "고유무기 Lv", min: 0, max: WEAPON_LEVEL_MAX_LEVEL },
-  { key: "targetSkillEx", label: "EX 스킬", min: 1, max: 5 },
+  { key: "targetSkillEx", label: "EX 스킬", min: 1, max: EX_SKILL_MAX_LEVEL },
   { key: "targetSkillNormal", label: "기본 스킬", min: 1, max: 10 },
   { key: "targetSkillEnhanced", label: "강화 스킬", min: 1, max: 10 },
   { key: "targetSkillSub", label: "서브 스킬", min: 1, max: 10 },
@@ -123,7 +124,7 @@ export const studentStateComparisonFields: readonly StudentStateComparisonField[
     min: 0,
     max: WEAPON_LEVEL_MAX_LEVEL,
   },
-  { label: "EX 스킬", currentKey: "skillEx", targetKey: "targetSkillEx", min: 1, max: 5 },
+  { label: "EX 스킬", currentKey: "skillEx", targetKey: "targetSkillEx", min: 1, max: EX_SKILL_MAX_LEVEL },
   { label: "기본 스킬", currentKey: "skillNormal", targetKey: "targetSkillNormal", min: 1, max: 10 },
   { label: "강화 스킬", currentKey: "skillEnhanced", targetKey: "targetSkillEnhanced", min: 1, max: 10 },
   { label: "서브 스킬", currentKey: "skillSub", targetKey: "targetSkillSub", min: 1, max: 10 },
@@ -399,7 +400,7 @@ function validateCurrentValue(state: StudentStateDraftCurrentValue) {
   assertOptionalRange(state.level, 1, 90, "레벨");
   assertOptionalRange(state.weaponLevel, 0, WEAPON_LEVEL_MAX_LEVEL, "고유무기 레벨");
   assertWeaponLevelRange(state.weaponLevel, state.tier, "고유무기 레벨");
-  assertOptionalRange(state.skillEx, 1, 5, "EX 스킬");
+  assertOptionalRange(state.skillEx, 1, EX_SKILL_MAX_LEVEL, "EX 스킬");
   assertOptionalRange(state.skillNormal, 1, 10, "기본 스킬");
   assertOptionalRange(state.skillEnhanced, 1, 10, "강화 스킬");
   assertOptionalRange(state.skillSub, 1, 10, "서브 스킬");
@@ -419,7 +420,7 @@ function validateTargetValue(state: StudentStateDraftTargetValue) {
   assertOptionalRange(state.targetLevel, 1, 90, "목표 레벨");
   assertOptionalRange(state.targetWeaponLevel, 0, WEAPON_LEVEL_MAX_LEVEL, "목표 고유무기 레벨");
   assertWeaponLevelRange(state.targetWeaponLevel, state.targetTier, "목표 고유무기 레벨");
-  assertOptionalRange(state.targetSkillEx, 1, 5, "목표 EX 스킬");
+  assertOptionalRange(state.targetSkillEx, 1, EX_SKILL_MAX_LEVEL, "목표 EX 스킬");
   assertOptionalRange(state.targetSkillNormal, 1, 10, "목표 기본 스킬");
   assertOptionalRange(state.targetSkillEnhanced, 1, 10, "목표 강화 스킬");
   assertOptionalRange(state.targetSkillSub, 1, 10, "목표 서브 스킬");

@@ -1,5 +1,6 @@
 import {
   addPostgresRecruitedStudentToResult,
+  completePostgresRecruitmentResultWithStudents,
   deletePostgresRecruitmentResult,
   getPostgresRecruitmentResult,
   getPostgresRecruitmentResultComment,
@@ -14,6 +15,7 @@ import { nowUtcIso } from "~/lib/date-time";
 import type {
   AddRecruitedStudentToResultInput,
   RecruitmentResult,
+  RecruitmentResultStudent,
   UpsertRecruitmentResultInput,
 } from "./recruitment-result";
 
@@ -95,6 +97,15 @@ export async function setRecruitmentResultCompletion(
     recruitmentGroupUid,
     completedAt: completed ? nowUtcIso() : null,
   });
+}
+
+/** Completes a recruitment result, adding students to it without replacing the ones it already lists. */
+export async function completeRecruitmentResultWithStudents(
+  env: Env,
+  userId: number,
+  input: { recruitmentGroupUid: string; contentUid: string | null; recruitedStudents: RecruitmentResultStudent[] },
+): Promise<RecruitmentResult> {
+  return completePostgresRecruitmentResultWithStudents(env, userId, input);
 }
 
 export async function deleteRecruitmentResult(env: Env, userId: number, uid: string): Promise<void> {

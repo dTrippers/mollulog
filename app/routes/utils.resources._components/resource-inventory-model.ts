@@ -15,7 +15,6 @@ import {
   CHARACTER_EXP_REPORTS,
   calculateCharacterExpDifference,
   compareGrowthResourceKindOrder,
-  EQUIPMENT_TYPE_LABELS,
   EQUIPMENT_TYPE_ORDER,
   GROWTH_RESOURCE_KIND_ORDER,
   type GrowthResourceSource,
@@ -32,16 +31,29 @@ import {
 } from "~/domain/growth-resource";
 import { buildOcrInventoryCatalogResources } from "~/domain/ocr-resource-identity";
 import { ResourceTypeEnum } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/resource-planner/resource-inventory-model";
 import { getGrowthPlannerCatalogResourceKindOrder, type ItemCatalogResource } from "~/models/item-catalog";
 import { filterResourceInventoryResources, type ResourceInventoryFilterState } from "./ResourceInventoryFilterPanel";
 
 // The screen's calculations. Components read the results; they never compute a requirement, an allocation, or a
 // shortage themselves.
 
-export type InventoryCatalogResource = ItemCatalogResource & { inventoryUid?: string };
+/** What an English screen adds to a resource; a Korean screen has none of them. */
+type EnglishResourceNames = {
+  /** Set when the name is not in the language of the page. */
+  nameLanguage?: GameTextLanguage;
+  /** The Korean name, so choice boxes are shared out in the same order whatever the page's language. */
+  sortName?: string;
+  /** Names search also finds the resource by. */
+  searchNames?: string[];
+};
 
-export type InventoryResource = ItemCatalogResource & {
-  inventoryUid?: string;
+export type InventoryCatalogResource = ItemCatalogResource & EnglishResourceNames & { inventoryUid?: string };
+
+export type InventoryResource = InventoryCatalogResource & {
   requiredAmount: number;
   kindOrder: number;
 };
@@ -273,7 +285,10 @@ function compareChoiceBoxAllocationTargets(
   if (a.directDeficit !== b.directDeficit) {
     return b.directDeficit - a.directDeficit;
   }
-  const nameComparison = a.resource.name.localeCompare(b.resource.name, "ko");
+  const nameComparison = (a.resource.sortName ?? a.resource.name).localeCompare(
+    b.resource.sortName ?? b.resource.name,
+    "ko",
+  );
   if (nameComparison !== 0) {
     return nameComparison;
   }
@@ -598,6 +613,7 @@ export function buildInventoryResources(
       uid: item.uid,
       inventoryUid: identityBySourceKey.get(resourceRequirementKey(item)) ?? item.uid,
       name: item.name,
+      ...(item.nameLanguage ? { nameLanguage: item.nameLanguage } : {}),
       rarity: item.rarity,
       type: item.type,
       category: item.category ?? null,
@@ -658,9 +674,9 @@ export function calculateOwnedCharacterExp(quantities: Record<string, number>): 
   return CHARACTER_EXP_REPORTS.reduce((sum, report) => sum + (quantities[report.uid] ?? 0) * report.exp, 0);
 }
 
-export function formatCharacterExpEquivalent(exp: number): string {
+export function formatCharacterExpEquivalent(exp: number, language: SiteLanguage = "ko"): string {
   const equivalent = Math.floor(Math.max(0, exp) / CHARACTER_EXP_PER_STUDENT);
-  return equivalent === 0 ? "1명분 미만" : `${equivalent}명분`;
+  return equivalent === 0 ? messages[language].underOneStudent : messages[language].students({ count: equivalent });
 }
 
 /** Compares the owned and required EXP of an EXP-material category. Returns null for other categories. */
@@ -705,36 +721,38 @@ export function calculateMaterialExpBalance(
 export function getResourceInventoryEmptyText(
   filter: ResourceInventoryFilterState,
   { requirementGap = false }: { requirementGap?: boolean } = {},
+  language: SiteLanguage = "ko",
 ): string {
+  const t = messages[language];
   if (!filter.shortageOnly) {
-    return "조건에 맞는 재화가 없어요";
+    return t.noMatch;
   }
 
   const hasNameOrRarityFilter = filter.search.trim().length > 0 || filter.rarities.length > 0;
   if (hasNameOrRarityFilter) {
-    return "조건에 맞는 부족 재화가 없어요";
+    return t.noMatchingShortage;
   }
   // Some requirement may be missing, so "nothing is short" would not be certain (rule L72).
-  return requirementGap ? "계산된 필요량으로는 부족한 재화가 없어요" : "부족한 재화가 없어요";
+  return requirementGap ? t.noShortageInCalculated : t.noShortage;
 }
 
 export function getResourceGroupEmptyText(
   mode: ResourceMode,
   { hasGrowthGoals, requirementGap }: { hasGrowthGoals: boolean; requirementGap: boolean },
+  language: SiteLanguage = "ko",
 ): string {
+  const t = messages[language];
   switch (mode) {
     case "needed":
       if (!hasGrowthGoals) {
-        return "학생들의 성장 목표를 선택하여 필요 재화량을 계산해보세요";
+        return t.noGoals;
       }
       // Some requirement may be missing, so "nothing is needed" would not be certain (rule L72).
-      return requirementGap
-        ? "계산된 범위에서는 여기에 필요한 재화가 없어요"
-        : "여기에는 성장 목표에 필요한 재화가 없어요";
+      return requirementGap ? t.noNeededInCalculated : t.noNeeded;
     case "shortage":
-      return requirementGap ? "계산된 필요량으로는 부족한 재화가 없어요" : "부족한 재화가 없어요";
+      return requirementGap ? t.noShortageInCalculated : t.noShortage;
     case "all":
-      return "표시할 재화가 없어요";
+      return t.nothingToShow;
   }
 }
 
@@ -745,6 +763,8 @@ export type NeedBreakdownRow = {
   studentUid: string;
   /** The student's name with its variant, as the growth planner shows it. */
   studentName: string;
+  /** Set when the name is not in the language of the page. */
+  studentNameLanguage?: GameTextLanguage;
   amount: number;
   /**
    * The amount per growth item (성급, 스킬, 장비 티어, 애용품, 능력 개방, 인연). Absent when the data does not say;
@@ -765,6 +785,7 @@ export type ResourceNeedBreakdown = {
 type BreakdownStudent = {
   uid: string;
   name: string;
+  nameLanguage?: GameTextLanguage;
   resourceRequirements: StudentGrowthResourceRequirements | null;
 };
 
@@ -775,6 +796,8 @@ export type ResourceNeedBreakdownInput = {
   relationshipGifts: Record<string, StudentGrowthResourceRequirements>;
   /** Names of students outside the growth planner, by UID, for their gift rows. */
   otherStudentNames: ReadonlyMap<string, string>;
+  /** The names above that are not in the language of the page, by UID. */
+  otherStudentNameLanguages?: ReadonlyMap<string, GameTextLanguage>;
 };
 
 function sortBreakdownRows(rows: NeedBreakdownRow[]): NeedBreakdownRow[] {
@@ -809,6 +832,7 @@ export function buildResourceNeedBreakdown({
   students,
   relationshipGifts,
   otherStudentNames,
+  otherStudentNameLanguages,
 }: ResourceNeedBreakdownInput): ResourceNeedBreakdown {
   const items: Record<string, NeedBreakdownRow[]> = {};
   const characterExp: NeedBreakdownRow[] = [];
@@ -863,6 +887,17 @@ export function buildResourceNeedBreakdown({
     addStudentShares(studentShares(studentUid, name), requirements);
   }
 
+  const nameLanguages = new Map(otherStudentNameLanguages);
+  for (const student of students) {
+    if (student.name !== student.uid && student.nameLanguage) {
+      nameLanguages.set(student.uid, student.nameLanguage);
+    }
+  }
+  const withNameLanguage = (row: NeedBreakdownRow): NeedBreakdownRow => {
+    const studentNameLanguage = nameLanguages.get(row.studentUid);
+    return studentNameLanguage ? { ...row, studentNameLanguage } : row;
+  };
+
   for (const [studentUid, { name, shares }] of sharesByStudent) {
     if (name === null) {
       continue;
@@ -878,15 +913,15 @@ export function buildResourceNeedBreakdown({
     }
   }
 
-  for (const rows of Object.values(items)) {
-    sortBreakdownRows(rows);
+  for (const [key, rows] of Object.entries(items)) {
+    items[key] = sortBreakdownRows(rows.map(withNameLanguage));
   }
   return {
     items,
     exp: {
-      [GROWTH_RESOURCE_KIND_ORDER.characterExp]: sortBreakdownRows(characterExp),
-      [GROWTH_RESOURCE_KIND_ORDER.equipmentExp]: sortBreakdownRows(equipmentExp),
-      [GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth]: sortBreakdownRows(weaponExp),
+      [GROWTH_RESOURCE_KIND_ORDER.characterExp]: sortBreakdownRows(characterExp.map(withNameLanguage)),
+      [GROWTH_RESOURCE_KIND_ORDER.equipmentExp]: sortBreakdownRows(equipmentExp.map(withNameLanguage)),
+      [GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth]: sortBreakdownRows(weaponExp.map(withNameLanguage)),
     },
     skillUnavailableStudentUids,
   };
@@ -904,19 +939,12 @@ export function matchingBreakdownRows(
 }
 
 /** Growth item names in the 내역, as the growth planner names its columns. */
-export const GROWTH_SOURCE_LABELS: Record<GrowthResourceSource, string> = {
-  level: "학생 레벨",
-  tier: "성급",
-  skill: "스킬",
-  equipment: "장비 티어",
-  gear: "애용품",
-  ability: "능력 개방",
-  relationship: "인연",
-};
+export const GROWTH_SOURCE_LABELS: Record<GrowthResourceSource, string> = messages.ko.sources;
 
 export type NeedBreakdownViewRow = {
   studentUid: string;
   studentName: string;
+  studentNameLanguage?: GameTextLanguage;
   amount: number;
   /** The row's growth items with their amounts, largest first; null when the 내역 names them once or not at all. */
   sourceText: string | null;
@@ -946,7 +974,9 @@ export function buildNeedBreakdownView(
   rows: NeedBreakdownRow[] | undefined,
   total: number | null,
   gapStudentUids: ReadonlySet<string> | null,
+  language: SiteLanguage = "ko",
 ): NeedBreakdownView | null {
+  const sourceLabels = messages[language].sources;
   const matching = matchingBreakdownRows(rows, total);
   if (!matching || total === null) {
     return null;
@@ -955,7 +985,7 @@ export function buildNeedBreakdownView(
   const first = sourcesByRow[0];
   const common =
     first?.length === 1 && sourcesByRow.every((sources) => sources.length === 1 && sources[0][0] === first[0][0])
-      ? GROWTH_SOURCE_LABELS[first[0][0]]
+      ? sourceLabels[first[0][0]]
       : null;
   const viewRows = matching.map((row, index) => {
     const sources = sourcesByRow[index];
@@ -963,13 +993,14 @@ export function buildNeedBreakdownView(
       common !== null || sources.length === 0
         ? null
         : sources.length === 1
-          ? GROWTH_SOURCE_LABELS[sources[0][0]]
+          ? sourceLabels[sources[0][0]]
           : sources
-              .map(([source, amount]) => `${GROWTH_SOURCE_LABELS[source]} ${amount.toLocaleString("ko-KR")}`)
+              .map(([source, amount]) => `${sourceLabels[source]} ${amount.toLocaleString(NUMBER_LOCALES[language])}`)
               .join(" · ");
     return {
       studentUid: row.studentUid,
       studentName: row.studentName,
+      ...(row.studentNameLanguage ? { studentNameLanguage: row.studentNameLanguage } : {}),
       amount: row.amount,
       sourceText,
       gap: gapStudentUids?.has(row.studentUid) ?? false,
@@ -1081,11 +1112,19 @@ function isGradeFamily(members: InventoryResource[]): boolean {
   return rarities.every((rarity) => GRADE_SLOTS.includes(rarity)) && new Set(rarities).size === rarities.length;
 }
 
-function buildGradeLayout(all: InventoryResource[], inView: ReadonlySet<string>): SectionLayoutBlock[] {
+function buildGradeLayout(
+  all: InventoryResource[],
+  inView: ReadonlySet<string>,
+  language: SiteLanguage,
+): SectionLayoutBlock[] {
   const blocks: SectionLayoutBlock[] = [];
   const choiceBoxes = all.filter((resource) => getSkillMaterialChoiceBoxRarity(resource.uid) !== null);
   if (choiceBoxes.some((resource) => inView.has(getInventoryUid(resource)))) {
-    blocks.push({ kind: "gradeGroups", label: "선택 상자", groups: [gradeSlots(choiceBoxes, inView)] });
+    blocks.push({
+      kind: "gradeGroups",
+      label: messages[language].choiceBoxes,
+      groups: [gradeSlots(choiceBoxes, inView)],
+    });
   }
   const families = new Map<number, InventoryResource[]>();
   const singles: InventoryResource[] = [];
@@ -1127,7 +1166,11 @@ function buildGradeLayout(all: InventoryResource[], inView: ReadonlySet<string>)
   return blocks;
 }
 
-function buildEquipmentLayout(all: InventoryResource[], inView: ReadonlySet<string>): SectionLayoutBlock[] {
+function buildEquipmentLayout(
+  all: InventoryResource[],
+  inView: ReadonlySet<string>,
+  language: SiteLanguage,
+): SectionLayoutBlock[] {
   const blocks: SectionLayoutBlock[] = [];
   const cell = (resource: InventoryResource | undefined): SectionLayoutCell =>
     resource ? { resource, inView: inView.has(getInventoryUid(resource)) } : null;
@@ -1137,7 +1180,7 @@ function buildEquipmentLayout(all: InventoryResource[], inView: ReadonlySet<stri
     cell(all.find((resource) => getEquipmentBlueprintChoiceBoxTier(resource.uid) === tier)),
   );
   if (anyInView(choiceBoxCells)) {
-    blocks.push({ kind: "tierRow", label: "선택 상자", cells: choiceBoxCells });
+    blocks.push({ kind: "tierRow", label: messages[language].choiceBoxes, cells: choiceBoxCells });
   }
   for (const typeKey of EQUIPMENT_TYPE_ORDER) {
     const blueprints = all.filter((resource) => getEquipmentTypeKey(resource.uid) === typeKey);
@@ -1147,7 +1190,7 @@ function buildEquipmentLayout(all: InventoryResource[], inView: ReadonlySet<stri
       cell(universal),
     ];
     if (anyInView(cells)) {
-      blocks.push({ kind: "tierRow", label: EQUIPMENT_TYPE_LABELS[typeKey] ?? typeKey, cells });
+      blocks.push({ kind: "tierRow", label: gameTerms[language].equipmentType[typeKey] ?? typeKey, cells });
     }
   }
   const placed = new Set(
@@ -1174,21 +1217,22 @@ function buildEquipmentLayout(all: InventoryResource[], inView: ReadonlySet<stri
  */
 export function buildSectionLayout(
   group: Pick<ResourceGroupView, "kindOrder" | "resources" | "allocationResources">,
+  language: SiteLanguage = "ko",
 ): SectionLayoutBlock[] {
   const inView = new Set(group.resources.map(getInventoryUid));
   if (GRADE_GROUP_KIND_ORDERS.has(group.kindOrder)) {
-    return buildGradeLayout(group.allocationResources, inView);
+    return buildGradeLayout(group.allocationResources, inView, language);
   }
   if (group.kindOrder === GROWTH_RESOURCE_KIND_ORDER.equipment) {
-    return buildEquipmentLayout(group.allocationResources, inView);
+    return buildEquipmentLayout(group.allocationResources, inView, language);
   }
   return group.resources.length > 0 ? [{ kind: "tiles", resources: group.resources }] : [];
 }
 
 /** The badge on a tile's icon: the tier on blueprints and their choice boxes, 만능 on universal blueprints. */
-export function getInventoryTileBadge(resource: { uid: string }): string | null {
+export function getInventoryTileBadge(resource: { uid: string }, language: SiteLanguage = "ko"): string | null {
   if (getUniversalEquipmentBlueprintTypeKey(resource.uid) !== null) {
-    return "만능";
+    return messages[language].universal;
   }
   return getEquipmentResourceTierLabel(resource.uid);
 }

@@ -117,21 +117,94 @@ export function parseSourceSubject(value: unknown): SourceSubject | undefined {
   return undefined;
 }
 
+/** A student of a ranked record's party. `weaponTier` 0 is no unique weapon; the total tier is `studentTier + weaponTier`. */
+export type AnswerPartyStudent = {
+  uid: string;
+  // Null when AL-1S could not confirm the name.
+  name: string | null;
+  studentTier: number;
+  weaponTier: number;
+  isAssist: boolean;
+};
+/** A student condition of a record lookup. A null tier leaves it unrestricted; a weapon tier implies studentTier 5. */
+export type AnswerPartyCondition = { uid: string; studentTier: number | null; weaponTier: number | null };
+export type AnswerPartyLookup =
+  | { type: "rank" }
+  | { type: "score_range"; scoreGte: number; scoreLt: number }
+  | { type: "student_filter"; include: AnswerPartyCondition[]; exclude: AnswerPartyCondition[] };
+/** The ranks screen of a Korean-server season that shows the records the answer was written from. */
+export type AnswerPartyPage = { raidType: string; seasonIndex: number; defenseType: string; lookup: AnswerPartyLookup };
+/**
+ * A student named in a markdown block. `start` and `end` (exclusive) are UTF-16 offsets into the block's text, which
+ * keeps the words as written there; `name` is the full official name.
+ */
+export type AnswerStudentMention = { start: number; end: number; uid: string; name: string };
+/** A student of a popular formation. */
+export type AnswerComboStudent = { uid: string; name: string | null };
+/** The Korean-server season whose ranks screen lists the records of a popular formation. */
+export type AnswerComboPage = { raidType: string; seasonIndex: number; defenseType: string };
 export type AnswerBlock =
   | { type: "plaintext"; text: string }
-  | { type: "markdown"; text: string; html?: string }
+  | { type: "markdown"; text: string; students?: AnswerStudentMention[]; html?: string }
   | {
       type: "bar_chart";
       title: string;
       unit: "percent" | "fraction" | "count" | "none";
       categories: string[];
       series: AnswerChartSeries[];
+      // The student each category names, in the order of `categories`.
+      categoryStudents?: Array<string | null>;
+    }
+  | {
+      type: "raid_party";
+      sourceId: string;
+      rank: number;
+      score: number;
+      boss?: string;
+      parties: Array<Array<AnswerPartyStudent | null>>;
+      page?: AnswerPartyPage;
+    }
+  | {
+      type: "raid_combo";
+      sourceId: string;
+      // 1 is the most used formation.
+      place: number;
+      count: number;
+      sampleSize: number;
+      maxRank: number;
+      maxScore: number;
+      // Set when the lookup was for one difficulty.
+      difficulty?: string;
+      boss?: string;
+      parties: Array<Array<AnswerComboStudent | null>>;
+      page?: AnswerComboPage;
     };
 /** A points chart has one unnamed series whose bars each come from a different source. */
 export type AnswerChartSeries =
   | { name: string; values: Array<number | null>; sourceId: string; subject?: SourceSubject }
   | { name: null; values: Array<number | null>; sourceIds: string[] };
-export type Answer = { text: string; blocks: AnswerBlock[]; sources: AnswerSource[]; limitations: string[] };
+/** A MolluLog page the answer leads to, in display order (AL-1S docs/contracts.md). This app owns its address and text. */
+export type AnswerLink =
+  | { type: "student"; uid: string; name: string; view: "profile" | "statistics" }
+  // `uid` is the event page's timeline content; `eventUid` is the BAQL event its image belongs to.
+  | { type: "event"; uid: string; eventUid: string; name: string }
+  | {
+      type: "raid";
+      raidType: string;
+      seasonIndex: number;
+      bossName: string;
+      boss?: string;
+      view: "overview" | "students" | "combos";
+    }
+  | { type: "page"; page: "recruit_recommendation" | "pyroxene_planner" | "student_growth_planner" | "futures" | "raids" };
+/** `links` is absent when the answer leads nowhere, and on answers stored before links existed. */
+export type Answer = {
+  text: string;
+  blocks: AnswerBlock[];
+  sources: AnswerSource[];
+  limitations: string[];
+  links?: AnswerLink[];
+};
 
 function record(value: unknown): Record<string, unknown> | null {
   return value !== null && typeof value === "object" && !Array.isArray(value)
@@ -139,11 +212,244 @@ function record(value: unknown): Record<string, unknown> | null {
     : null;
 }
 
+const linkPages = new Set<string>([
+  "recruit_recommendation",
+  "pyroxene_planner",
+  "student_growth_planner",
+  "futures",
+  "raids",
+]);
+
+function parseAnswerLink(value: unknown): AnswerLink | null {
+  const link = record(value);
+  if (!link) return null;
+  const text = (field: unknown): field is string => typeof field === "string" && field.trim() !== "";
+  if (link.type === "student" && text(link.uid) && text(link.name)) {
+    return {
+      type: "student",
+      uid: link.uid,
+      name: link.name,
+      view: link.view === "statistics" ? "statistics" : "profile",
+    };
+  }
+  if (link.type === "event" && text(link.uid) && text(link.eventUid) && text(link.name)) {
+    return { type: "event", uid: link.uid, eventUid: link.eventUid, name: link.name };
+  }
+  if (link.type === "raid" && text(link.raidType) && Number.isSafeInteger(link.seasonIndex) && text(link.bossName)) {
+    return {
+      type: "raid",
+      raidType: link.raidType,
+      seasonIndex: link.seasonIndex as number,
+      bossName: link.bossName,
+      ...(text(link.boss) ? { boss: link.boss } : {}),
+      view: link.view === "students" || link.view === "combos" ? link.view : "overview",
+    };
+  }
+  if (link.type === "page" && text(link.page) && linkPages.has(link.page)) {
+    return { type: "page", page: link.page as Extract<AnswerLink, { type: "page" }>["page"] };
+  }
+  return null;
+}
+
+/**
+ * The `links` field of an answer. A link this app cannot open is left out: AL-1S and this app deploy apart, and a new
+ * kind of link must not make the answer unreadable.
+ */
+export function parseAnswerLinks(value: unknown): { links?: AnswerLink[] } {
+  const links = (Array.isArray(value) ? value : []).flatMap((item) => parseAnswerLink(item) ?? []);
+  return links.length === 0 ? {} : { links };
+}
+
+function nonEmptyString(value: unknown): value is string {
+  return typeof value === "string" && value.trim() !== "";
+}
+
+function integerIn(value: unknown, min: number, max: number): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= min && value <= max;
+}
+
+function parsePartyStudent(value: unknown): AnswerPartyStudent | null {
+  const student = record(value);
+  if (
+    !student ||
+    !nonEmptyString(student.uid) ||
+    (student.name !== null && !nonEmptyString(student.name)) ||
+    !integerIn(student.studentTier, 1, 5) ||
+    !integerIn(student.weaponTier, 0, 4) ||
+    // A unique weapon is the 5-star's: any other pair has no total tier.
+    (student.weaponTier > 0 && student.studentTier !== 5) ||
+    typeof student.isAssist !== "boolean"
+  )
+    return null;
+  return {
+    uid: student.uid,
+    name: student.name,
+    studentTier: student.studentTier,
+    weaponTier: student.weaponTier,
+    isAssist: student.isAssist,
+  };
+}
+
+function parsePartyCondition(value: unknown): AnswerPartyCondition | null {
+  const condition = record(value);
+  if (!condition || !nonEmptyString(condition.uid)) return null;
+  const { studentTier, weaponTier } = condition;
+  if (studentTier !== null && !integerIn(studentTier, 1, 5)) return null;
+  if (weaponTier !== null && !integerIn(weaponTier, 1, 4)) return null;
+  if (weaponTier !== null && studentTier !== null && studentTier !== 5) return null;
+  return { uid: condition.uid, studentTier, weaponTier } as AnswerPartyCondition;
+}
+
+function parsePartyConditions(value: unknown): AnswerPartyCondition[] | null {
+  if (!Array.isArray(value)) return null;
+  const conditions = value.map(parsePartyCondition);
+  return conditions.every((condition): condition is AnswerPartyCondition => condition !== null) ? conditions : null;
+}
+
+function parsePartyLookup(value: unknown): AnswerPartyLookup | null {
+  const lookup = record(value);
+  if (!lookup) return null;
+  if (lookup.type === "rank") return { type: "rank" };
+  if (lookup.type === "score_range") {
+    const { scoreGte, scoreLt } = lookup;
+    return integerIn(scoreGte, 0, Number.MAX_SAFE_INTEGER) && integerIn(scoreLt, 0, Number.MAX_SAFE_INTEGER) && scoreLt > scoreGte
+      ? { type: "score_range", scoreGte, scoreLt }
+      : null;
+  }
+  if (lookup.type === "student_filter") {
+    const include = parsePartyConditions(lookup.include);
+    const exclude = parsePartyConditions(lookup.exclude);
+    return include && exclude && include.length + exclude.length > 0 ? { type: "student_filter", include, exclude } : null;
+  }
+  return null;
+}
+
+// A card's parties, or null when a slot cannot be read or no slot has a student: a formation with a hole is not the
+// formation the answer is about.
+function parseParties<T>(value: unknown, parseStudent: (slot: unknown) => T | null): Array<Array<T | null>> | null {
+  if (!Array.isArray(value) || value.length < 1) return null;
+  const parties: Array<Array<T | null>> = [];
+  for (const party of value) {
+    if (!Array.isArray(party)) return null;
+    const slots: Array<T | null> = [];
+    for (const slot of party) {
+      const student = slot === null ? null : parseStudent(slot);
+      if (slot !== null && student === null) return null;
+      slots.push(student);
+    }
+    parties.push(slots);
+  }
+  return parties.some((party) => party.some((slot) => slot !== null)) ? parties : null;
+}
+
+// The page is only the card's button, so a page this app cannot read leaves the card without it.
+function parsePartyPage(value: unknown): AnswerPartyPage | null {
+  const page = record(value);
+  if (!page || !nonEmptyString(page.raidType) || !integerIn(page.seasonIndex, 1, Number.MAX_SAFE_INTEGER) || !nonEmptyString(page.defenseType))
+    return null;
+  const lookup = parsePartyLookup(page.lookup);
+  return lookup ? { raidType: page.raidType, seasonIndex: page.seasonIndex, defenseType: page.defenseType, lookup } : null;
+}
+
+function parseRaidPartyBlock(block: Record<string, unknown>): AnswerBlock | null {
+  if (
+    !nonEmptyString(block.sourceId) ||
+    !integerIn(block.rank, 1, Number.MAX_SAFE_INTEGER) ||
+    !integerIn(block.score, 0, Number.MAX_SAFE_INTEGER)
+  )
+    return null;
+  const parties = parseParties(block.parties, parsePartyStudent);
+  if (!parties) return null;
+  const page = block.page === undefined ? null : parsePartyPage(block.page);
+  return {
+    type: "raid_party",
+    sourceId: block.sourceId,
+    rank: block.rank,
+    score: block.score,
+    ...(nonEmptyString(block.boss) ? { boss: block.boss } : {}),
+    parties,
+    ...(page ? { page } : {}),
+  };
+}
+
+function parseComboStudent(value: unknown): AnswerComboStudent | null {
+  const student = record(value);
+  if (!student || !nonEmptyString(student.uid) || (student.name !== null && !nonEmptyString(student.name))) return null;
+  return { uid: student.uid, name: student.name };
+}
+
+// As with a raid party card's page, a page this app cannot read only takes the button away.
+function parseComboPage(value: unknown): AnswerComboPage | null {
+  const page = record(value);
+  if (!page || !nonEmptyString(page.raidType) || !integerIn(page.seasonIndex, 1, Number.MAX_SAFE_INTEGER) || !nonEmptyString(page.defenseType))
+    return null;
+  return { raidType: page.raidType, seasonIndex: page.seasonIndex, defenseType: page.defenseType };
+}
+
+function parseRaidComboBlock(block: Record<string, unknown>): AnswerBlock | null {
+  if (
+    !nonEmptyString(block.sourceId) ||
+    !integerIn(block.place, 1, Number.MAX_SAFE_INTEGER) ||
+    !integerIn(block.sampleSize, 1, Number.MAX_SAFE_INTEGER) ||
+    !integerIn(block.count, 0, block.sampleSize) ||
+    !integerIn(block.maxRank, 1, Number.MAX_SAFE_INTEGER) ||
+    !integerIn(block.maxScore, 0, Number.MAX_SAFE_INTEGER)
+  )
+    return null;
+  const parties = parseParties(block.parties, parseComboStudent);
+  if (!parties) return null;
+  const page = block.page === undefined ? null : parseComboPage(block.page);
+  return {
+    type: "raid_combo",
+    sourceId: block.sourceId,
+    place: block.place,
+    count: block.count,
+    sampleSize: block.sampleSize,
+    maxRank: block.maxRank,
+    maxScore: block.maxScore,
+    ...(nonEmptyString(block.difficulty) ? { difficulty: block.difficulty } : {}),
+    ...(nonEmptyString(block.boss) ? { boss: block.boss } : {}),
+    parties,
+    ...(page ? { page } : {}),
+  };
+}
+
+// Mentions are ascending and do not overlap; one that breaks this, leaves the text or cannot be read is left out, and
+// its words stay plain.
+function parseStudentMentions(value: unknown, text: string): { students?: AnswerStudentMention[] } {
+  const students: AnswerStudentMention[] = [];
+  for (const candidate of Array.isArray(value) ? value : []) {
+    const mention = record(candidate);
+    if (
+      !mention ||
+      !integerIn(mention.start, students.at(-1)?.end ?? 0, text.length) ||
+      !integerIn(mention.end, mention.start + 1, text.length) ||
+      !nonEmptyString(mention.uid) ||
+      !nonEmptyString(mention.name)
+    )
+      continue;
+    students.push({ start: mention.start, end: mention.end, uid: mention.uid, name: mention.name });
+  }
+  return students.length === 0 ? {} : { students };
+}
+
+// Students that do not line up with the categories could put a face beside the wrong name, so the field is left out.
+function parseCategoryStudents(value: unknown, categoryCount: number): { categoryStudents?: Array<string | null> } {
+  if (!Array.isArray(value) || value.length !== categoryCount) return {};
+  const students = value.map((uid) => (nonEmptyString(uid) ? uid : null));
+  return students.some((uid) => uid !== null) ? { categoryStudents: students } : {};
+}
+
 export function parseAnswerBlocks(value: unknown, fallbackText: string): AnswerBlock[] {
   if (!Array.isArray(value)) return [{ type: "plaintext", text: fallbackText }];
   const blocks = value.flatMap((candidate): AnswerBlock[] => {
     const block = record(candidate);
-    if (block?.type === "markdown" && typeof block.text === "string") return [{ type: "markdown", text: block.text }];
+    if (block?.type === "markdown" && typeof block.text === "string")
+      return [{ type: "markdown", text: block.text, ...parseStudentMentions(block.students, block.text) }];
+    if (block?.type === "raid_party" || block?.type === "raid_combo") {
+      const card = block.type === "raid_party" ? parseRaidPartyBlock(block) : parseRaidComboBlock(block);
+      return card ? [card] : [];
+    }
     if (block?.type !== "bar_chart") return [];
     const categories = block.categories;
     const seriesInput = block.series;
@@ -204,7 +510,16 @@ export function parseAnswerBlocks(value: unknown, fallbackText: string): AnswerB
       return [{ name: item.name, sourceId: item.sourceId, values, ...(subject ? { subject } : {}) }];
     });
     if (series.length !== seriesInput.length) return [];
-    return [{ type: "bar_chart", title: block.title, unit, categories: categories as string[], series }];
+    return [
+      {
+        type: "bar_chart",
+        title: block.title,
+        unit,
+        categories: categories as string[],
+        series,
+        ...parseCategoryStudents(block.categoryStudents, categories.length),
+      },
+    ];
   });
   return blocks.length > 0 ? blocks : [{ type: "plaintext", text: fallbackText }];
 }

@@ -1,8 +1,9 @@
 import {
-  type HomeRecruitmentGroup as SdkHomeRecruitmentGroup,
   homeRecruitmentScreen,
+  type HomeRecruitmentGroup as SdkHomeRecruitmentGroup,
   selectScheduleSlot,
 } from "@dtrippers/mollulog-sdk";
+import type { ContentNameSegments } from "~/domain/english-content-name";
 import { type HomeCampaign, type HomeJointFiringDrill, koreanJointFiringDrills } from "~/domain/home-content";
 import {
   getHomeBirthdayMonthDays,
@@ -18,6 +19,7 @@ import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruit
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { formatInstantDateKey, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
 import type { Role } from "~/models/content.d";
 import { getEventMinigameType } from "~/models/event-content";
@@ -50,10 +52,13 @@ async function loadHomeSource<T>(
   }
 }
 
+// A content row as the home names it. The English site replaces `name` and gives the language of each run of it.
+export type HomeTimelineContent = TimelineContent & { nameSegments?: ContentNameSegments };
+
 export type HomeOverviewSources = {
   campaigns: HomeSourceResult<HomeCampaign[]>;
   jointFiringDrills: HomeSourceResult<HomeJointFiringDrill[]>;
-  mainStoryContent: HomeSourceResult<TimelineContent | null>;
+  mainStoryContent: HomeSourceResult<HomeTimelineContent | null>;
 };
 
 export async function getHomeOverviewSources(env: Env, forceRefresh = false, ctx?: ExecutionContext) {
@@ -93,9 +98,9 @@ export async function getHomeOverviewSources(env: Env, forceRefresh = false, ctx
 }
 
 export type HomeEventsSource = {
-  main: TimelineContent | null;
-  together: TimelineContent[];
-  upcoming: TimelineContent | null;
+  main: HomeTimelineContent | null;
+  together: HomeTimelineContent[];
+  upcoming: HomeTimelineContent | null;
   // The minigame type of the hero event (ongoing, or the next one). Null when it has no minigame.
   minigameType: string | null;
   // Whether the hero event has a recruitment period the simulator runs on (`pageSimulationAvailable`).
@@ -115,12 +120,14 @@ export type IndexRecruitment = {
   since: UtcIsoString;
   until: UtcIsoString | null;
   studentName: string;
+  studentNameLanguage?: GameTextLanguage;
 };
 
 export type HomeRecruitmentGroup = {
   groupUid: string;
   eventUid: string | null;
   eventName: string | null;
+  eventNameSegments?: ContentNameSegments;
   eventImageUrl: string | null;
   eventImageBlurhash: string | null;
   kindLabel: string;
@@ -131,7 +138,9 @@ export type HomeRecruitmentGroup = {
 
 export type HomeFavoritedCount = Awaited<ReturnType<typeof getFavoritedCounts>>[number];
 
-export type HomeRaidSlot = { ongoing: TimelineRaidContent[]; upcoming: TimelineRaidContent | null };
+export type HomeRaidContent = TimelineRaidContent & { bossNameLanguage?: GameTextLanguage };
+
+export type HomeRaidSlot = { ongoing: HomeRaidContent[]; upcoming: HomeRaidContent | null };
 
 export type HomeRaidSlots = {
   total: HomeRaidSlot;
@@ -151,7 +160,9 @@ const TOTAL_RAID_TYPES = new Set(["total_assault", "elimination"]);
 
 // A home recruitment group as the screen shows it (`homeRecruitmentScreen` of @dtrippers/mollulog-sdk). A forecast part,
 // which has no BAQL uid, is keyed by its row id.
-function toHomeRecruitmentGroup(group: SdkHomeRecruitmentGroup<WebRecruitmentScreen, TimelineContent>): HomeRecruitmentGroup {
+function toHomeRecruitmentGroup(
+  group: SdkHomeRecruitmentGroup<WebRecruitmentScreen, TimelineContent>,
+): HomeRecruitmentGroup {
   return {
     groupUid: group.key.kind === "group" ? group.key.recruitmentGroupUid : `forecast-period-${group.key.rowId}`,
     eventUid: group.event?.uid ?? null,
@@ -223,8 +234,13 @@ async function loadHomeIndexContents(
     loadHomeSource(
       () =>
         // A row without an end (the permanent run of event 811) is not an event tile, as before the rule.
-        getTimelineContentsByContentTypes(env, ["event", "mini_event"], { endAtOrAfter: now }, { forceRefresh, ctx }).then(
-          (contents) => contents.filter((content) => content.endAt !== null && isInstantAfter(content.endAt, now)),
+        getTimelineContentsByContentTypes(
+          env,
+          ["event", "mini_event"],
+          { endAtOrAfter: now },
+          { forceRefresh, ctx },
+        ).then((contents) =>
+          contents.filter((content) => content.endAt !== null && isInstantAfter(content.endAt, now)),
         ),
       (error) => logger.error("Failed to load home event timeline", error),
     ),
@@ -237,7 +253,10 @@ async function loadHomeIndexContents(
           now,
         );
         reportUnresolvedTimelineRows(env, ctx, screen.unresolvedTimelineContentUids);
-        return { shown: screen.shown.map(toHomeRecruitmentGroup), upcoming: screen.upcoming.map(toHomeRecruitmentGroup) };
+        return {
+          shown: screen.shown.map(toHomeRecruitmentGroup),
+          upcoming: screen.upcoming.map(toHomeRecruitmentGroup),
+        };
       },
       (error) => logger.error("Failed to load home recruitment groups", error),
     ),

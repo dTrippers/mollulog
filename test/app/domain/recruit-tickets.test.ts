@@ -2,7 +2,6 @@ import { describe, expect, it } from "@jest/globals";
 import {
   buildRecruitTicketCards,
   itemCardKey,
-  LAST_POOLS_GRACE_MS,
   productCardKey,
   type RecruitTicketItemSource,
   type RecruitTicketPoolSource,
@@ -110,9 +109,14 @@ describe("selectCurrentPools", () => {
     expect(selectCurrentPools([earlier, last], time)?.pools).toEqual([last]);
   });
 
-  it("is null when the last pools closed longer ago than the grace period", () => {
+  const fourteenDays = 14 * 24 * 60 * 60 * 1000;
+
+  it.each([
+    { sinceClose: fourteenDays - 1, kept: true },
+    { sinceClose: fourteenDays, kept: false },
+  ])("keeps the last pools for 14 days after they close ($sinceClose ms: $kept)", ({ sinceClose, kept }) => {
     const closed = pool({ uid: "d", itemUid: "1", startAt: at("2026-11-01T00:00:00.000Z"), endAt: NOW });
-    expect(selectCurrentPools([closed], time + LAST_POOLS_GRACE_MS)).toBeNull();
+    expect(selectCurrentPools([closed], time + sinceClose)).toEqual(kept ? { pools: [closed] } : null);
   });
 });
 

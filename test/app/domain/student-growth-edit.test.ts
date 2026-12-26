@@ -8,6 +8,7 @@ import {
 } from "~/domain/student-growth-edit";
 
 const student: StudentGrowthEditStudent = {
+  exSkillMaxLevel: 5,
   initialTier: 3,
   equipments: ["Hat", "Gloves", "Shoes"],
   gearAvailable: true,
@@ -46,6 +47,14 @@ describe("validateStudentGrowthEdit", () => {
     ).toEqual([]);
   });
 
+  it("uses the individual EX cap and rejects a missing cap", () => {
+    expect(fieldsOf({ skillEx: 5 })).toEqual([]);
+    expect(fieldsOf({ skillEx: 6 })).toEqual(["skillEx"]);
+    expect(fieldsOf({ skillEx: 6 }, { ...student, exSkillMaxLevel: 6 })).toEqual([]);
+    expect(fieldsOf({ skillEx: 7 }, { ...student, exSkillMaxLevel: 6 })).toEqual(["skillEx"]);
+    expect(fieldsOf({ skillEx: 6 }, { ...student, exSkillMaxLevel: null })).toEqual(["skillEx"]);
+  });
+
   it("rejects values outside each range", () => {
     expect(fieldsOf({ level: 91, bond: 101, skillEx: 6, skillNormal: 0, equipSpecial: 3 })).toEqual([
       "level",
@@ -60,6 +69,14 @@ describe("validateStudentGrowthEdit", () => {
     const [error] = validateStudentGrowthEdit(values({ tier: 2 }), student, limits);
     expect(error).toMatchObject({ field: "tier" });
     expect(error?.message).toContain("★3");
+  });
+
+  it("reports the same errors on the English page, in English", () => {
+    const invalid = values({ tier: 2, level: 91, bond: 1.5, skillEx: 6, equip1: 1, equip1Level: 11, abilityHp: 1 });
+    const korean = validateStudentGrowthEdit(invalid, student, limits);
+    const english = validateStudentGrowthEdit(invalid, student, limits, "en");
+    expect(english.map(({ field, max }) => ({ field, max }))).toEqual(korean.map(({ field, max }) => ({ field, max })));
+    expect(english.map(({ message }) => message)).not.toContainEqual(expect.stringMatching(/[가-힣]/));
   });
 
   it("rejects values that are not whole numbers", () => {

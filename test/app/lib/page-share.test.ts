@@ -1,13 +1,11 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import {
-  dropSearchParams,
   hideAlways,
   hideOnGrowthViewOthersCannotOpen,
   hideOnOwnerOnlyTimeline,
   hideOnPrivateProfile,
   isPageShareHidden,
   type PageShareRule,
-  resolvePageShareUrl,
 } from "~/lib/page-share";
 import { sharePage } from "~/lib/page-share.client";
 
@@ -161,22 +159,5 @@ describe("isPageShareHidden", () => {
     expect(isPageShareHidden([timeline("private", "public")], params())).toBe(true);
     expect(isPageShareHidden([timeline("public", "private")], params())).toBe(true);
     expect(isPageShareHidden([timeline("unlisted", "private")], params())).toBe(true);
-  });
-});
-
-describe("resolvePageShareUrl", () => {
-  it("keeps the path, query and hash of the current address", () => {
-    const href = "https://mollulog.test/students?q=%ED%98%B8%EC%8B%9C%EB%85%B8#list";
-    expect(resolvePageShareUrl([{ handle: undefined, data: null }], href)).toBe(href);
-  });
-
-  it("drops the security campaign's ref and from parameters", () => {
-    const rule = match(dropSearchParams(["ref", "from"]));
-    expect(
-      resolvePageShareUrl([rule], "https://mollulog.test/security-campaign?ref=abc&from=site-banner&x=1#incident"),
-    ).toBe("https://mollulog.test/security-campaign?x=1#incident");
-    expect(resolvePageShareUrl([rule], "https://mollulog.test/security-campaign?ref=abc")).toBe(
-      "https://mollulog.test/security-campaign",
-    );
   });
 });

@@ -8,11 +8,13 @@ import { ResultSummary } from "~/components/v2/features/students/ResultSummary";
 import { PageMain, PageToolbar } from "~/components/v2/layout";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { SortControl } from "~/components/v2/primitives/SortControl";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   groupStudentDirectoryStudents,
   type StudentDirectorySort,
   type StudentDirectorySortDirection,
 } from "~/domain/student-directory";
+import { messages } from "~/messages/students/directory";
 import {
   getStudentDirectoryScrollContainer,
   getStudentDirectorySessionStorage,
@@ -26,6 +28,8 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 export default function Students() {
   const { results, students, listStatus, filterState, personalState, setFilterState, onRequestSignIn } =
     useOutletContext<StudentsPageContext>();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const revalidator = useRevalidator();
   const location = useLocation();
   const navigationType = useNavigationType();
@@ -47,8 +51,8 @@ export default function Students() {
     );
   };
   const groups = useMemo(
-    () => groupStudentDirectoryStudents(results, filterState.groupBy),
-    [filterState.groupBy, results],
+    () => groupStudentDirectoryStudents(results, filterState.groupBy, language),
+    [filterState.groupBy, language, results],
   );
   const updateSearch = useCallback(
     (search: string) => setFilterState((current) => ({ ...current, search })),
@@ -94,10 +98,10 @@ export default function Students() {
               ) : null}
               <ResultSummary students={students} state={filterState} count={results.length} onChange={setFilterState} />
               {results.length === 0 ? (
-                <p className="text-sm text-v2-fg-secondary">조건에 맞는 학생이 없어요</p>
+                <p className="text-sm text-v2-fg-secondary">{t.empty}</p>
               ) : (
                 groups.map((group) => (
-                  <section key={group.key} aria-label={group.label ?? "학생 목록"} className="space-y-2">
+                  <section key={group.key} aria-label={group.label ?? t.list} className="space-y-2">
                     {group.label ? <DirectoryGroupHeader title={group.label} count={group.students.length} /> : null}
                     <div className="flex flex-wrap gap-x-1 gap-y-4 sm:gap-x-2">
                       {group.students.map((student) => (

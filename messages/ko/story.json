@@ -1,0 +1,40 @@
+{
+  "@story": "The text of the three story screens.",
+  "story": {
+    "main": {
+      "title": "메인 스토리",
+      "documentTitle": "메인 스토리 | 몰루로그",
+      "description": "블루 아카이브 메인 스토리 목록과 글로벌 서버 공개 일정",
+      "failed": "메인 스토리를 불러오지 못했어요",
+      "empty": "등록된 메인 스토리가 없어요"
+    },
+    "mini": {
+      "title": "미니 스토리",
+      "documentTitle": "미니 스토리 | 몰루로그",
+      "description": "블루 아카이브 미니 스토리 목록과 글로벌 서버 공개 일정",
+      "failed": "미니 스토리를 불러오지 못했어요",
+      "empty": "등록된 미니 스토리가 없어요"
+    },
+    "group": {
+      "title": "그룹 스토리",
+      "documentTitle": "그룹 스토리 | 몰루로그",
+      "description": "블루 아카이브 그룹 스토리 목록과 글로벌 서버 공개 일정",
+      "failed": "그룹 스토리를 불러오지 못했어요",
+      "empty": "등록된 그룹 스토리가 없어요"
+    },
+    "sortLabel": "메인 스토리 정렬 기준",
+    "storyOrder": "스토리순",
+    "releaseOrder": "공개순",
+    "upcoming": "예정",
+    "year": "{year}년",
+    "titleUnavailable": "",
+    "signInPrompt": "로그인하면 학생 모집 여부를 볼 수 있어요",
+    "signIn": "로그인",
+    "unlockCondition": "해금 조건",
+    "recruitAtLeast": "{count}명 이상 모집",
+    "conditionMet": "조건 충족",
+    "missing": "{count}명 부족",
+    "unrecruited": "{name} (미모집)",
+    "nameUnavailable": "이름 확인 불가"
+  }
+}

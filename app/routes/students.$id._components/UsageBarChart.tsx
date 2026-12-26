@@ -1,9 +1,11 @@
 import { ArrowPathIcon, XCircleIcon } from "@heroicons/react/24/outline";
 import type { CSSProperties, ReactNode } from "react";
 import { Button } from "~/components/v2/primitives/Button";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/student-detail/usage-bar-chart";
 
 type UsageChartCardProps = {
   title: string;
@@ -30,7 +32,8 @@ type UsageBarListProps<T> = {
   getBarStyle?: (row: T) => CSSProperties;
 };
 
-export function UsageChartCard({ title, loading = false, failed = false, onRetry, empty = false, emptyText = "표시할 기록이 부족해요", children }: UsageChartCardProps) {
+export function UsageChartCard({ title, loading = false, failed = false, onRetry, empty = false, emptyText, children }: UsageChartCardProps) {
+  const t = messages[useSiteLanguage()];
   return (
     <section className="flex min-w-0 flex-col" aria-label={title}>
       <div className="mb-2 flex min-h-7 items-center"><h3 className="text-base leading-[1.4] font-semibold text-v2-fg">{title}</h3></div>
@@ -41,12 +44,12 @@ export function UsageChartCard({ title, loading = false, failed = false, onRetry
           </div>
         ) : null}
         {!loading && failed ? (
-          <StatusNotice className="[&>svg]:hidden [&>div:last-child]:-my-1" tone="danger" action={onRetry ? <Button variant="text" size="sm" onClick={onRetry}><ArrowPathIcon className="size-3.5" aria-hidden="true" />다시 시도</Button> : undefined}>
-            <span className="relative block pl-6 leading-[1.43]"><XCircleIcon className="absolute top-0.5 left-0 size-4 text-v2-danger" aria-hidden="true" />분석 정보를 불러오지 못했어요</span>
+          <StatusNotice className="[&>svg]:hidden [&>div:last-child]:-my-1" tone="danger" action={onRetry ? <Button variant="text" size="sm" onClick={onRetry}><ArrowPathIcon className="size-3.5" aria-hidden="true" />{t.retry}</Button> : undefined}>
+            <span className="relative block pl-6 leading-[1.43]"><XCircleIcon className="absolute top-0.5 left-0 size-4 text-v2-danger" aria-hidden="true" />{t.failed}</span>
           </StatusNotice>
         ) : null}
         {!loading && !failed && empty ? (
-          <p className="py-4 text-center text-sm leading-[1.43] text-v2-fg-secondary">{emptyText}</p>
+          <p className="py-4 text-center text-sm leading-[1.43] text-v2-fg-secondary">{emptyText ?? t.empty}</p>
         ) : !loading && !empty ? children : null}
       </div>
     </section>

@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "~/domain/student-skill-configuration";
 import {
   addGrowthResourceItemToMap,
   calculateAbilityReleaseRequirements,
@@ -11,6 +12,7 @@ import {
   type GrowthResourceItem,
   type GrowthResourceStudentInput,
   type ItemMetadata,
+  hasCompleteExLevelSixCosts,
   needsSkillResources,
   normalizeStudentGrowthInputForCalculation,
   type SkillCostStudent,
@@ -30,7 +32,7 @@ import {
 } from "~/domain/student-skill-growth";
 import { graphql } from "~/graphql";
 import { runQuery } from "~/lib/baql";
-import { cacheKey, cacheQuery, fetchLazySourceCachedBatch } from "~/lib/cache";
+import { cacheKey, cacheQuery, fetchLazySourceCachedBatch, SOURCE_CRON_REFRESH_TTL } from "~/lib/cache";
 import { getItemCatalogResourceMap } from "./item-catalog";
 import type { StudentMap } from "./student";
 
@@ -45,6 +47,7 @@ const skillCostQuery = graphql(`
       ex3: skillItems(skillType: ex, skillLevel: 3) { amount item { uid rarity ... on Item { category subCategory } } }
       ex4: skillItems(skillType: ex, skillLevel: 4) { amount item { uid rarity ... on Item { category subCategory } } }
       ex5: skillItems(skillType: ex, skillLevel: 5) { amount item { uid rarity ... on Item { category subCategory } } }
+      ex6: skillItems(skillType: ex, skillLevel: 6) { amount item { uid rarity ... on Item { category subCategory } } }
       normal2: skillItems(skillType: normal, skillLevel: 2) { amount item { uid rarity ... on Item { category subCategory } } }
       normal3: skillItems(skillType: normal, skillLevel: 3) { amount item { uid rarity ... on Item { category subCategory } } }
       normal4: skillItems(skillType: normal, skillLevel: 4) { amount item { uid rarity ... on Item { category subCategory } } }
@@ -80,7 +83,8 @@ export async function getStudentSkillCosts(
   env: Env,
   studentUids: string[],
   forceRefresh = false,
-): Promise<Map<string, SkillCostStudent>> {
+  exLevelSixUids: ReadonlySet<string> = new Set(),
+): Promise<Map<string, SkillCostStudent | null>> {
   const uniqueStudentUids = [...new Set(studentUids)].sort();
   if (uniqueStudentUids.length === 0) {
     return new Map();
@@ -88,31 +92,40 @@ export async function getStudentSkillCosts(
 
   return fetchLazySourceCachedBatch(
     env,
-    uniqueStudentUids.map((uid) => ({ key: uid, dataKey: buildStudentGrowthSkillCostCacheKey(uid) })),
+    uniqueStudentUids.map((uid) => ({
+      key: uid,
+      dataKey: buildStudentGrowthSkillCostCacheKey(uid, exLevelSixUids.has(uid)),
+    })),
     fetchStudentSkillCostsFromBaql,
-    STUDENT_GROWTH_SKILL_COST_TTL,
+    (cost) =>
+      cost && (!exLevelSixUids.has(cost.uid) || hasCompleteExLevelSixCosts(cost.ex6))
+        ? STUDENT_GROWTH_SKILL_COST_TTL
+        : SOURCE_CRON_REFRESH_TTL,
     forceRefresh,
   );
 }
 
-function buildStudentGrowthSkillCostCacheKey(uid: string): string {
-  return cacheKey("source", "student-growth-skill-cost", 1, cacheQuery({ uid }));
+function buildStudentGrowthSkillCostCacheKey(uid: string, needsExLevelSix: boolean): string {
+  // An EX 6 target must not reuse a result cached before BAQL exposed its materials.
+  const query = needsExLevelSix ? { uid, ex: EX_SKILL_MAX_LEVEL } : { uid };
+  return cacheKey("source", "student-growth-skill-cost", 2, cacheQuery(query));
 }
 
-async function fetchStudentSkillCostsFromBaql(studentUids: string[]): Promise<Map<string, SkillCostStudent>> {
+async function fetchStudentSkillCostsFromBaql(studentUids: string[]): Promise<Map<string, SkillCostStudent | null>> {
   const { data, error } = await runQuery(skillCostQuery, { uids: studentUids });
   if (error) {
     throw error;
   }
 
-  const students = data?.students ?? [];
-  const skillCosts = new Map<string, SkillCostStudent>(
+  if (!data) throw new Error("BAQL growth skill costs response is missing students");
+  const students = data.students;
+  const skillCosts = new Map<string, SkillCostStudent | null>(
     students.map((student) => [student.uid, student satisfies SkillCostStudent]),
   );
 
   for (const uid of studentUids) {
     if (!skillCosts.has(uid)) {
-      skillCosts.set(uid, { uid });
+      skillCosts.set(uid, null);
     }
   }
 
@@ -237,6 +250,17 @@ export async function getStudentGrowthResourceRequirements(
       const skillCostMap = await getStudentSkillCosts(
         env,
         studentsNeedingSkillCosts.map(({ uid }) => uid),
+        false,
+        new Set(
+          studentsNeedingSkillCosts.flatMap(({ uid, skillEx, targetSkillEx }) =>
+            skillEx != null &&
+            skillEx < EX_SKILL_MAX_LEVEL &&
+            targetSkillEx === EX_SKILL_MAX_LEVEL &&
+            allStudentsMap[uid]?.exSkillMaxLevel === EX_SKILL_MAX_LEVEL
+              ? [uid]
+              : [],
+          ),
+        ),
       );
       for (const student of studentsNeedingSkillCosts) {
         const skillCost = skillCostMap.get(student.uid);
@@ -245,7 +269,14 @@ export async function getStudentGrowthResourceRequirements(
           continue;
         }
 
-        addItems(requirements[student.uid], calculateSkillResourceItems(student, skillCost));
+        const exLevel = student.targetSkillEx;
+        const needsEx = exLevel != null && student.skillEx != null && exLevel > student.skillEx;
+        const exCap = allStudentsMap[student.uid]?.exSkillMaxLevel;
+        const invalidExTarget = needsEx && getExSkillLevelError(exLevel, exCap) != null;
+        requirements[student.uid].skillUnavailable ||= invalidExTarget ||
+          (needsEx && exLevel === EX_SKILL_MAX_LEVEL && !hasCompleteExLevelSixCosts(skillCost.ex6));
+        const skillInput = invalidExTarget ? { ...student, targetSkillEx: null } : student;
+        addItems(requirements[student.uid], calculateSkillResourceItems(skillInput, skillCost));
         const abilityRequirements = calculateAbilityReleaseRequirements(student, skillCost);
         addItems(requirements[student.uid], abilityRequirements.items);
         requirements[student.uid].credit += abilityRequirements.credit;
@@ -340,9 +371,10 @@ function createResourceMetadataLookup(metadataMap: Awaited<ReturnType<typeof get
 export async function getStudentSkillStepMaterials(
   env: Env,
   studentUid: string,
+  exSkillMaxLevel: number | null,
 ): Promise<Partial<Record<SkillStepKey, SkillStepMaterial[]>>> {
   const [skillCosts, metadataMap] = await Promise.all([
-    getStudentSkillCosts(env, [studentUid]),
+    getStudentSkillCosts(env, [studentUid], false, new Set(exSkillMaxLevel === EX_SKILL_MAX_LEVEL ? [studentUid] : [])),
     getItemCatalogResourceMap(env),
   ]);
   const skillCost = skillCosts.get(studentUid);

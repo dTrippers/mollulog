@@ -1,6 +1,8 @@
 import type { ComponentPropsWithoutRef } from "react";
 import { useEffect, useId, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/number-input";
 import Field from "./Field";
 
 type NumberInputElementProps = Omit<
@@ -82,6 +84,7 @@ export default function NumberInput({
   onChange,
   ...rest
 }: NumberInputProps) {
+  const t = messages[useSiteLanguage()];
   const generatedId = useId();
   const inputId = id ?? inputProps?.id ?? (label ? generatedId : undefined);
   const nullable = "nullable" in rest && rest.nullable === true;
@@ -154,9 +157,9 @@ export default function NumberInput({
             }}
             className={cn(shortcutButtonClass, "border-l-0 border-r")}
             disabled={disabled || internalValue === effectiveMin}
-            aria-label="최소값으로 설정"
+            aria-label={t.setMin}
           >
-            최소
+            {t.min}
           </button>
         )}
         {showDecrease && (
@@ -173,7 +176,7 @@ export default function NumberInput({
                 ? internalValue <= effectiveMin
                 : internalValue != null && internalValue <= 0)
             }
-            aria-label="감소"
+            aria-label={t.decrease}
           >
             -
           </button>
@@ -227,7 +230,7 @@ export default function NumberInput({
             }}
             className={buttonClass}
             disabled={disabled || (maxValue !== undefined && internalValue != null && internalValue >= maxValue)}
-            aria-label="증가"
+            aria-label={t.increase}
           >
             +
           </button>
@@ -240,9 +243,9 @@ export default function NumberInput({
             }}
             className={shortcutButtonClass}
             disabled={disabled || internalValue === maxValue}
-            aria-label="최대값으로 설정"
+            aria-label={t.setMax}
           >
-            최대
+            {t.max}
           </button>
         )}
       </div>

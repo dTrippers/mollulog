@@ -1,0 +1,81 @@
+{
+  "comment": {
+    "justNow": "Just now",
+    "minutesAgo": "{minutes} minute{minutes, plural, one {} other {s}} ago",
+    "hoursAgo": "{hours} hour{hours, plural, one {} other {s}} ago",
+    "daysAgo": "{days} day{days, plural, one {} other {s}} ago",
+    "entries": {
+      "opinion": {
+        "confirmDelete": "Delete this opinion?",
+        "edit": "Edit opinion",
+        "editPlaceholder": "Edit your opinion",
+        "delete": "Delete opinion",
+        "menu": "Menu for this opinion"
+      },
+      "comment": {
+        "confirmDelete": "Delete this comment?",
+        "edit": "Edit comment",
+        "editPlaceholder": "Edit your comment",
+        "delete": "Delete comment",
+        "menu": "Menu for this comment"
+      }
+    },
+    "save": "Save",
+    "editReply": "Edit reply",
+    "editReplyPlaceholder": "Edit your reply",
+    "writeReply": "Write a reply",
+    "replyPlaceholder": "Write your reply",
+    "postReply": "Post reply",
+    "unpin": "Unpin",
+    "pin": "Pin",
+    "edit": "Edit",
+    "delete": "Delete",
+    "cancelEdit": "Cancel editing",
+    "cancelReply": "Cancel reply",
+    "reply": "Reply",
+    "pinEntry": "Pin opinion",
+    "profile": "@{username}'s profile",
+    "me": "You",
+    "onlyMe": "Only me",
+    "everyone": "Public",
+    "makePublic": "Make it public",
+    "makePrivate": "Make it visible only to you",
+    "visibility": "Visibility: {value}",
+    "pinned": "Pinned",
+    "livestreamTitle": "Livestream Opinions",
+    "eventTitle": "Event Opinions",
+    "signInToWrite": "Sign in to share your opinion",
+    "signIn": "Sign in",
+    "writeOpinion": "Write an opinion",
+    "opinionPlaceholder": "Share your opinion",
+    "shortcutHint": "Enter to post, Shift+Enter for a new line",
+    "post": "Post",
+    "opinionSuffix": "{total} {total, plural, one {opinion} other {opinions}}",
+    "loading": "Loading opinions",
+    "loadFailed": "Couldn't load opinions.",
+    "retry": "Try again",
+    "nothingToShow": "There are no opinions to show.",
+    "nothingWritten": "No opinions yet.",
+    "tutorialMessage": "You can hide opinions about recruitment results",
+    "tutorialAction": "View setting",
+    "tutorialClose": "Close the tip about hiding recruitment results",
+    "hideResults": "Hide Recruitment Results",
+    "hideResultsDescription": "Hides opinions about recruitment results.",
+    "saving": "Saving...",
+    "saved": "Setting saved.",
+    "saveFailed": "Couldn't save the setting."
+  },
+  "opinionErrors": {
+    "signinRequired": "Please sign in.",
+    "badRequest": "That request wasn't valid.",
+    "invalidValue": "The setting value isn't valid.",
+    "saveFailed": "Couldn't save the setting."
+  },
+  "opinionInlineList": {
+    "loadFailed": "Couldn't load opinions.",
+    "noOpinions": "No opinions yet. Be the first to share one.",
+    "earlier": "Show {count} earlier {total, plural, one {opinion} other {opinions}}",
+    "moreReplies": "Show {count} more {total, plural, one {reply} other {replies}}",
+    "showMore": "Show more"
+  }
+}

@@ -205,6 +205,21 @@ describe("screen-share frame reservation", () => {
     expect(update?.[1]?.[0]).toBe(2);
   });
 
+  it("signs the reserved size on the frame upload URL", async () => {
+    const { client } = createClient(scanRows({ frames: [frameDatabaseRow({ status: "pending_upload" })] }));
+
+    const reserved = await reserveOcrLiveFrame(
+      createEnv(),
+      7,
+      "scan-1",
+      { contentType: "image/webp", byteSize: 1200, sha256: FRAME_SHA },
+      { createClient: () => client },
+    );
+
+    const uploadUrl = new URL(reserved.frame.uploadUrl as string);
+    expect(uploadUrl.searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;host");
+  });
+
   it("signs the upload again for a retried reservation that was never uploaded", async () => {
     const { client } = createClient(scanRows({ frames: [frameDatabaseRow({ status: "pending_upload" })] }));
 

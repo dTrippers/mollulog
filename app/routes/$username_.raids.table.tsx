@@ -3,14 +3,22 @@ import { useLoaderData } from "react-router";
 import { RaidRecordTable } from "~/components/v2/features/raid-records/RaidRecordTable";
 import { RaidRecordTrophyHelp } from "~/components/v2/features/raid-records/RaidRecordTrophyHelp";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raid-records/table";
 import { loadRaidRecordTable } from "~/views/raid-records";
+import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
 import { parseRaidRecordListQuery, raidRecordListTo } from "./$username.raids._components/raid-record-list-query";
 import { requireRaidRecordOwner } from "./$username.raids._components/raid-record-owner.server";
 import { handleRaidRecordTableAction } from "./$username.raids._components/raid-record-table.server";
-import { RaidRecordPageError } from "./$username.raids._components/RaidRecordPageError";
-import { hideAlways, type PageShareHandle } from "~/lib/page-share";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-export const meta: MetaFunction = () => [{ title: "총력전·대결전 기록 표로 입력 | 몰루로그" }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].documentTitle} | ${SITE_NAMES[language]}` }];
+};
 
 // An editor of the signed-in person's own records; anyone else is sent elsewhere.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
@@ -20,7 +28,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const url = new URL(request.url);
   const sensei = await requireRaidRecordOwner(env, ctx, request, params, `raids/table${url.search}`);
   const { server, raidType } = parseRaidRecordListQuery(url.searchParams);
-  const table = await loadRaidRecordTable(env, sensei.id, server, raidType, ctx);
+  const { language } = parseSiteAddress(url.pathname);
+  const table = await loadRaidRecordTable(env, sensei.id, server, raidType, ctx, language);
   return { username: sensei.username, table };
 };
 
@@ -45,21 +54,23 @@ function isSavedTableResult(value: unknown): boolean {
 }
 
 export function ErrorBoundary() {
-  return <RaidRecordPageError title="표로 입력" />;
+  return <RaidRecordPageError title={messages[useSiteLanguage()].title} />;
 }
 
 export default function RaidRecordTablePage() {
   const { username, table } = useLoaderData<typeof loader>();
   const listTo = raidRecordListTo(username, table.server);
+  const text = messages[useSiteLanguage()];
   return (
     <V2Page width="wide">
       <PageHeader
-        back={{ title: "총력전·대결전 기록", to: listTo }}
-        title="표로 입력"
+        back={{ title: text.list, to: listTo }}
+        title={text.title}
         trailing={<RaidRecordTrophyHelp />}
         trailingInline
       />
       <PageMain>
+        {table.namesUnavailable ? <NamesUnavailableNotice className="mb-3" /> : null}
         {/* A new scope starts from what is saved, so drafts of the previous scope never carry over. */}
         <RaidRecordTable key={`${table.server}:${table.raidType}`} view={table} username={username} listTo={listTo} />
       </PageMain>

@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RaidRecordDefenseType, RaidRecordRaidType, RaidRecordServer } from "~/domain/raid-record";
 import type { RaidChartScoreActionData } from "~/routes/api.raid-records.chart-score";
 import type { RaidChartRecordContextView, RaidChartRecordView, RaidChartSeasonView } from "~/views/raid-records";
@@ -19,7 +20,7 @@ export type RaidChartMyScoreMode = "local" | "unstarted" | "record";
 export type RaidChartSaveStatus =
   | { kind: "idle" }
   | { kind: "saving" }
-  | { kind: "failed"; message: string; retryable: boolean };
+  | { kind: "failed"; message: string; retryable: boolean; signedOut?: true };
 
 const IDLE: RaidChartSaveStatus = { kind: "idle" };
 
@@ -40,6 +41,7 @@ class ChartScoreSaveError extends Error {
   constructor(
     message: string,
     readonly retryable: boolean,
+    readonly signedOut = false,
   ) {
     super(message);
   }
@@ -52,9 +54,9 @@ export function parseChartScoreInput(value: string): number | null {
   return Number.isFinite(score) && score > 0 ? score : null;
 }
 
-export function formatChartScoreInput(value: string): string {
+export function formatChartScoreInput(value: string, locale?: string): string {
   const score = parseChartScoreInput(value);
-  return score === null ? "" : score.toLocaleString();
+  return score === null ? "" : score.toLocaleString(locale);
 }
 
 function savedScoreOf(record: RaidChartRecordView | null, defenseType: string): number | null {
@@ -83,7 +85,7 @@ async function postChartScore({ target, score }: SaveRequest): Promise<RaidChart
   if (!body.ok) {
     // A 4xx names what is wrong with the score; trying the same score again cannot help.
     const retryable = response.status >= 500;
-    throw new ChartScoreSaveError(retryable ? SAVE_FAILED_MESSAGE : body.message, retryable);
+    throw new ChartScoreSaveError(retryable ? SAVE_FAILED_MESSAGE : body.message, retryable, response.status === 401);
   }
   return body.record;
 }
@@ -100,6 +102,8 @@ export function useRaidChartMyScore({
   context: RaidChartRecordContextView | null;
   defenseType: string;
 }) {
+  // The English site writes the score the English way; the Korean one keeps the browser's own.
+  const numberLocale = useSiteLanguage() === "en" ? "en-US" : undefined;
   const [server, setServer] = useState<RaidRecordServer>("kr");
   const [records, setRecords] = useState<Record<RaidRecordServer, RaidChartRecordView | null>>({
     kr: context?.kr.record ?? null,
@@ -160,16 +164,16 @@ export function useRaidChartMyScore({
       // Coming back to a defense type whose score is still being saved shows that score, not the older saved one.
       const requested = requestedScoreOf(valueKey.slice("record:".length));
       const saved = requested ? requested.score : savedScoreRef.current;
-      setValue(saved === null ? "" : saved.toLocaleString());
+      setValue(saved === null ? "" : saved.toLocaleString(numberLocale));
     } else {
       try {
-        setValue(formatChartScoreInput(window.localStorage.getItem(storageKey) ?? ""));
+        setValue(formatChartScoreInput(window.localStorage.getItem(storageKey) ?? "", numberLocale));
       } catch {
         setValue("");
       }
     }
     setLoadedKey(valueKey);
-  }, [valueKey, storageKey, requestedScoreOf]);
+  }, [valueKey, storageKey, requestedScoreOf, numberLocale]);
 
   // Browser-only modes keep the score in localStorage, as before records.
   useEffect(() => {
@@ -203,7 +207,8 @@ export function useRaidChartMyScore({
       } catch (error) {
         const failure =
           error instanceof ChartScoreSaveError ? error : new ChartScoreSaveError(SAVE_FAILED_MESSAGE, true);
-        setStatusOf(key, { kind: "failed", message: failure.message, retryable: failure.retryable });
+        const signedOut = failure.signedOut ? ({ signedOut: true } as const) : {};
+        setStatusOf(key, { kind: "failed", message: failure.message, retryable: failure.retryable, ...signedOut });
         lastFailedRef.current.set(key, request);
       } finally {
         inFlightRef.current = null;
@@ -235,7 +240,7 @@ export function useRaidChartMyScore({
   useEffect(() => flushPending, [valueKey, flushPending]);
 
   const onChange = (nextInput: string) => {
-    const next = formatChartScoreInput(nextInput);
+    const next = formatChartScoreInput(nextInput, numberLocale);
     setValue(next);
     if (pendingRef.current) {
       clearTimeout(pendingRef.current.timer);

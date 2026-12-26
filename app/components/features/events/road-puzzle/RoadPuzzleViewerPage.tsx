@@ -7,6 +7,7 @@ import { PageMain } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type {
   MinigamePayment,
   RewardItem,
@@ -16,8 +17,8 @@ import type {
 } from "~/domain/event-shop";
 import { getRoadPuzzleRoundRows } from "~/domain/road-puzzle/calculator";
 import type { RailCounts } from "~/domain/road-puzzle/solver";
-import { roadPuzzleLocale } from "~/locales/ko";
 import { useRoadPuzzleStats } from "~/lib/event-shop/hooks/useRoadPuzzleStats";
+import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
 import { RoadPuzzleMapSvg } from "./RoadPuzzleMapSvg";
 import { RoadPuzzleRouteSummary } from "./RoadPuzzleRouteSummary";
 import {
@@ -60,24 +61,25 @@ function findRound(config: RoadPuzzleConfig, selectedRound: number) {
 }
 
 function Legend() {
+  const t = roadPuzzleMessages[useSiteLanguage()];
   return (
     <div className="relative mt-3 flex flex-nowrap items-center justify-between gap-2 overflow-x-auto whitespace-nowrap text-xs text-v2-fg-secondary">
       <span className="inline-flex items-center gap-1">
         <PlayIcon className="size-3 text-v2-fg" aria-hidden="true" />
-        {roadPuzzleLocale.start}
+        {t.start}
       </span>
       <span className="inline-flex items-center gap-1">
         <FlagIcon className="size-3 text-v2-fg" aria-hidden="true" />
-        {roadPuzzleLocale.end}
+        {t.end}
       </span>
       <span className="inline-flex items-center gap-1">
         <span className="size-2.5 rounded-full border border-v2-fg" aria-hidden="true" />
-        {roadPuzzleLocale.transit}
+        {t.transit}
       </span>
-      <span className="inline-flex items-center gap-1" title={roadPuzzleLocale.rewardHelp}>
+      <span className="inline-flex items-center gap-1" title={t.rewardHelp}>
         <MapPinIcon className="size-3 text-v2-fg" aria-hidden="true" />
-        {roadPuzzleLocale.reward}
-        <span className="sr-only">{roadPuzzleLocale.rewardHelp}</span>
+        {t.reward}
+        <span className="sr-only">{t.rewardHelp}</span>
       </span>
     </div>
   );
@@ -103,6 +105,7 @@ function RoadPuzzleRewardCards({ rewards }: { rewards: readonly RewardItem[] }) 
 }
 
 function RoadPuzzleRoundRewards({ config }: { config: RoadPuzzleConfig }) {
+  const t = roadPuzzleMessages[useSiteLanguage()];
   const rows = getRoadPuzzleRoundRows(config, {}, 1, 7, 1);
   const hasRewardData =
     rows.length === 7 &&
@@ -114,25 +117,21 @@ function RoadPuzzleRoundRewards({ config }: { config: RoadPuzzleConfig }) {
     );
 
   return (
-    <ShopSection
-      title={roadPuzzleLocale.roundDetails}
-      persistenceKey="event-road-puzzle-section::round-rewards"
-      variant="shop"
-    >
+    <ShopSection title={t.roundDetails} persistenceKey="event-road-puzzle-section::round-rewards" variant="shop">
       {hasRewardData ? (
         <div className="space-y-v2-block-gap">
           {rows.map(({ round, isLoop, completionRewards, pathRewards }) => (
             <div key={round} className="space-y-2 rounded-md bg-v2-surface p-v2-tile-p">
               <span className="whitespace-nowrap text-sm font-semibold text-v2-fg">
-                {isLoop ? roadPuzzleLocale.mapRound(7) : roadPuzzleLocale.roundLabel(round)}
+                {isLoop ? t.loopRound : t.roundLabel({ round })}
               </span>
               <div className="grid grid-cols-1 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)] sm:items-start sm:gap-x-2">
-                <span className="text-xs text-v2-fg-secondary">{roadPuzzleLocale.totalRewards}</span>
+                <span className="text-xs text-v2-fg-secondary">{t.totalRewards}</span>
                 <RoadPuzzleRewardCards rewards={completionRewards} />
               </div>
               {!isLoop && (
                 <div className="grid grid-cols-1 gap-y-1 sm:grid-cols-[max-content_minmax(0,1fr)] sm:items-start sm:gap-x-2">
-                  <span className="text-xs text-v2-fg-secondary">{roadPuzzleLocale.pathRewards}</span>
+                  <span className="text-xs text-v2-fg-secondary">{t.pathRewards}</span>
                   <RoadPuzzleRewardCards rewards={pathRewards} />
                 </div>
               )}
@@ -140,7 +139,7 @@ function RoadPuzzleRoundRewards({ config }: { config: RoadPuzzleConfig }) {
           ))}
         </div>
       ) : (
-        <StatusNotice tone="neutral">{roadPuzzleLocale.rewardDataMissing}</StatusNotice>
+        <StatusNotice tone="neutral">{t.rewardDataMissing}</StatusNotice>
       )}
     </ShopSection>
   );
@@ -152,6 +151,7 @@ export type RoadPuzzleViewerPageProps = {
 };
 
 export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPageProps) {
+  const t = roadPuzzleMessages[useSiteLanguage()];
   const { uid: eventUid } = useParams();
   const [searchParams, setSearchParams] = useSearchParams();
   const selectedRound = parsedRound(searchParams);
@@ -331,17 +331,17 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
   return (
     <PageMain>
       <div className="space-y-v2-section-gap">
-        <ShopSection title={roadPuzzleLocale.title} persistenceKey="event-road-puzzle-section::board" variant="shop">
+        <ShopSection title={t.title} persistenceKey="event-road-puzzle-section::board" variant="shop">
           {missingData ? (
-            <StatusNotice tone="neutral">{roadPuzzleLocale.noData}</StatusNotice>
+            <StatusNotice tone="neutral">{t.noData}</StatusNotice>
           ) : (
             <div className="space-y-v2-block-gap">
               <SelectionChips
                 labelId="road-puzzle-round-label"
-                label={roadPuzzleLocale.round}
+                label={t.round}
                 options={VIEWER_ROUNDS.map((round) => ({
                   value: round,
-                  text: round === 7 ? roadPuzzleLocale.mapRound(7) : roadPuzzleLocale.roundLabel(round),
+                  text: round === 7 ? t.loopRound : t.roundLabel({ round }),
                 }))}
                 selected={selectedRound}
                 onSelect={(round) => setSelection(round, 1)}
@@ -349,28 +349,28 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
               {roundConfig.isLoop && (
                 <SelectionChips
                   labelId="road-puzzle-map-label"
-                  label={roadPuzzleLocale.map}
+                  label={t.map}
                   options={[1, 2, 3, 4, 5].map((number) => ({
                     value: number,
-                    text: roadPuzzleLocale.mapNumber(number),
+                    text: t.mapNumber({ number }),
                   }))}
                   selected={selectedMapNumber}
                   onSelect={(number) => setSelection(selectedRound, number)}
                 />
               )}
 
-              <p className="text-xs text-v2-fg-secondary">{roadPuzzleLocale.viewerGuide}</p>
+              <p className="text-xs text-v2-fg-secondary">{t.viewerGuide}</p>
 
               {showAnalysisError && (
                 <StatusNotice
                   tone="warning"
                   action={
                     <Button size="sm" disabled={undoStack.length === 0} onClick={undoMark}>
-                      {roadPuzzleLocale.undo}
+                      {t.undo}
                     </Button>
                   }
                 >
-                  {roadPuzzleLocale.noRouteThroughMarks}
+                  {t.noRouteThroughMarks}
                 </StatusNotice>
               )}
 
@@ -379,11 +379,11 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
                   tone="danger"
                   action={
                     <Button size="sm" onClick={retryCalculation}>
-                      {roadPuzzleLocale.retry}
+                      {t.retry}
                     </Button>
                   }
                 >
-                  {roadPuzzleLocale.routeFailed}
+                  {t.routeFailed}
                 </StatusNotice>
               )}
 
@@ -393,7 +393,7 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
                     <div className="absolute inset-x-0 top-2 z-10 flex justify-center" role="status">
                       <span className="inline-flex items-center gap-2 rounded-md bg-v2-elevated px-3 py-1.5 text-sm font-medium text-v2-fg shadow-sm">
                         <ArrowPathIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                        {roadPuzzleLocale.computingRoute}
+                        {t.computingRoute}
                       </span>
                     </div>
                   )}
@@ -416,7 +416,7 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
                 <div>
                   {!hasInteractiveState && calculation.status === "ready" && baselineSolution === null && (
                     <p className="mb-3 text-sm text-v2-fg-secondary" role="status">
-                      {roadPuzzleLocale.routeNotFound}
+                      {t.routeNotFound}
                     </p>
                   )}
                   <RoadPuzzleRouteSummary
@@ -440,23 +440,23 @@ export function RoadPuzzleViewerPage({ config, payment }: RoadPuzzleViewerPagePr
               <p className="sr-only" role="status" aria-live="polite">
                 {!hasInteractiveState
                   ? calculation.status === "ready"
-                    ? roadPuzzleLocale.calculationComplete
+                    ? t.calculationComplete
                     : calculationFailed
-                      ? roadPuzzleLocale.routeFailed
+                      ? t.routeFailed
                       : ""
                   : calculationPending
                     ? ""
                     : calculationFailed
-                      ? roadPuzzleLocale.routeFailed
+                      ? t.routeFailed
                       : displayedAnalysis?.status === "no-route"
-                        ? roadPuzzleLocale.noRouteThroughMarks
+                        ? t.noRouteThroughMarks
                         : displayedAnalysis?.status === "completable"
-                          ? roadPuzzleLocale.canCompleteNow
+                          ? t.canCompleteNow
                           : displayedAnalysis?.status === "incomplete"
-                            ? roadPuzzleLocale.progressExpectationLive(
-                                Math.round((displayedAnalysis.expectedTiles ?? 0) * payment.quantity),
-                              )
-                            : roadPuzzleLocale.calculationComplete}
+                            ? t.progressExpectationLive({
+                                value: Math.round((displayedAnalysis.expectedTiles ?? 0) * payment.quantity),
+                              })
+                            : t.calculationComplete}
               </p>
             </div>
           )}

@@ -2,13 +2,22 @@ import { ArchiveBoxIcon, HomeModernIcon, KeyIcon, Squares2X2Icon } from "@heroic
 import { useId, useState } from "react";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { API_AUDIT_HISTORY_DIRECT_SOURCES, type InventoryAuditChange } from "~/domain/api-audit-history";
 import { type Change, getChangedValues } from "~/domain/data-history";
 import { type ApiScope, getDeveloperScopeSummary, getUserScopeSummary } from "~/domain/mollulog-api-spec";
+import { type GameText, type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { getApiScopeText } from "~/locales/api-scope-messages";
+import { messages } from "~/messages/data-connection/history-list";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { TierFace } from "../connect._components/TierFace";
+
+/** A change row whose label is a game name, which can be in another language than the page. */
+type HistoryChange = Change & { labelLang?: GameTextLanguage };
 
 export default function HistoryList({
   events,
@@ -18,11 +27,12 @@ export default function HistoryList({
   apiKeysByUid,
 }: {
   events: ApiAuditEvent[];
-  studentsByUid: Record<string, string>;
-  itemNamesByUid: Record<string, string>;
-  inventoryNamesByKey: Record<string, string>;
+  studentsByUid: Record<string, GameText>;
+  itemNamesByUid: Record<string, GameText>;
+  inventoryNamesByKey: Record<string, GameText>;
   apiKeysByUid: Record<string, KeyMetadata>;
 }) {
+  const t = messages[useSiteLanguage()];
   const displayTimeZone = useDisplayTimeZone();
 
   return (
@@ -30,7 +40,7 @@ export default function HistoryList({
       {groupEventsByDate(events, displayTimeZone).map(({ date, events: groupedEvents }) => (
         <section key={date} className="flex flex-col gap-1">
           <h2 className="px-1 text-xs font-semibold tabular-nums text-v2-fg-secondary">{date}</h2>
-          <ol className="rounded-lg bg-v2-surface py-0.5" aria-label={`${date} 데이터 변경 이력`}>
+          <ol className="rounded-lg bg-v2-surface py-0.5" aria-label={t.listLabel({ date })}>
             {groupedEvents.map((event) => (
               <HistoryEvent
                 key={`${event.kind}-${event.id}`}
@@ -88,54 +98,71 @@ function HistoryEvent({
 }: {
   event: ApiAuditEvent;
   timeZone: string;
-  studentName: string | null;
-  itemNamesByUid: Record<string, string>;
-  inventoryNamesByKey: Record<string, string>;
+  studentName: GameText | null;
+  itemNamesByUid: Record<string, GameText>;
+  inventoryNamesByKey: Record<string, GameText>;
   apiKeysByUid: Record<string, KeyMetadata>;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const inventoryTitle =
-    event.inventory === "resource" ? "보유 재화" : event.inventory === "furniture" ? "보유 가구" : null;
-  const changes =
+    event.inventory === "resource" ? t.ownedResources : event.inventory === "furniture" ? t.ownedFurniture : null;
+  const changes: HistoryChange[] =
     event.kind === "student"
-      ? getChangedValues(event.beforeState, event.afterState)
+      ? getChangedValues(event.beforeState, event.afterState, language)
       : event.kind === "inventory"
-        ? getInventoryChanges(event, inventoryTitle ?? "", inventoryNamesByKey)
+        ? getInventoryChanges(event, inventoryTitle ?? "", inventoryNamesByKey, language)
         : [];
   const groups = [...new Set(changes.map(({ group }) => group))];
   const recruitmentChange = changes.find(({ key }) => key === "recruited");
   const subject =
     event.kind === "connection"
       ? event.action === "connected"
-        ? "연결"
+        ? t.connected
         : event.action === "scopes_expanded"
-          ? "권한 추가"
+          ? t.scopesExpanded
           : event.action === "disconnected"
-            ? "연결 해제"
-            : "동작을 확인할 수 없어요"
+            ? t.disconnected
+            : t.unknownAction
       : event.kind === "key"
         ? event.action === "issued"
-          ? "API 키 발급"
+          ? t.keyIssued
           : event.action === "updated"
-            ? "API 키 수정"
+            ? t.keyUpdated
             : event.action === "revoked"
-              ? "API 키 삭제"
-              : "키 정보를 확인할 수 없어요"
+              ? t.keyRevoked
+              : t.unknownKeyAction
         : recruitmentChange
           ? recruitmentChange.after
-            ? "모집 등록"
-            : "모집 해제"
+            ? t.recruitedAdded
+            : t.recruitedRemoved
           : event.kind === "inventory"
-            ? `${changes.length}개 항목 변경`
+            ? t.itemsChanged({ count: changes.length })
             : groups.join(" · ");
+  const writtenName =
+    event.kind === "connection" ? event.oauthApplicationName : event.kind === "key" ? event.apiKeyName : null;
   const title =
-    event.kind === "connection"
-      ? (event.oauthApplicationName ?? "애플리케이션 정보를 확인할 수 없어요")
-      : event.kind === "key"
-        ? (event.apiKeyName ?? "키 이름을 확인할 수 없어요")
-        : event.kind === "inventory"
-          ? (inventoryTitle ?? "변경한 데이터를 확인할 수 없어요")
-          : (studentName ?? "학생 정보를 찾을 수 없어요");
-  const time = new Intl.DateTimeFormat("ko-KR", {
+    event.kind === "connection" ? (
+      writtenName ? (
+        <ForeignText>{writtenName}</ForeignText>
+      ) : (
+        t.noApplicationName
+      )
+    ) : event.kind === "key" ? (
+      writtenName ? (
+        <ForeignText>{writtenName}</ForeignText>
+      ) : (
+        t.noKeyName
+      )
+    ) : event.kind === "inventory" ? (
+      (inventoryTitle ?? t.noDataName)
+    ) : studentName ? (
+      <span lang={gameTextLang(studentName)}>{gameTextValue(studentName)}</span>
+    ) : (
+      t.noStudent
+    );
+  const actorName = event.oauthApplicationName ?? event.apiKeyName;
+  const time = new Intl.DateTimeFormat(NUMBER_LOCALES[language], {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",
@@ -153,7 +180,7 @@ function HistoryEvent({
         </time>
         <div className="flex min-w-0 max-w-40 flex-col items-end gap-1 text-right sm:col-start-4 sm:row-start-1">
           <span className="rounded-md bg-v2-inset px-2 py-0.5 text-xs text-v2-fg-secondary">
-            {event.kind === "key" ? "API 키 관리" : getHistorySource(event.source)}
+            {event.kind === "key" ? t.keyManagement : getHistorySource(event.source, language)}
           </span>
           {(event.kind === "student" || event.kind === "inventory") && event.source === "api" ? (
             <p className="flex min-w-0 items-center justify-end gap-1 break-words text-xs text-v2-fg-tertiary">
@@ -162,7 +189,7 @@ function HistoryEvent({
               ) : event.apiKeyUid ? (
                 <KeyIcon className="size-3.5 shrink-0" aria-hidden="true" />
               ) : null}
-              {event.oauthApplicationName ?? event.apiKeyName ?? "주체 정보를 확인할 수 없어요"}
+              {actorName ? <ForeignText>{actorName}</ForeignText> : t.noActor}
             </p>
           ) : null}
         </div>
@@ -177,7 +204,8 @@ function HistoryEvent({
         ) : (
           <StudentThumb
             studentUid={event.studentUid && studentName ? event.studentUid : null}
-            name={studentName ?? ""}
+            name={gameTextValue(studentName) ?? ""}
+            nameLanguage={gameTextLang(studentName)}
             variant={null}
             small
             showCaption={false}
@@ -206,41 +234,47 @@ function HistoryEvent({
   );
 }
 
-function getHistorySource(source: string) {
-  if (source === "api") return "API";
-  if (source === "oauth_connection") return "연결된 애플리케이션";
-  if (source === "sync_draft") return "데이터 반영";
-  if (source === "recruitment_result") return "모집 결과 기록";
-  if ((API_AUDIT_HISTORY_DIRECT_SOURCES as readonly string[]).includes(source)) return "웹에서 수정";
-  return "변경 경로를 확인할 수 없어요";
+function getHistorySource(source: string, language: SiteLanguage) {
+  const { sources } = messages[language];
+  if (source === "api") return sources.api;
+  if (source === "oauth_connection") return sources.connection;
+  if (source === "sync_draft") return sources.draft;
+  if (source === "recruitment_result") return sources.recruitment;
+  if ((API_AUDIT_HISTORY_DIRECT_SOURCES as readonly string[]).includes(source)) return sources.direct;
+  return sources.unknown;
 }
 
 // The scopes the event stored; rows written before events stored scopes fall back to the key's current scopes.
 function KeySummary({ event, metadata, timeZone }: { event: ApiAuditEvent; metadata?: KeyMetadata; timeZone: string }) {
   const isKnownAction = event.action === "issued" || event.action === "updated" || event.action === "revoked";
+  const language = useSiteLanguage();
+  const t = messages[language];
   const eventScopes = event.scopes ?? metadata?.scopes;
-  const scopes = isKnownAction && eventScopes ? getDeveloperScopeSummary(eventScopes) : null;
+  const scopes =
+    isKnownAction && eventScopes ? getDeveloperScopeSummary(eventScopes, getApiScopeText(language).names) : null;
   const date = !metadata
     ? null
     : event.action === "revoked"
-      ? `${formatDate(metadata.createdAt, timeZone)} 발급`
-      : `${formatDate(metadata.expiresAt, timeZone)} 만료`;
+      ? t.issuedAt({ date: formatDate(metadata.createdAt, timeZone) })
+      : t.expiresAt({ date: formatDate(metadata.expiresAt, timeZone) });
   return (
     <p className="mt-1 break-words text-sm text-v2-fg-secondary">
-      {scopes ? (date ? `${scopes} · ${date}` : scopes) : "키 정보를 확인할 수 없어요"}
+      {scopes ? (date ? `${scopes} · ${date}` : scopes) : t.noKeyInfo}
     </p>
   );
 }
 
 function ConnectionSummary({ event, timeZone }: { event: ApiAuditEvent; timeZone: string }) {
-  const scopes = event.scopes ? getUserScopeSummary(event.scopes) : null;
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const scopes = event.scopes ? getUserScopeSummary(event.scopes, getApiScopeText(language).userLabel) : null;
   return (
     <p className="mt-1 break-words text-sm text-v2-fg-secondary">
-      {scopes || "권한 정보를 확인할 수 없어요"}
+      {scopes || t.noScopes}
       {event.action === "disconnected" && event.grantCreatedAt
-        ? ` · ${formatDate(event.grantCreatedAt, timeZone)} 연결`
+        ? ` · ${t.connectedAt({ date: formatDate(event.grantCreatedAt, timeZone) })}`
         : null}
-      {event.disconnectReason === "application_deleted" ? " · 앱 삭제로 해제" : null}
+      {event.disconnectReason === "application_deleted" ? ` · ${t.applicationDeleted}` : null}
     </p>
   );
 }
@@ -253,10 +287,18 @@ function SubjectIcon({ Icon }: { Icon: React.ElementType }) {
   );
 }
 
-function ChangedValues({ changes, itemNamesByUid }: { changes: Change[]; itemNamesByUid: Record<string, string> }) {
+function ChangedValues({
+  changes,
+  itemNamesByUid,
+}: {
+  changes: HistoryChange[];
+  itemNamesByUid: Record<string, GameText>;
+}) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [expanded, setExpanded] = useState(false);
   const detailsId = useId();
-  if (changes.length === 0) return <p className="mt-1 text-sm text-v2-fg-secondary">변경 내용을 표시할 수 없어요.</p>;
+  if (changes.length === 0) return <p className="mt-1 text-sm text-v2-fg-secondary">{t.noChanges}</p>;
   const multipleGroups = new Set(changes.map(({ group }) => group)).size > 1;
   return (
     <div className="mt-1">
@@ -266,16 +308,16 @@ function ChangedValues({ changes, itemNamesByUid }: { changes: Change[]; itemNam
             {index > 0 ? <span className="mx-1.5 text-v2-fg-tertiary">·</span> : null}
             <span className="text-v2-fg-secondary">
               {multipleGroups ? `${change.group} · ` : ""}
-              {changeLabel(change, itemNamesByUid)}{" "}
+              {changeLabel(change, itemNamesByUid, language)}{" "}
             </span>
             <span className="text-v2-fg-secondary">
-              <span className="sr-only">이전 값: </span>
-              {renderAuditValue(change.key, change.before)}
+              <span className="sr-only">{t.before}</span>
+              {renderAuditValue(change.key, change.before, language)}
             </span>
             <span className="text-v2-fg-tertiary"> → </span>
             <span className="font-semibold text-v2-fg">
-              <span className="sr-only">변경 후 값: </span>
-              {renderAuditValue(change.key, change.after)}
+              <span className="sr-only">{t.after}</span>
+              {renderAuditValue(change.key, change.after, language)}
             </span>
           </span>
         ))}
@@ -292,22 +334,22 @@ function ChangedValues({ changes, itemNamesByUid }: { changes: Change[]; itemNam
               v2FocusRing,
             )}
           >
-            {expanded ? "접기" : `변경 ${changes.length}개 보기`}
+            {expanded ? t.collapse : t.showChanges({ count: changes.length })}
           </button>
           {expanded ? (
             <div id={detailsId} className="mt-2 rounded-md bg-v2-inset p-3">
               <table className="w-full table-fixed text-left text-xs sm:text-sm">
-                <caption className="sr-only">전체 변경 내용</caption>
+                <caption className="sr-only">{t.allChanges}</caption>
                 <thead className="text-xs text-v2-fg-tertiary">
                   <tr>
                     <th scope="col" className="w-1/2 pb-2 pr-3 font-normal">
-                      항목
+                      {t.fieldColumn}
                     </th>
                     <th scope="col" className="pb-2 pr-2 font-normal">
-                      이전
+                      {t.beforeColumn}
                     </th>
                     <th scope="col" className="pb-2 font-normal">
-                      변경 후
+                      {t.afterColumn}
                     </th>
                   </tr>
                 </thead>
@@ -318,13 +360,13 @@ function ChangedValues({ changes, itemNamesByUid }: { changes: Change[]; itemNam
                         {multipleGroups ? (
                           <span className="block text-xs text-v2-fg-tertiary">{change.group}</span>
                         ) : null}
-                        {changeLabel(change, itemNamesByUid)}
+                        {changeLabel(change, itemNamesByUid, language)}
                       </th>
                       <td className="break-words py-1 pr-2 align-top text-v2-fg-secondary">
-                        {renderAuditValue(change.key, change.before)}
+                        {renderAuditValue(change.key, change.before, language)}
                       </td>
                       <td className="break-words py-1 align-top font-semibold text-v2-fg">
-                        {renderAuditValue(change.key, change.after)}
+                        {renderAuditValue(change.key, change.after, language)}
                       </td>
                     </tr>
                   ))}
@@ -338,39 +380,49 @@ function ChangedValues({ changes, itemNamesByUid }: { changes: Change[]; itemNam
   );
 }
 
-function changeLabel(change: Change, itemNamesByUid: Record<string, string>) {
-  return change.key.startsWith("gift:") ? (itemNamesByUid[change.label] ?? "선물 정보를 찾을 수 없어요") : change.label;
+function changeLabel(change: HistoryChange, itemNamesByUid: Record<string, GameText>, language: SiteLanguage) {
+  if (!change.key.startsWith("gift:")) {
+    return change.labelLang ? <span lang={change.labelLang}>{change.label}</span> : change.label;
+  }
+  const name = itemNamesByUid[change.label];
+  if (!name) return messages[language].noGift;
+  const nameLang = gameTextLang(name);
+  return nameLang ? <span lang={nameLang}>{gameTextValue(name)}</span> : gameTextValue(name);
 }
 
 /** An inventory change as rows of the change table: a quantity the Sensei did not hold counts as 0. */
 function getInventoryChanges(
   event: ApiAuditEvent,
   group: string,
-  inventoryNamesByKey: Record<string, string>,
-): Change[] {
+  inventoryNamesByKey: Record<string, GameText>,
+  language: SiteLanguage,
+): HistoryChange[] {
+  const t = messages[language];
   return (event.inventoryChanges ?? []).map((change: InventoryAuditChange) => {
     const key = `${event.inventory === "furniture" ? "furniture" : change.type}:${change.uid}`;
     return {
       key: `inventory:${key}`,
       group,
       label:
-        inventoryNamesByKey[key] ??
-        (event.inventory === "furniture" ? "가구 정보를 찾을 수 없어요" : "재화 정보를 찾을 수 없어요"),
+        gameTextValue(inventoryNamesByKey[key] ?? null) ??
+        (event.inventory === "furniture" ? t.noFurniture : t.noResource),
+      labelLang: gameTextLang(inventoryNamesByKey[key]),
       before: change.before ?? 0,
       after: change.after ?? 0,
     };
   });
 }
 
-function renderAuditValue(key: string, value: unknown): React.ReactNode {
-  if (value === null || value === undefined) return "미입력";
-  if (key === "recruited" && typeof value === "boolean") return value ? "모집" : "미모집";
+function renderAuditValue(key: string, value: unknown, language: SiteLanguage): React.ReactNode {
+  const t = messages[language];
+  if (value === null || value === undefined) return t.notSet;
+  if (key === "recruited" && typeof value === "boolean") return value ? t.recruited : t.notRecruited;
   if ((key === "tier" || key === "targetTier") && typeof value === "number") {
     return <TierFace tier={Math.min(value, 5)} />;
   }
   if ((key === "weaponTier" || key === "targetWeaponTier") && typeof value === "number") {
-    return value === 0 ? "미장착" : <TierFace tier={5 + value} />;
+    return value === 0 ? t.notEquipped : <TierFace tier={5 + value} />;
   }
-  if (typeof value !== "number" && typeof value !== "string") return "변경 값을 표시할 수 없어요";
-  return key.startsWith("gift:") || key.startsWith("inventory:") ? `${value}개` : String(value);
+  if (typeof value !== "number" && typeof value !== "string") return t.unreadableValue;
+  return key.startsWith("gift:") || key.startsWith("inventory:") ? t.quantity({ value }) : String(value);
 }

@@ -33,8 +33,8 @@ import { SaveToast } from "~/components/v2/primitives/SaveToast";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
-  FURNITURE_CATEGORY_LABELS,
   FURNITURE_RARITY_LABELS,
   type FurnitureCatalogItem,
   type FurnitureCategory,
@@ -46,16 +46,19 @@ import {
 } from "~/domain/furniture-catalog";
 import type { FurnitureCatalogView, FurnitureCatalogViewTheme } from "~/domain/furniture-catalog-view";
 import { ResourceTypeEnum } from "~/graphql/graphql";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import {
   getGoogleAnalyticsResultBucket,
   trackGoogleAnalyticsEvent,
   trackGoogleAnalyticsEventOncePerPage,
 } from "~/lib/google-analytics-events.client";
+import { sendAfter, sendOnLeave, useFlushOnLeave } from "~/lib/leave-save";
 import { cn } from "~/lib/utils";
+import { messages as furnitureInputErrors } from "~/messages/furniture/furniture-input-errors";
+import { messages as furnitureMessages } from "~/messages/furniture/furniture";
 import type { FurnitureInventoryActionResult, FurnitureInventorySaveJob } from "./action-data";
 import { FurnitureQuantityField } from "./FurnitureQuantityField";
 import {
-  FURNITURE_INPUT_ERROR_MESSAGES,
   type FurnitureCatalogMode,
   getEmptyFurnitureInventoryInputBehavior,
   getFurnitureQuantityInputError,
@@ -78,11 +81,14 @@ const SEARCH_PANEL_ID = "furniture-search";
 const SAVED_TOAST_DURATION_MS = 2_000;
 const AUTOSAVE_DEBOUNCE_MS = 450;
 
-const furnitureCategoryFilterOptions: { text: string; value: FurnitureCategory }[] = [
-  { text: FURNITURE_CATEGORY_LABELS.furnitures, value: "furnitures" },
-  { text: FURNITURE_CATEGORY_LABELS.decorations, value: "decorations" },
-  { text: FURNITURE_CATEGORY_LABELS.interiors, value: "interiors" },
-];
+const furnitureCategoryFilterOptions: FurnitureCategory[] = ["furnitures", "decorations", "interiors"];
+
+/** A name of the game data on the screen, with the language to mark it with. */
+function useShownName() {
+  const unavailable = furnitureMessages[useSiteLanguage()].nameUnavailable;
+  return (name: GameText | null) =>
+    name === null ? { text: unavailable, lang: undefined } : { text: gameTextValue(name), lang: gameTextLang(name) };
+}
 
 const furnitureRarityFilterOptions: { text: string; value: FurnitureRarity; barClassName: string }[] = [
   { text: FURNITURE_RARITY_LABELS[1], value: 1, barClassName: "bg-v2-item-rarity-1" },
@@ -103,6 +109,9 @@ type FurnitureCatalogScreenProps = {
 };
 
 export default function FurnitureCatalogScreen({ view, signedIn, loadError }: FurnitureCatalogScreenProps) {
+  const language = useSiteLanguage();
+  const t = furnitureMessages[language];
+  const inputErrors = furnitureInputErrors[language];
   const fetcher = useFetcher<FurnitureInventoryActionResult>();
   const revalidator = useRevalidator();
   const navigate = useNavigate();
@@ -133,6 +142,9 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
   const queueRef = useRef<FurnitureInventorySaveJob[]>([]);
   const activeJobRef = useRef<FurnitureInventorySaveJob | null>(null);
   const activeJobSubmittedRef = useRef(false);
+  // Settles when the running save and the reload after it are done, also after the screen is gone.
+  const activeSaveRef = useRef<Promise<unknown>>(Promise.resolve());
+  const sentOnLeaveRef = useRef(new Map<string, number>());
   const timerRef = useRef<Map<string, ReturnType<typeof setTimeout>>>(new Map());
   const savedToastTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   // Set when a save lands; the saved toast shows once nothing is left to save.
@@ -219,14 +231,16 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
     activeJobRef.current = job;
     activeJobSubmittedRef.current = false;
     setSaveStates((current) => ({ ...current, [job.furnitureUid]: { kind: "saving" } }));
-    fetcher.submit(
-      {
-        operation: "set",
-        requestId: job.requestId,
-        furnitureUid: job.furnitureUid,
-        quantity: job.quantity,
-      },
-      { action: "/furniture", method: "post", encType: "application/json" },
+    activeSaveRef.current = Promise.resolve(
+      fetcher.submit(
+        {
+          operation: "set",
+          requestId: job.requestId,
+          furnitureUid: job.furnitureUid,
+          quantity: job.quantity,
+        },
+        { action: "/furniture", method: "post", encType: "application/json" },
+      ),
     );
   }, [clearSavedToastTimer, fetcher]);
 
@@ -277,7 +291,7 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
       if (wasClearedWhileUnregisteredSaveWasInFlight) {
         setSaveStates((current) => ({
           ...current,
-          [job.furnitureUid]: { kind: "invalid", message: FURNITURE_INPUT_ERROR_MESSAGES.emptyRecorded },
+          [job.furnitureUid]: { kind: "invalid", message: inputErrors.emptyRecorded },
         }));
       } else if (draftValuesRef.current[job.furnitureUid] === job.draftValue) {
         const savedValue = String(result.quantities[job.furnitureUid] ?? job.quantity);
@@ -296,18 +310,18 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
       } else if (wasClearedWhileUnregisteredSaveWasInFlight) {
         setSaveStates((current) => ({
           ...current,
-          [job.furnitureUid]: { kind: "invalid", message: FURNITURE_INPUT_ERROR_MESSAGES.emptyRecorded },
+          [job.furnitureUid]: { kind: "invalid", message: inputErrors.emptyRecorded },
         }));
       } else if (draftValuesRef.current[job.furnitureUid] === job.draftValue) {
         setSaveStates((current) => ({
           ...current,
-          [job.furnitureUid]: { kind: "error", message: FURNITURE_INPUT_ERROR_MESSAGES.saveFailed },
+          [job.furnitureUid]: { kind: "error", message: inputErrors.saveFailed },
         }));
       }
     }
 
     queueMicrotask(submitNext);
-  }, [fetcher.data, fetcher.state, submitNext]);
+  }, [fetcher.data, fetcher.state, submitNext, inputErrors]);
 
   useEffect(() => {
     if (!view) return;
@@ -316,7 +330,7 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
         pendingUnregisteredClearUidsRef.current.delete(furnitureUid);
         setSaveStates((current) => ({
           ...current,
-          [furnitureUid]: { kind: "invalid", message: FURNITURE_INPUT_ERROR_MESSAGES.emptyRecorded },
+          [furnitureUid]: { kind: "invalid", message: inputErrors.emptyRecorded },
         }));
       }
     }
@@ -329,7 +343,38 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
       draftValuesRef.current = next;
       return next;
     });
-  }, [view]);
+  }, [view, inputErrors]);
+
+  // Sends every value the server has not confirmed when the screen is left. This stays above the effect below, whose
+  // cleanup forgets the debounce timers.
+  useFlushOnLeave((reason) => {
+    if (!signedIn) return;
+    const active = activeJobRef.current;
+    const unsent = new Map<string, number>();
+    // A running save survives a screen change, but the browser may drop it with the page.
+    if (reason === "pagehide" && active) unsent.set(active.furnitureUid, active.quantity);
+    for (const job of queueRef.current) unsent.set(job.furnitureUid, job.quantity);
+    const failedUids = Object.entries(saveStatesRef.current)
+      .filter(([, state]) => state.kind === "error")
+      .map(([uid]) => uid);
+    for (const uid of [...failedUids, ...timerRef.current.keys()]) {
+      const draftValue = draftValuesRef.current[uid] ?? "";
+      if (isValidFurnitureInventoryQuantityInput(draftValue)) unsent.set(uid, Number(draftValue.trim()));
+    }
+
+    for (const [furnitureUid, quantity] of unsent) {
+      const overlaps = active?.furnitureUid === furnitureUid;
+      if (sentOnLeaveRef.current.get(furnitureUid) === quantity) continue;
+      if (!overlaps && ownedQuantitiesRef.current[furnitureUid] === quantity) continue;
+      if (reason === "unmount" && overlaps && active.quantity === quantity) continue;
+      sentOnLeaveRef.current.set(furnitureUid, quantity);
+      const body = { operation: "set", requestId: makeRequestId(), furnitureUid, quantity };
+      // The fetcher posts to the route's data URL, which runs the action without rendering the page.
+      const send = () => sendOnLeave("/furniture.data", body);
+      if (reason === "unmount" && overlaps) sendAfter(activeSaveRef.current, send);
+      else send();
+    }
+  });
 
   useEffect(
     () => () => {
@@ -369,8 +414,8 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
     return liveView.themes.filter(
       (theme) =>
         !normalizedQuery ||
-        theme.name.toLocaleLowerCase().includes(normalizedQuery) ||
-        theme.items.some((item) => item.name.toLocaleLowerCase().includes(normalizedQuery)),
+        gameTextValue(theme.name)?.toLocaleLowerCase().includes(normalizedQuery) ||
+        theme.items.some((item) => gameTextValue(item.name)?.toLocaleLowerCase().includes(normalizedQuery)),
     );
   }, [liveView, query]);
 
@@ -400,6 +445,7 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
     (furnitureUid: string, value: string) => {
       // Whitespace alone is an empty field, the same as the validation and the save queue read it.
       const empty = value.trim() === "";
+      sentOnLeaveRef.current.delete(furnitureUid);
       if (!empty) pendingUnregisteredClearUidsRef.current.delete(furnitureUid);
       draftValuesRef.current = { ...draftValuesRef.current, [furnitureUid]: value };
       setDraftValues((current) => ({ ...current, [furnitureUid]: value }));
@@ -434,9 +480,11 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
         pendingUnregisteredClearUidsRef.current.delete(furnitureUid);
       }
 
-      const validationError = getFurnitureQuantityInputError(value, {
-        hasStoredQuantity: storedQuantity !== undefined,
-      });
+      const validationError = getFurnitureQuantityInputError(
+        value,
+        { hasStoredQuantity: storedQuantity !== undefined },
+        language,
+      );
       if (validationError) {
         queueRef.current = queueRef.current.filter((queued) => queued.furnitureUid !== furnitureUid);
         setSaveStates((current) => ({
@@ -455,7 +503,7 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
       }, AUTOSAVE_DEBOUNCE_MS);
       timerRef.current.set(furnitureUid, timer);
     },
-    [enqueueSet],
+    [enqueueSet, language],
   );
 
   const retryAllFailedSaves = useCallback(() => {
@@ -513,14 +561,10 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
   const requestInFlight = fetcher.state !== "idle";
   const isSaving = useMemo(
     () =>
-      requestInFlight ||
-      Object.values(saveStates).some((state) => state.kind === "queued" || state.kind === "saving"),
+      requestInFlight || Object.values(saveStates).some((state) => state.kind === "queued" || state.kind === "saving"),
     [requestInFlight, saveStates],
   );
-  const hasSaveFailure = useMemo(
-    () => Object.values(saveStates).some((state) => state.kind === "error"),
-    [saveStates],
-  );
+  const hasSaveFailure = useMemo(() => Object.values(saveStates).some((state) => state.kind === "error"), [saveStates]);
 
   useEffect(() => {
     if (isSaving) return;
@@ -537,23 +581,21 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
   );
 
   const isAllMode = !activeTheme && mode === "all";
-  const panelTitle = isAllMode ? "검색 및 필터" : "검색";
+  const panelTitle = isAllMode ? t.searchAndFilter : t.search;
   const resultSummaryText =
-    liveView && isAllMode
-      ? `전체 ${liveView.items.length.toLocaleString()}종 중 ${visibleItems.length.toLocaleString()}종 표시 중`
-      : undefined;
+    liveView && isAllMode ? t.resultSummary({ total: liveView.items.length, shown: visibleItems.length }) : undefined;
 
   const navItems: ScreenTabItem[] = [
     {
       key: "themes",
-      text: "테마별 보기",
+      text: t.byTheme,
       Icon: Squares2X2Icon,
       active: mode === "themes",
       onClick: () => handleModeChange("themes"),
     },
     {
       key: "all",
-      text: "전체 가구",
+      text: t.allFurniture,
       Icon: ArchiveBoxIcon,
       active: mode === "all",
       onClick: () => handleModeChange("all"),
@@ -562,23 +604,23 @@ export default function FurnitureCatalogScreen({ view, signedIn, loadError }: Fu
 
   const signInCta = !signedIn ? (
     <Link to="/edit?auth_error=signin_required" className={v2ButtonClassName({ variant: "secondary" })}>
-      로그인 후 보유 수량 기록
+      {t.signInToRecord}
     </Link>
   ) : undefined;
 
   if (isMissingTheme) {
     return (
       <V2Page width="wide">
-        <PageHeader back={{ title: "테마 목록", to: "/furniture" }} title="가구 도감" />
+        <PageHeader back={{ title: t.themeList, to: "/furniture" }} title={t.pageTitle} />
         <PageMain>
           <div className="my-6 max-w-xl rounded-lg bg-v2-surface p-v2-block-p">
-            <p className="text-base leading-[1.4] font-semibold text-v2-fg">테마를 찾을 수 없어요.</p>
+            <p className="text-base leading-[1.4] font-semibold text-v2-fg">{t.themeNotFound}</p>
             <Link
               to="/furniture"
               {...getV2LinkTransitionProps("reverse")}
               className={cn(v2ButtonClassName({ variant: "secondary" }), "mt-3")}
             >
-              테마 목록
+              {t.themeList}
             </Link>
           </div>
         </PageMain>
@@ -714,6 +756,10 @@ function FurnitureCatalogPageInner({
   onRetryFailedSaves,
 }: FurnitureCatalogPageInnerProps) {
   const { stacked } = useV2Page();
+  const t = furnitureMessages[useSiteLanguage()];
+  const shownName = useShownName();
+  const themeName = activeTheme ? shownName(activeTheme.name) : null;
+  const previewTitle = selectedPreview ? shownName(selectedPreview.title) : null;
   const showTrailingCta = !loadError && hasCatalogData ? signInCta : undefined;
 
   const searchPanel = (
@@ -726,38 +772,38 @@ function FurnitureCatalogPageInner({
       headerAction={
         !searchPanelDisabled && isAllMode && hasActiveAllFilters ? (
           <PanelAction variant="danger" onClick={() => onClearAllFilters(true)}>
-            필터 해제
+            {t.clearFilters}
           </PanelAction>
         ) : undefined
       }
     >
       <div className="flex flex-col gap-1.5">
         <SearchInput
-          aria-label="이름 검색"
-          placeholder={!activeTheme && mode === "themes" ? "가구 또는 테마 이름" : "가구 이름"}
+          aria-label={t.searchByName}
+          placeholder={!activeTheme && mode === "themes" ? t.themePlaceholder : t.furniturePlaceholder}
           value={query}
           onChange={onQueryChange}
           disabled={searchPanelDisabled}
         />
         {isAllMode ? (
           <>
-            <fieldset aria-label="분류" className="m-0 flex min-w-0 flex-col gap-1 border-0 pt-1 pb-1.5">
-              <legend className="mb-1 text-xs font-semibold text-v2-fg-tertiary">분류</legend>
+            <fieldset aria-label={t.categoryFilter} className="m-0 flex min-w-0 flex-col gap-1 border-0 pt-1 pb-1.5">
+              <legend className="mb-1 text-xs font-semibold text-v2-fg-tertiary">{t.categoryFilter}</legend>
               <div className="flex flex-wrap gap-1">
-                {furnitureCategoryFilterOptions.map(({ text, value }) => (
+                {furnitureCategoryFilterOptions.map((value) => (
                   <ToggleChip
                     key={value}
                     pressed={selectedCategories.includes(value)}
                     disabled={searchPanelDisabled}
                     onPressedChange={(pressed) => onToggleCategory(value, pressed)}
                   >
-                    {text}
+                    {t.categories[value]}
                   </ToggleChip>
                 ))}
               </div>
             </fieldset>
-            <fieldset aria-label="희귀도" className="m-0 flex min-w-0 flex-col gap-1 border-0 pt-0.5 pb-1.5">
-              <legend className="mb-1 text-xs font-semibold text-v2-fg-tertiary">희귀도</legend>
+            <fieldset aria-label={t.rarityFilter} className="m-0 flex min-w-0 flex-col gap-1 border-0 pt-0.5 pb-1.5">
+              <legend className="mb-1 text-xs font-semibold text-v2-fg-tertiary">{t.rarityFilter}</legend>
               <div className="flex flex-wrap gap-1">
                 {furnitureRarityFilterOptions.map(({ text, value, barClassName }) => (
                   <ToggleChip
@@ -775,7 +821,7 @@ function FurnitureCatalogPageInner({
             </fieldset>
             <Switch
               id="furniture-interaction-filter"
-              label="상호작용 학생 있음"
+              label={t.interactionFilter}
               checked={onlyWithInteractionStudents}
               disabled={searchPanelDisabled}
               onCheckedChange={onOnlyWithInteractionStudentsChange}
@@ -800,27 +846,27 @@ function FurnitureCatalogPageInner({
             className={cn("size-4", revalidator.state !== "idle" && "animate-spin motion-reduce:animate-none")}
             aria-hidden="true"
           />
-          {revalidator.state !== "idle" ? "불러오는 중..." : "다시 시도"}
+          {revalidator.state !== "idle" ? t.loading : t.retry}
         </Button>
       </div>
     </div>
   ) : !liveView ? (
-    <EmptyStateCard text="가구 도감 데이터를 확인할 수 없어요." />
+    <EmptyStateCard text={t.dataUnavailable} />
   ) : !hasCatalogData ? (
-    <EmptyStateCard text="가구 정보가 아직 없어요." />
+    <EmptyStateCard text={t.noData} />
   ) : !activeTheme && mode === "themes" ? (
     liveView.themes.length === 0 ? (
-      <EmptyStateCard text="표시할 테마가 아직 없어요." />
+      <EmptyStateCard text={t.noThemes} />
     ) : visibleThemes.length === 0 ? (
-      <p className="pt-1 pb-3 text-sm text-v2-fg-secondary">검색 결과가 없어요.</p>
+      <p className="pt-1 pb-3 text-sm text-v2-fg-secondary">{t.noResults}</p>
     ) : (
       <ThemeGrid themes={visibleThemes} signedIn={signedIn} onSelectTheme={onSelectTheme} />
     )
   ) : activeTheme ? (
     activeTheme.items.length === 0 ? (
-      <EmptyStateCard text="이 테마에 등록된 가구가 없어요." />
+      <EmptyStateCard text={t.emptyTheme} />
     ) : visibleItems.length === 0 ? (
-      <p className="pt-1 pb-3 text-sm text-v2-fg-secondary">검색 조건에 맞는 가구가 없어요.</p>
+      <p className="pt-1 pb-3 text-sm text-v2-fg-secondary">{t.noMatchingFurniture}</p>
     ) : (
       <FurnitureCollection
         items={visibleItems}
@@ -832,19 +878,19 @@ function FurnitureCatalogPageInner({
       />
     )
   ) : liveView.items.length === 0 ? (
-    <EmptyStateCard text="등록된 가구가 아직 없어요." />
+    <EmptyStateCard text={t.noFurniture} />
   ) : (
     <>
       {hasActiveAllFilters && resultSummaryText ? (
         <div className="v2-stacked-only mb-2 flex min-h-v2-row-min flex-wrap items-center gap-2">
           <span className="text-sm tabular-nums text-v2-fg-secondary">{resultSummaryText}</span>
           <Button size="sm" variant="danger-subtle" onClick={() => onClearAllFilters(false)}>
-            필터 해제
+            {t.clearFilters}
           </Button>
         </div>
       ) : null}
       {visibleItems.length === 0 ? (
-        <p className="pt-1 pb-3 text-sm text-v2-fg-secondary">검색 조건에 맞는 가구가 없어요.</p>
+        <p className="pt-1 pb-3 text-sm text-v2-fg-secondary">{t.noMatchingFurniture}</p>
       ) : (
         <FurnitureCollection
           items={visibleItems}
@@ -863,8 +909,8 @@ function FurnitureCatalogPageInner({
       {activeTheme ? (
         <>
           <PageHeader
-            back={{ title: "테마 목록", to: "/furniture" }}
-            title={activeTheme.name}
+            back={{ title: t.themeList, to: "/furniture" }}
+            title={themeName?.lang ? <span lang={themeName.lang}>{themeName.text}</span> : (themeName?.text ?? "")}
             trailing={showTrailingCta}
           />
           <PageStackedSummary>
@@ -887,11 +933,7 @@ function FurnitureCatalogPageInner({
         </>
       ) : (
         <ScreenNavigationFocusScope>
-          <PageHeader
-            title="가구 도감"
-            description="테마별 가구 구성과 보유 현황을 확인해보세요."
-            trailing={showTrailingCta}
-          />
+          <PageHeader title={t.pageTitle} description={t.pageDescription} trailing={showTrailingCta} />
           <ScreenNavigationToolbar items={navItems} />
           <PageAside>
             <ScreenNavigation items={navItems} />
@@ -918,11 +960,17 @@ function FurnitureCatalogPageInner({
         aboveActionBar={stacked}
       />
       {selectedPreview ? (
-        <Dialog open title={selectedPreview.title} onClose={() => onPreviewSelect(null)}>
+        <Dialog
+          open
+          title={previewTitle?.text ?? ""}
+          titleLang={previewTitle?.lang}
+          onClose={() => onPreviewSelect(null)}
+        >
           <div className="relative flex min-h-0 flex-1 items-center justify-center overflow-auto rounded-md bg-v2-inset">
             <CatalogImage
               src={selectedPreview.imageUrl}
-              alt={selectedPreview.title}
+              alt={previewTitle?.text ?? ""}
+              lang={previewTitle?.lang}
               className="max-h-[calc(100dvh-10rem)] max-w-full object-contain"
             />
           </div>
@@ -933,9 +981,7 @@ function FurnitureCatalogPageInner({
 }
 
 function EmptyStateCard({ text }: { text: string }) {
-  return (
-    <div className="rounded-lg bg-v2-surface px-4 py-6 text-center text-sm text-v2-fg-secondary">{text}</div>
-  );
+  return <div className="rounded-lg bg-v2-surface px-4 py-6 text-center text-sm text-v2-fg-secondary">{text}</div>;
 }
 
 function ThemeGrid({
@@ -947,16 +993,19 @@ function ThemeGrid({
   signedIn: boolean;
   onSelectTheme: () => void;
 }) {
+  const t = furnitureMessages[useSiteLanguage()];
+  const shownName = useShownName();
   return (
     <div className="grid grid-cols-2 gap-3 sm:grid-cols-[repeat(auto-fill,minmax(9.375rem,1fr))]">
       {themes.map((theme) => {
         const representativePreview = theme.previews[0];
         const hasInventoryRecord = signedIn && theme.items.some((item) => item.quantity !== null);
+        const name = shownName(theme.name);
         return (
           <Link
             key={theme.uid}
             to={`/furniture?theme=${encodeURIComponent(theme.uid)}`}
-            aria-label={`${theme.name} 테마 상세 보기`}
+            aria-label={t.viewTheme({ name: name.text })}
             {...getV2LinkTransitionProps("forward", onSelectTheme)}
             className={cn(
               "flex h-full flex-col overflow-hidden rounded-lg bg-v2-surface text-left hover:bg-v2-filled-hover v2-interaction-transition",
@@ -967,23 +1016,28 @@ function ThemeGrid({
               {representativePreview ? (
                 <CatalogImage
                   src={representativePreview.thumbnailUrl}
-                  alt={`${theme.name} 대표 이미지`}
+                  alt={t.themeImage({ name: name.text })}
                   className="absolute inset-0 size-full object-cover"
                 />
               ) : (
                 <div className="flex size-full items-center justify-center p-2 text-center text-xs text-v2-fg-tertiary">
-                  대표 이미지 없음
+                  {t.noThemeImage}
                 </div>
               )}
             </div>
             <div className="flex flex-1 flex-col gap-1.5 px-3 pt-2.5 pb-3">
-              <h2 className="break-keep text-sm leading-snug font-semibold text-v2-fg [overflow-wrap:anywhere]">
-                {theme.name}
+              <h2
+                lang={name.lang}
+                className="break-keep text-sm leading-snug font-semibold text-v2-fg [overflow-wrap:anywhere]"
+              >
+                {name.text}
               </h2>
               {hasInventoryRecord ? (
                 <ThemeProgressSummary progress={theme.progress} />
               ) : (
-                <p className="text-xs tabular-nums text-v2-fg-tertiary">가구 {theme.items.length.toLocaleString()}종</p>
+                <p className="text-xs tabular-nums text-v2-fg-tertiary">
+                  {t.furnitureCount({ value: theme.items.length })}
+                </p>
               )}
             </div>
           </Link>
@@ -994,13 +1048,14 @@ function ThemeGrid({
 }
 
 function ThemeProgressSummary({ progress }: { progress: FurnitureCatalogViewTheme["progress"] }) {
+  const t = furnitureMessages[useSiteLanguage()];
   return (
     <div className="flex flex-col gap-1.5">
       <p className="text-xs font-medium tabular-nums text-v2-fg">
-        보유 {progress.ownedKinds}/{progress.totalKinds}종
+        {t.ownedCount({ owned: progress.ownedKinds, total: progress.totalKinds })}
       </p>
       {progress.totalKinds > 0 ? (
-        <ProgressBar value={progress.ownedKinds} max={progress.totalKinds} label="테마 수집 진행도" />
+        <ProgressBar value={progress.ownedKinds} max={progress.totalKinds} label={t.collectionProgress} />
       ) : null}
     </div>
   );
@@ -1017,14 +1072,18 @@ function ThemeDetailSummary({
   layout: "aside" | "stacked";
   onPreviewSelect: (preview: FurnitureCatalogViewTheme["previews"][number]) => void;
 }) {
+  const t = furnitureMessages[useSiteLanguage()];
+  const shownName = useShownName();
+  const name = shownName(theme.name);
   const representativePreview = theme.previews[0];
+  const previewTitle = representativePreview ? shownName(representativePreview.title) : null;
   const hasInventoryRecord = signedIn && theme.items.some((item) => item.quantity !== null);
 
   const progressBlock = hasInventoryRecord ? (
     <ThemeProgressSummary progress={theme.progress} />
   ) : (
     <p className="text-xs font-medium tabular-nums text-v2-fg-tertiary">
-      가구 {theme.items.length.toLocaleString()}종
+      {t.furnitureCount({ value: theme.items.length })}
     </p>
   );
 
@@ -1035,8 +1094,8 @@ function ThemeDetailSummary({
           <button
             type="button"
             onClick={() => onPreviewSelect(representativePreview)}
-            aria-label={`${representativePreview.title} 이미지 크게 보기`}
-            title={representativePreview.title}
+            aria-label={t.enlargeImage({ title: previewTitle?.text ?? "" })}
+            title={previewTitle?.text}
             className={cn(
               "relative aspect-[512/374] w-28 shrink-0 cursor-pointer overflow-hidden rounded-md bg-v2-inset [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 v2-interaction-transition",
               v2FocusRing,
@@ -1044,7 +1103,7 @@ function ThemeDetailSummary({
           >
             <CatalogImage
               src={representativePreview.thumbnailUrl}
-              alt={`${theme.name} 대표 이미지`}
+              alt={t.themeImage({ name: name.text })}
               className="absolute inset-0 size-full object-cover"
             />
             <span
@@ -1066,8 +1125,8 @@ function ThemeDetailSummary({
         <button
           type="button"
           onClick={() => onPreviewSelect(representativePreview)}
-          aria-label={`${representativePreview.title} 이미지 크게 보기`}
-          title={representativePreview.title}
+          aria-label={t.enlargeImage({ title: previewTitle?.text ?? "" })}
+          title={previewTitle?.text}
           className={cn(
             "relative aspect-[512/374] w-full cursor-pointer overflow-hidden rounded-md bg-v2-inset [@media(hover:hover)_and_(pointer:fine)]:hover:opacity-80 v2-interaction-transition",
             v2FocusRing,
@@ -1075,7 +1134,7 @@ function ThemeDetailSummary({
         >
           <CatalogImage
             src={representativePreview.thumbnailUrl}
-            alt={`${theme.name} 대표 이미지`}
+            alt={t.themeImage({ name: name.text })}
             className="absolute inset-0 size-full object-cover"
           />
           <span
@@ -1106,6 +1165,7 @@ function FurnitureCollection({
   saveStates: Record<string, SaveState>;
   onQuantityChange: (uid: string, value: string) => void;
 }) {
+  const t = furnitureMessages[useSiteLanguage()];
   const groups = groupFurnitureCatalogItems(items);
   return (
     <div className="space-y-6">
@@ -1113,10 +1173,10 @@ function FurnitureCollection({
         {groups.map(({ category, items: categoryItems }) => (
           <section key={category}>
             <div className="mb-2 flex items-baseline gap-1.5">
-              <h2 className="text-sm font-semibold text-v2-fg">{FURNITURE_CATEGORY_LABELS[category]}</h2>
+              <h2 className="text-sm font-semibold text-v2-fg">{t.categories[category]}</h2>
               {showCategoryCounts ? (
                 <span className="text-xs tabular-nums text-v2-fg-tertiary">
-                  {categoryItems.length.toLocaleString()}종
+                  {t.categoryCount({ value: categoryItems.length })}
                 </span>
               ) : null}
             </div>
@@ -1155,6 +1215,8 @@ function FurnitureCard({
   const [failedImageUrl, setFailedImageUrl] = useState<string | null>(null);
   const imageFailed = failedImageUrl === item.imageUrl;
   const hasInteractionStudents = item.interactionStudents.length > 0;
+  const t = furnitureMessages[useSiteLanguage()];
+  const name = useShownName()(item.name);
 
   const interactionBadgeContent = hasInteractionStudents ? (
     <span className="flex items-center justify-center py-0.5">
@@ -1166,8 +1228,8 @@ function FurnitureCard({
     <div className="relative inline-flex overflow-hidden rounded-md">
       <div
         role="img"
-        aria-label={`${item.name}: 이미지를 불러올 수 없음`}
-        title="이미지를 불러올 수 없어요."
+        aria-label={t.imageFailed({ name: name.text })}
+        title={t.imageFailedText}
         className="flex size-12 items-center justify-center bg-v2-inset text-v2-fg-tertiary md:size-14"
       >
         <ExclamationTriangleIcon className="size-5" aria-hidden="true" />
@@ -1191,18 +1253,19 @@ function FurnitureCard({
   );
 
   const interactiveImage = hasInteractionStudents ? (
-    <FurnitureInteractionStudentsPopover furnitureName={item.name} students={item.interactionStudents}>
+    <FurnitureInteractionStudentsPopover furnitureName={name.text} students={item.interactionStudents}>
       {image}
     </FurnitureInteractionStudentsPopover>
   ) : (
     image
   );
 
-  const errorMessage = saveState && (saveState.kind === "invalid" || saveState.kind === "error") ? saveState.message : null;
+  const errorMessage =
+    saveState && (saveState.kind === "invalid" || saveState.kind === "error") ? saveState.message : null;
 
   return (
     <article
-      aria-label={`${item.name} · ${FURNITURE_RARITY_LABELS[item.rarity]} 등급`}
+      aria-label={t.furnitureLabel({ name: name.text, rarity: FURNITURE_RARITY_LABELS[item.rarity] })}
       className={cn(
         "grid min-w-0 grid-cols-1 grid-rows-subgrid items-start justify-items-center gap-1.5 rounded-lg px-0.5 py-1",
         signedIn ? "row-span-3" : "row-span-2",
@@ -1214,12 +1277,15 @@ function FurnitureCard({
       >
         {interactiveImage}
       </div>
-      <h3 className="w-full min-w-0 break-keep text-center text-xs leading-snug font-normal text-v2-fg [overflow-wrap:anywhere]">
-        {item.name}
+      <h3
+        lang={name.lang}
+        className="w-full min-w-0 break-keep text-center text-xs leading-snug font-normal text-v2-fg [overflow-wrap:anywhere]"
+      >
+        {name.text}
       </h3>
       {signedIn ? (
         <FurnitureQuantityField
-          furnitureName={item.name}
+          furnitureName={name.text}
           draftValue={draftValue}
           errorMessage={errorMessage}
           onChange={(value) => onQuantityChange(item.uid, value)}
@@ -1229,7 +1295,8 @@ function FurnitureCard({
   );
 }
 
-function CatalogImage({ src, alt, className }: { src: string; alt: string; className: string }) {
+function CatalogImage({ src, alt, lang, className }: { src: string; alt: string; lang?: string; className: string }) {
+  const t = furnitureMessages[useSiteLanguage()];
   const [failedSource, setFailedSource] = useState<string | null>(null);
   const failed = failedSource === src;
   const captureImageRef = useCallback(
@@ -1241,16 +1308,17 @@ function CatalogImage({ src, alt, className }: { src: string; alt: string; class
   return failed ? (
     <div
       role="img"
-      aria-label={`${alt}: 이미지를 불러올 수 없음`}
+      aria-label={t.imageFailed({ name: alt })}
       className={cn(className, "flex items-center justify-center p-2 text-center text-xs text-v2-fg-tertiary")}
     >
-      이미지를 불러올 수 없어요.
+      {t.imageFailedText}
     </div>
   ) : (
     <img
       ref={captureImageRef}
       src={src}
       alt={alt}
+      lang={lang}
       loading="lazy"
       className={className}
       onError={() => setFailedSource(src)}

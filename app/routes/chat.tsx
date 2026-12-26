@@ -1,9 +1,10 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useNavigate, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { RouteErrorBoundary } from "~/components/features/layout";
 import { PageAside, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button } from "~/components/v2/primitives/Button";
 import {
   CHAT_CONVERSATION_LIST_DAYS,
@@ -12,16 +13,20 @@ import {
   type ChatErrorCode,
   type ChatProgressStep,
   chatConversationTitle,
+  isChatMessageInProgress,
 } from "~/domain/chat-conversation";
-import { isAdminSensei } from "~/domain/sensei-role";
+import type { ChatAccess } from "~/domain/chat-access";
+import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
+import type { ChatQuota } from "~/domain/chat-quota";
 import { getLogger } from "~/lib/observability.server";
 import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
-import { listChatConversations, readChatConversation } from "~/models/chat-conversation";
-import { getQuestionMemberDataConsentAt } from "~/models/sensei";
+import { listChatConversations, readChatConversation, readChatQuota } from "~/models/chat-conversation";
+import { getQuestionMemberDataConsentAt, getSenseiChatAccess } from "~/models/sensei";
 import { renderQuestionAnswer } from "~/models/al1s-question.server";
 import { ChatAurora } from "./chat._components/ChatAurora";
 import { ChatHeader, ChatHistoryPanel } from "./chat._components/ChatHistoryPanel";
-import { mapChatActionErrorCode, postChatAction } from "./chat._components/chat-client";
+import { type ChatFeedbackOutcome, useChatAnswerFeedback } from "./chat._components/AnswerFeedback";
+import { mapChatActionErrorCode, postChatAction, waitForStoredChatAnswer } from "./chat._components/chat-client";
 import {
   addInFlightChatSends,
   applyChatProgressEvent,
@@ -38,10 +43,11 @@ import {
   type ChatInput,
   QuestionChat,
   type QuestionChatActionResult,
+  SESSION_EXPIRED_COPY,
 } from "./chat._components/QuestionChat";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 
-type ChatSensei = { id: number; username: string; role: "guest" | "app_developer" | "admin" };
+type ChatSensei = { id: number } & ChatAccess;
 type ChatPageData = {
   isSignedIn: boolean;
   initialConsent: boolean;
@@ -49,6 +55,7 @@ type ChatPageData = {
   conversations: ChatConversationSummary[];
   selectedUid: string | null;
   selectedConversation: ChatConversation | null;
+  quota: ChatQuota;
   loadedAt: Date;
 };
 
@@ -64,22 +71,22 @@ type RouteInFlightChatSend = InFlightChatSend & {
 // The chat answers 404 signed out and lists only the signed-in person's own conversations.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
 
-export const meta: MetaFunction = () => [{ title: "AI 챗봇 | 몰루로그" }];
+export const meta: MetaFunction = (args) => [{ title: pageDocumentTitle("AI 챗봇 | 몰루로그", args) }];
 export const ErrorBoundary = RouteErrorBoundary;
 
 export async function loadChatPageData(
   resolveSensei: () => Promise<ChatSensei | null>,
   readConsent: (senseiId: number) => Promise<Date | null>,
   readChatData: (
-    senseiId: number,
+    sensei: ChatSensei,
     conversationUid: string | null,
     loadedAt: Date,
-  ) => Promise<{ conversations: ChatConversationSummary[]; selectedConversation: ChatConversation | null }>,
+  ) => Promise<Pick<ChatPageData, "conversations" | "selectedConversation" | "quota">>,
   conversationUid: string | null,
   reportConsentReadError: (error: unknown) => void = () => undefined,
 ): Promise<ChatPageData> {
   const sensei = await resolveSensei();
-  if (!isAdminSensei(sensei)) throw new Response("Not Found", { status: 404 });
+  if (!sensei) throw new Response("Not Found", { status: 404 });
   let initialConsent = false;
   let consentUnavailable = false;
   try {
@@ -90,7 +97,7 @@ export async function loadChatPageData(
     reportConsentReadError(error);
   }
   const loadedAt = new Date();
-  const { conversations, selectedConversation } = await readChatData(sensei.id, conversationUid, loadedAt);
+  const { conversations, selectedConversation, quota } = await readChatData(sensei, conversationUid, loadedAt);
   return {
     isSignedIn: true,
     initialConsent,
@@ -98,6 +105,7 @@ export async function loadChatPageData(
     conversations,
     selectedUid: conversationUid,
     selectedConversation,
+    quota,
     loadedAt,
   };
 }
@@ -116,22 +124,30 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const logger = getLogger(env, ctx, { route: "chat.loader" });
   const conversationUid = new URL(request.url).searchParams.get("c");
   return loadChatPageData(
-    () => getActiveSensei(env, request, ctx),
+    async () => {
+      const sensei = await getActiveSensei(env, request, ctx);
+      const access = sensei && (await getSenseiChatAccess(env, sensei.id, { ctx }));
+      return access && { id: sensei.id, ...access };
+    },
     (senseiId) => getQuestionMemberDataConsentAt(env, senseiId, { ctx }),
-    async (senseiId, uid, now) => {
-      const [conversations, selectedConversation] = await Promise.all([
+    async ({ id: senseiId, weeklyQuestionLimit }, uid, now) => {
+      const [conversations, selectedConversation, quota] = await Promise.all([
         listChatConversations(env, { senseiId, now, listDays: CHAT_CONVERSATION_LIST_DAYS }, { ctx }),
         uid !== null ? readChatConversation(env, { senseiId, conversationUid: uid }, { ctx }) : Promise.resolve(null),
+        readChatQuota(env, { senseiId, weeklyQuestionLimit, now }, { ctx }),
       ]);
       return {
         conversations,
         selectedConversation: selectedConversation && renderConversationAnswers(selectedConversation),
+        quota,
       };
     },
     conversationUid,
     (error) => logger.error("Failed to read AI question consent", error),
   );
 };
+
+const USED_UP_QUOTA_REFRESH_MS = 60 * 1000;
 
 export default function ChatRoute() {
   const pageData = useLoaderData<typeof loader>();
@@ -167,6 +183,69 @@ export default function ChatRoute() {
       return next.length === current.length ? current : next;
     });
   }, [pageData.conversations, pageData.loadedAt, selectedConversation]);
+  // Ends the waits for stored answers when the page is left.
+  const leaveRef = useRef(new AbortController());
+  useEffect(() => {
+    if (leaveRef.current.signal.aborted) leaveRef.current = new AbortController();
+    return () => leaveRef.current.abort();
+  }, []);
+  // A page opened while an answer is on its way (a phone reloads a page it put away) has no stream for it, so it waits
+  // for the stored answer.
+  const unattendedMessage = selectedConversation?.messages.find(
+    (message) =>
+      isChatMessageInProgress(message, pageData.loadedAt) && !activeSends.some((send) => send.messageUid === message.uid),
+  );
+  const unattendedMessageUid = unattendedMessage?.uid;
+  // biome-ignore lint/correctness/useExhaustiveDependencies: one wait per message; the rest is what the page had when the wait began.
+  useEffect(() => {
+    if (!unattendedMessage || !selectedConversation) return;
+    const { uid: conversationUid, title, messages } = selectedConversation;
+    const messageUid = unattendedMessage.uid;
+    const requestId = crypto.randomUUID();
+    setActiveSends((current) => [
+      ...current,
+      {
+        requestId,
+        conversationUid,
+        messageUid,
+        title,
+        startedAt: unattendedMessage.createdAt,
+        questionCount: messages.length,
+        baseLoadedAt: pageData.loadedAt.getTime(),
+        awaitingRefresh: true,
+        progress: unattendedMessage.progress ?? [],
+        activeProgressIds: [],
+      },
+    ]);
+    void waitForStoredChatAnswer({ conversationUid, messageUid }, leaveRef.current.signal).then((outcome) => {
+      if (!outcome) return;
+      setActiveSends((current) =>
+        current.map((send) =>
+          send.requestId === requestId ? { ...send, outcome: { ...outcome, conversationUid, messageUid } } : send,
+        ),
+      );
+      revalidator.revalidate();
+    });
+  }, [unattendedMessageUid]);
+  // Questions can come back while the page is open: the week resets, or a question whose connection was lost gives its
+  // place back. A used-up limit locks the composer, so it is read again until it is not used up.
+  const { limit, used, resetsAt } = pageData.quota;
+  const hasLimit = limit !== null;
+  const isUsedUp = hasLimit && used >= limit;
+  const { revalidate } = revalidator;
+  useEffect(() => {
+    if (!hasLimit) return;
+    const refresh = () => {
+      if (document.visibilityState !== "visible") return;
+      if (isUsedUp || Date.now() >= new Date(resetsAt).getTime()) revalidate();
+    };
+    const interval = isUsedUp ? window.setInterval(refresh, USED_UP_QUOTA_REFRESH_MS) : undefined;
+    document.addEventListener("visibilitychange", refresh);
+    return () => {
+      window.clearInterval(interval);
+      document.removeEventListener("visibilitychange", refresh);
+    };
+  }, [hasLimit, isUsedUp, resetsAt, revalidate]);
   const onConsent = async (consented: boolean) => {
     try {
       const result = await postChatAction<{ ok: boolean }>({ intent: consented ? "consent" : "revoke" });
@@ -175,6 +254,20 @@ export default function ChatRoute() {
       return false;
     }
   };
+  // A rating changes nothing the page data shows, so it does not read the page again.
+  const onFeedback = async (messageUid: string, feedback: ChatAnswerFeedback | null): Promise<ChatFeedbackOutcome> => {
+    try {
+      const result = await postChatAction<{ intent: "feedback"; ok: boolean; code?: string }>({
+        intent: "feedback",
+        messageUid,
+        feedback,
+      });
+      return result.ok ? { ok: true } : { ok: false, sessionExpired: result.code === "session_expired" };
+    } catch (error) {
+      return { ok: false, sessionExpired: mapChatActionErrorCode(error) === "session_expired" };
+    }
+  };
+  const answerFeedback = useChatAnswerFeedback({ send: onFeedback, sessionExpiredCopy: SESSION_EXPIRED_COPY });
   const onAsk = async (input: ChatInput, handlers: ChatAskHandlers): Promise<QuestionChatActionResult> => {
     const requestId = crypto.randomUUID();
     const savedConversation = pageData.conversations.find((conversation) => conversation.uid === input.conversationUid);
@@ -240,6 +333,18 @@ export default function ChatRoute() {
       response = result.ok
         ? { ok: true, result: result.result, conversationUid: result.conversationUid, messageUid: result.messageUid }
         : { ok: false, code: result.code, conversationUid: result.conversationUid, messageUid: result.messageUid };
+      // A retry is refused when the question is still being answered or has its answer by now: that answer is what the
+      // retry is for.
+      if (
+        !response.ok &&
+        (response.code === "conversation_busy" || response.code === "invalid_request") &&
+        input.retryMessageUid &&
+        input.conversationUid
+      ) {
+        const ids = { conversationUid: input.conversationUid, messageUid: input.retryMessageUid };
+        const stored = await waitForStoredChatAnswer(ids, leaveRef.current.signal);
+        if (stored?.ok) response = { ...stored, ...ids };
+      }
     } catch (error) {
       // The question is stored once it has started, so a retry must ask that message again.
       response = {
@@ -248,6 +353,12 @@ export default function ChatRoute() {
         conversationUid: startedConversationUid,
         messageUid: startedMessageUid,
       };
+      // Only the connection is lost: the server goes on with the question, so the page keeps waiting for its answer.
+      if (response.code === "network" && startedConversationUid && startedMessageUid) {
+        const ids = { conversationUid: startedConversationUid, messageUid: startedMessageUid };
+        const stored = await waitForStoredChatAnswer(ids, leaveRef.current.signal);
+        if (stored) response = { ...stored, ...ids };
+      }
     }
     const messageUid = response.messageUid ?? startedMessageUid;
     const conversationUid = response.conversationUid ?? startedConversationUid;
@@ -268,6 +379,8 @@ export default function ChatRoute() {
       revalidator.revalidate();
     } else {
       setActiveSends((current) => current.filter((send) => send.requestId !== requestId));
+      // Questions asked in another tab used the week up, so the page still shows an older count.
+      if (!response.ok && response.code === "weekly_quota_exceeded") revalidator.revalidate();
     }
     return response;
   };
@@ -300,12 +413,14 @@ export default function ChatRoute() {
               consentUnavailable={pageData.consentUnavailable}
               onConsent={onConsent}
               onAsk={onAsk}
+              answerFeedback={answerFeedback}
               initialConversationUid={pageData.selectedUid}
               initialMessages={pageData.selectedConversation?.messages ?? []}
               liveProgress={liveProgress}
               loadedAt={pageData.loadedAt}
               onConversationUid={onConversationUid}
               onPhaseChange={setPhase}
+              quota={pageData.quota}
             />
           )}
         </div>

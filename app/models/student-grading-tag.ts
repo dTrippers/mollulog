@@ -1,3 +1,5 @@
+import { messages as STUDENT_GRADING_TAG_LABELS } from "~/messages/student-detail/student-grading-tag-labels";
+
 // Tag constants for better maintainability
 export const STUDENT_GRADING_TAG_CONSTANTS = {
   PERFORMANCE: "performance",
@@ -10,12 +12,7 @@ export type StudentGradingTagKey = keyof typeof STUDENT_GRADING_TAG_CONSTANTS;
 export type StudentGradingTagValue = (typeof STUDENT_GRADING_TAG_CONSTANTS)[StudentGradingTagKey];
 
 // Tag display mapping
-export const STUDENT_GRADING_TAG_DISPLAY: Record<StudentGradingTagValue, string> = {
-  [STUDENT_GRADING_TAG_CONSTANTS.PERFORMANCE]: "성능이 강해요",
-  [STUDENT_GRADING_TAG_CONSTANTS.UNIVERSAL]: "범용적으로 활약해요",
-  [STUDENT_GRADING_TAG_CONSTANTS.GROWTH]: "저성급으로 충분해요",
-  [STUDENT_GRADING_TAG_CONSTANTS.LOVE]: "애정해요",
-};
+export const STUDENT_GRADING_TAG_DISPLAY: Record<StudentGradingTagValue, string> = STUDENT_GRADING_TAG_LABELS.ko;
 
 export type StudentGradingTag = {
   uid: string;

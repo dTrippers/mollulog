@@ -1,6 +1,8 @@
 import { ChevronLeftIcon, ChevronRightIcon } from "@heroicons/react/20/solid";
 import { type FormEvent, type MouseEvent, useId, useState } from "react";
 import { Link, useNavigate } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages } from "~/messages/common/pagination";
 import { getV2LinkTransitionProps } from "../layout/screen-transition";
 import { v2FocusRing } from "../layout/styles";
 import { Button } from "./Button";
@@ -69,6 +71,7 @@ export type PaginationProps = {
 
 export function Pagination({ currentPage, totalPages, getHref }: PaginationProps) {
   const navigate = useNavigate();
+  const text = messages[useSiteLanguage()];
   if (totalPages <= 1) {
     return null;
   }
@@ -77,16 +80,16 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
   const isLast = currentPage >= totalPages;
 
   return (
-    <nav aria-label="페이지" className="mt-8 flex flex-col items-center gap-3 md:flex-row md:justify-center md:gap-6">
+    <nav aria-label={text.nav} className="mt-8 flex flex-col items-center gap-3 md:flex-row md:justify-center md:gap-6">
       <div className="flex items-center gap-1">
         {isFirst ? (
-          <button type="button" disabled aria-label="이전 페이지" className={disabledClassName}>
+          <button type="button" disabled aria-label={text.previous} className={disabledClassName}>
             <ChevronLeftIcon className="size-5" aria-hidden="true" />
           </button>
         ) : (
           <Link
             to={getHref(currentPage - 1)}
-            aria-label="이전 페이지"
+            aria-label={text.previous}
             className={`${itemClassName} ${v2FocusRing}`}
             {...getV2LinkTransitionProps("crossfade")}
           >
@@ -106,7 +109,7 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
             <Link
               key={item.page}
               to={getHref(item.page)}
-              aria-label={`${item.page}페이지`}
+              aria-label={text.page({ page: item.page })}
               aria-current={isCurrent ? "page" : undefined}
               className={`${itemClassName} ${isCurrent ? currentClassName : ""} ${item.neighbor ? "max-md:hidden" : ""} ${v2FocusRing}`}
               {...getV2LinkTransitionProps("crossfade")}
@@ -116,13 +119,13 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
           );
         })}
         {isLast ? (
-          <button type="button" disabled aria-label="다음 페이지" className={disabledClassName}>
+          <button type="button" disabled aria-label={text.next} className={disabledClassName}>
             <ChevronRightIcon className="size-5" aria-hidden="true" />
           </button>
         ) : (
           <Link
             to={getHref(currentPage + 1)}
-            aria-label="다음 페이지"
+            aria-label={text.next}
             className={`${itemClassName} ${v2FocusRing}`}
             {...getV2LinkTransitionProps("crossfade")}
           >
@@ -136,6 +139,7 @@ export function Pagination({ currentPage, totalPages, getHref }: PaginationProps
 }
 
 function PageJumpForm({ totalPages, onJump }: { totalPages: number; onJump: (page: number) => void }) {
+  const text = messages[useSiteLanguage()];
   const inputId = useId();
   const [value, setValue] = useState("");
   const targetPage = parseJumpPage(value, totalPages);
@@ -155,7 +159,7 @@ function PageJumpForm({ totalPages, onJump }: { totalPages: number; onJump: (pag
   return (
     <form className="flex items-center gap-2 text-sm text-v2-fg-tertiary" onSubmit={handleSubmit}>
       <label htmlFor={inputId} className="sr-only">
-        이동할 페이지 (1–{totalPages})
+        {text.jumpLabel({ total: totalPages })}
       </label>
       <input
         id={inputId}
@@ -170,7 +174,7 @@ function PageJumpForm({ totalPages, onJump }: { totalPages: number; onJump: (pag
         / {totalPages}
       </span>
       <Button type="submit" variant="secondary" disabled={targetPage === null}>
-        이동
+        {text.jump}
       </Button>
     </form>
   );

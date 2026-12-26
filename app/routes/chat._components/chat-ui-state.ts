@@ -5,7 +5,14 @@ import {
   type ChatProgressStep,
   isChatMessageInterrupted,
 } from "~/domain/chat-conversation";
-import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
+import { parseSiteAddress } from "~/lib/site-language";
+import type { FailureCode, QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question-contract";
+
+// The part of a run's result that the screen shows. An answer read from the store has no more than this.
+export type ChatRunResult =
+  | QuestionRunResult
+  | Pick<Exclude<QuestionRunResult, { status: "failed" }>, "status" | "answer">
+  | { status: "failed"; error: { code: FailureCode } };
 
 export type LiveChatProgress = { progress: ChatProgressStep[]; activeProgressIds: string[] };
 
@@ -28,7 +35,7 @@ export function findChatSendOutcome<T>(
 }
 
 export function settledChatTurnState(
-  outcome: { ok: false; code: ChatErrorCode } | { ok: true; result: QuestionRunResult },
+  outcome: { ok: false; code: ChatErrorCode } | { ok: true; result: ChatRunResult },
 ): {
   pending: false;
   localInFlight: false;
@@ -106,7 +113,7 @@ export function canApplyChatResponse(
 ): boolean {
   if (!mounted) return false;
   if (!pendingLocation) return true;
-  if (pendingLocation.pathname !== "/chat") return false;
+  if (parseSiteAddress(pendingLocation.pathname).sitePath !== "/chat") return false;
   return new URLSearchParams(pendingLocation.search).get("c") === conversationUid;
 }
 

@@ -42,6 +42,21 @@ describe("students filter", () => {
     expect(applyStudentsFilter(students, state).map(({ uid }) => uid)).toEqual(["b"]);
   });
 
+  it("finds a student on the English page by the English, Japanese and Korean names", () => {
+    const named = [{ ...student("a", "Shiroko", 1, null), searchNames: ["シロコ", "시로코"] }];
+    const found = (search: string) => applyStudentsFilter(named, { ...createStudentsFilterState(), search }, "en");
+    for (const search of ["shiro", "シロコ", "시로"]) expect(found(search)).toHaveLength(1);
+    expect(found("hoshino")).toEqual([]);
+  });
+
+  it("sorts by the names the English page shows", () => {
+    const named = [student("a", "Yuuka", 1, null), student("b", "Aru", 2, null)];
+    expect(applyStudentsFilter(named, createStudentsFilterState("name"), "en").map(({ uid }) => uid)).toEqual([
+      "b",
+      "a",
+    ]);
+  });
+
   it("filters by attribute chips", () => {
     expect(applyStudentsFilter(students, { ...createStudentsFilterState(), attackTypes: [Attack.Mystic] })).toEqual([]);
     expect(

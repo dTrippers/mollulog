@@ -20,6 +20,9 @@ import { PYROXENE_SOURCE_DEFINITIONS, type PyroxeneSourceType } from "~/domain/p
 import { normalizeInstant } from "~/lib/date-time";
 import type { PyroxeneTimelineItem } from "~/models/pyroxene-planner";
 
+// Here rather than with the database code, because the planner screens also name it in the browser.
+export const PLANNER_STATE_REVISION_CONFLICT_MESSAGE = "다른 탭이나 기기에서 플래너가 바뀌었어요";
+
 export type PlannerStateResource = GuestPyroxeneResources;
 export type PlannerStateTimelineRecord = Omit<PyroxeneTimelineItem, "userId">;
 /**

@@ -86,3 +86,13 @@ describe("raid season page of a season without defense types", () => {
     expect(html).toContain('href="/timelines?bossUid=nightmare_train&amp;terrain=indoor&amp;defenseType=light"');
   });
 });
+
+describe("raid season page title", () => {
+  it("names the boss before the raid type, and leaves out a boss without a name", () => {
+    const season = forecastSeason([]);
+    const nameless = { ...season, raidBoss: { ...season.raidBoss, name: null } } as unknown as RaidSchedule;
+
+    expect(render(season)).toContain(`>${season.raidBoss.name} 총력전 정보<`);
+    expect(render(nameless)).toContain(">총력전 정보<");
+  });
+});

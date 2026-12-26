@@ -8,6 +8,7 @@ import {
   type WalkthroughTimelineDocument,
   type WalkthroughUnit,
 } from "~/domain/walkthrough-timeline";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import { EmptyPartySlot, PartySlotGroups, partySlotWidthClassName } from "../raid-records/PartySlotGroups";
 import { formatRaidStudentName, type RaidPartyStudent } from "../raid-records/raid-party-student";
@@ -32,10 +33,11 @@ export function walkthroughStudentName(studentsByUid: WalkthroughStudentsByUid, 
 // The starting skill order on a portrait's top-left corner: 1-3 amber, 4 and later blue, as the raid rank screen marks
 // it.
 export function StartingSkillBadge({ order, className }: { order: number; className?: string }) {
+  const language = useSiteLanguage();
   return (
     <span
       role="img"
-      aria-label={`시작 스킬 ${order}번`}
+      aria-label={language === "ko" ? `시작 스킬 ${order}번` : `Starting skill ${order}`}
       className={cn(
         "pointer-events-none absolute top-0.5 left-0.5 z-10 inline-flex size-3.5 items-center justify-center rounded text-[0.6875rem] leading-none font-bold tabular-nums shadow-sm",
         order <= 3

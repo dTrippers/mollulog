@@ -1,4 +1,6 @@
 import { ArrowPathIcon } from "@heroicons/react/16/solid";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { Button } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
 
@@ -19,9 +21,10 @@ const skeletonGroups = [
 ];
 
 export function FutureSkeleton() {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <div role="status" aria-busy="true" className="space-y-2">
-      <span className="sr-only">미래시를 불러오는 중</span>
+      <span className="sr-only">{t.loading}</span>
       {skeletonGroups.map((group) => (
         <section key={group.key} aria-hidden="true">
           <div className="flex items-center gap-3 py-2">
@@ -78,16 +81,19 @@ export function FilterEmptyState({
   filterActive: boolean;
   onReset: () => void;
 }) {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <div className="pt-32">
       <div className="w-full rounded-lg bg-v2-surface p-v2-block-p">
-        <p className="text-base font-semibold text-v2-fg">필터 조건에 해당하는 컨텐츠가 없어요</p>
+        <p className="text-base font-semibold text-v2-fg">{t.emptyFiltered}</p>
         {filterActive && selectedLabels.length > 0 ? (
-          <p className="mt-1 text-sm text-v2-fg-secondary">선택한 필터: {selectedLabels.join(", ")}</p>
+          <p className="mt-1 text-sm text-v2-fg-secondary">
+            {t.selectedFilters({ labels: selectedLabels.join(", ") })}
+          </p>
         ) : null}
         {filterActive ? (
           <Button variant="danger-subtle" className="mt-3" onClick={onReset}>
-            필터 초기화
+            {t.resetFilters}
           </Button>
         ) : null}
       </div>
@@ -98,14 +104,15 @@ export function FilterEmptyState({
 // The viewer's own state (favorites, recruitment results) failed to load. Counts still render, and the own-state icons
 // stay neutral until a retry succeeds.
 export function ViewerFailureNotice({ onRetry }: { onRetry: () => void }) {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <div
       role="alert"
       className="mb-4 flex flex-wrap items-center justify-between gap-3 rounded-lg bg-v2-surface px-v2-block-p py-3"
     >
-      <p className="text-sm text-v2-fg">관심 학생과 모집 기록을 불러오지 못했어요</p>
+      <p className="text-sm text-v2-fg">{t.viewerFailed}</p>
       <Button variant="text" className="px-2" onClick={onRetry}>
-        다시 시도
+        {t.retry}
       </Button>
     </div>
   );
@@ -113,13 +120,14 @@ export function ViewerFailureNotice({ onRetry }: { onRetry: () => void }) {
 
 // Content loading failure. The header stays on the page, and the message never shows the raw error.
 export function LoadFailureState({ onRetry }: { onRetry: () => void }) {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <div className="flex justify-center py-16">
       <div role="alert" className="w-full max-w-xl rounded-lg bg-v2-surface p-v2-block-p">
-        <p className="text-base font-semibold text-v2-fg">미래시를 불러오지 못했어요</p>
+        <p className="text-base font-semibold text-v2-fg">{t.loadFailed}</p>
         <Button variant="secondary" className="mt-3" onClick={onRetry}>
           <ArrowPathIcon className="size-4" aria-hidden="true" />
-          다시 시도
+          {t.retry}
         </Button>
       </div>
     </div>

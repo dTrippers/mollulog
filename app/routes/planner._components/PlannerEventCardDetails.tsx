@@ -1,3 +1,4 @@
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PlannerPeriod, PlannerScheduleFact } from "~/domain/integrated-planner";
 import {
   formatPlannerPeriodRangeParts,
@@ -5,6 +6,8 @@ import {
   plannerPeriodRangeLabel,
   plannerPeriodsShareRange,
 } from "~/domain/integrated-planner";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
+import { messages } from "~/messages/planner/planner-event-card-details";
 import {
   PlannerEventCardActions,
   type PlannerEventCardRecruitmentAction,
@@ -35,6 +38,9 @@ export default function PlannerEventCardDetails({
   onAddRecruitment: (eventUid: string, focusKey: string) => void;
   onEditRecruitment: (eventUid: string, focusKey: string) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const { recruitment } = plannerCalendarMessages[language];
   const eventUid = eventPeriod?.eventUid ?? shopPeriod?.eventUid ?? recruitmentPeriods[0]?.eventUid;
   const eventShopPlans = eventUid ? shopPlans.filter((plan) => plan.timelineUid === eventUid) : [];
   const shopCalculatorHref =
@@ -51,7 +57,7 @@ export default function PlannerEventCardDetails({
     return [
       {
         key: period.key,
-        text: isPlanned ? "관심 학생 수정" : "모집 계획 추가",
+        text: isPlanned ? t.editFavorites : t.addPlan,
         focusKey,
         onClick: () => {
           if (!eventUid) return;
@@ -96,11 +102,14 @@ export default function PlannerEventCardDetails({
                   periodRange={
                     rangeParts ? (
                       <>
-                        모집 <PlannerPeriodRange parts={rangeParts} boldEndpoint={boldEndpoint} />
+                        {`${recruitment} `}
+                        <PlannerPeriodRange parts={rangeParts} boldEndpoint={boldEndpoint} />
                       </>
                     ) : undefined
                   }
-                  accessiblePeriodRange={rangeParts ? `모집 ${plannerPeriodRangeLabel(rangeParts)}` : undefined}
+                  accessiblePeriodRange={
+                    rangeParts ? `${recruitment} ${plannerPeriodRangeLabel(rangeParts)}` : undefined
+                  }
                   showEmptyStudentText={false}
                   favoriteMarker={period.hasRecruitmentPlan === true && students.length > 0}
                 />

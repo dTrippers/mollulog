@@ -22,6 +22,7 @@ const base: UserStudent = {
   tacticRole: TacticRole.Attacker,
   order: 1,
   initialTier: 3,
+  exSkillMaxLevel: 5,
   tier: 4,
   growth: {
     bond: 10,
@@ -56,7 +57,7 @@ describe("growth edit state", () => {
     expect(toGrowthRow({ ...base, tier: null, growth: undefined })).toBeNull();
     const result = row();
     expect(result.loaded).toMatchObject({ tier: 4, bond: 10, level: 70, equip1: 2, equip1Level: 10, equip2: null });
-    expect(result.student).toEqual({ initialTier: 3, equipments: ["Hat"], gearAvailable: false });
+    expect(result.student).toEqual({ initialTier: 3, equipments: ["Hat"], gearAvailable: false, exSkillMaxLevel: 5 });
   });
 
   it("drops a cell typed back to the loaded value and prunes empty rows", () => {

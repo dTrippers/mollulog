@@ -2,15 +2,9 @@ import { ChevronDownIcon } from "@heroicons/react/24/outline";
 import { Fragment, type ReactNode, useState } from "react";
 import { type CopyStatus, CopyStatusMessage, CopyTextButton } from "~/components/v2/features/developers/CopyTextButton";
 import { v2FocusRing } from "~/components/v2/layout/styles";
-import {
-  API_GUIDE_COPY,
-  type ApiRouteId,
-  getApiEndpointGuide,
-  getApiRouteAnchor,
-  getApiStudentStateFieldNotes,
-  isApiStudentStateField,
-  routeTakesStudentState,
-} from "~/domain/mollulog-api-guide";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { getApiRouteAnchor, isApiStudentStateField } from "~/domain/mollulog-api-guide";
 import { type ApiSchemaField, getApiSchemaFields } from "~/domain/mollulog-api-schemas";
 import {
   type ApiRouteMethod,
@@ -18,7 +12,9 @@ import {
   documentedRouteScopes,
   formatApiCurlCommand,
 } from "~/domain/mollulog-api-spec";
+import { localizedPath, NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { useApiDocsText } from "./api-docs-text";
 
 /**
  * Anchored blocks settle below the mobile header, the sticky screen tabs and the table-of-contents row on stacked
@@ -42,7 +38,9 @@ export function InlineCodeText({ text }: { text: string }) {
           </code>
         ) : (
           // biome-ignore lint/suspicious/noArrayIndexKey: the parts of one fixed string never reorder.
-          <Fragment key={index}>{part}</Fragment>
+          <Fragment key={index}>
+            <ForeignText>{part}</ForeignText>
+          </Fragment>
         ),
       )}
     </>
@@ -175,9 +173,10 @@ export function CodeBlock({
   collapsible?: boolean;
 }) {
   const [copyStatus, setCopyStatus] = useState<CopyStatus>("idle");
+  const text = useApiDocsText();
   const pre = (
     <section
-      aria-label={`${label} 코드`}
+      aria-label={text.codeRegionLabel(label)}
       className={cn("relative overflow-x-auto rounded-md bg-v2-inset text-v2-fg", collapsible && "rounded-t-none")}
     >
       <pre
@@ -189,7 +188,7 @@ export function CodeBlock({
           v2FocusRing,
         )}
       >
-        {children}
+        <ForeignText>{children}</ForeignText>
       </pre>
     </section>
   );
@@ -230,8 +229,8 @@ export function CodeBlock({
               aria-hidden="true"
               className="size-4 motion-safe:transition-transform motion-safe:duration-v2-base motion-safe:ease-v2-standard group-open/code:rotate-180"
             />
-            <span className="group-open/code:hidden">{API_GUIDE_COPY.endpoint.expand}</span>
-            <span className="hidden group-open/code:inline">{API_GUIDE_COPY.endpoint.collapse}</span>
+            <span className="group-open/code:hidden">{text.endpoint.expand}</span>
+            <span className="hidden group-open/code:inline">{text.endpoint.collapse}</span>
           </summary>
           {pre}
         </details>
@@ -247,7 +246,9 @@ export function CodeBlock({
 const RESPONSE_FOLD_LINES = 14;
 
 function ValueList({ values }: { values: NonNullable<ApiSchemaField["values"]> }) {
-  const hasMeaning = values.some(({ value, meaning }) => meaning && meaning !== value);
+  const text = useApiDocsText();
+  const rows = values.map(({ value, meaning }) => ({ value, meaning: meaning ? text.valueMeaning(meaning) : meaning }));
+  const hasMeaning = rows.some(({ value, meaning }) => meaning && meaning !== value);
   return (
     <details className="group/values">
       <summary
@@ -256,7 +257,7 @@ function ValueList({ values }: { values: NonNullable<ApiSchemaField["values"]> }
           v2FocusRing,
         )}
       >
-        <span className="tabular-nums">{API_GUIDE_COPY.fieldTable.values(values.length)}</span>
+        <span className="tabular-nums">{text.fieldTable.values(values.length)}</span>
         <ChevronDownIcon
           aria-hidden="true"
           className="size-3.5 motion-safe:transition-transform motion-safe:duration-v2-base motion-safe:ease-v2-standard group-open/values:rotate-180"
@@ -268,13 +269,15 @@ function ValueList({ values }: { values: NonNullable<ApiSchemaField["values"]> }
           hasMeaning ? "grid-cols-[max-content_minmax(0,1fr)]" : "grid-cols-[repeat(auto-fill,minmax(4rem,1fr))]",
         )}
       >
-        {values.map(({ value, meaning }) =>
+        {rows.map(({ value, meaning }) =>
           hasMeaning ? (
             <Fragment key={value}>
               <dt>
                 <code className="text-xs text-v2-fg">{value}</code>
               </dt>
-              <dd className="text-v2-fg-secondary">{meaning && meaning !== value ? meaning : null}</dd>
+              <dd className="text-v2-fg-secondary">
+                {meaning && meaning !== value ? <ForeignText>{meaning}</ForeignText> : null}
+              </dd>
             </Fragment>
           ) : (
             <dt key={value}>
@@ -298,17 +301,20 @@ function FieldName({ path, parentPath }: { path: string; parentPath: string | nu
 }
 
 function FieldDescription({ field, notes }: { field: ApiSchemaField; notes: readonly string[] }) {
+  const language = useSiteLanguage();
+  const text = useApiDocsText();
   const hasRange = !field.values && (field.minimum !== null || field.maximum !== null);
+  const formatNumber = (value: number | null) => (value === null ? "" : value.toLocaleString(NUMBER_LOCALES[language]));
   return (
     <div className="space-y-1 text-v2-fg-secondary">
       {field.description ? (
         <p>
-          <InlineCodeText text={field.description} />
+          <InlineCodeText text={text.fieldDescription(field.description)} />
         </p>
       ) : null}
       {hasRange ? (
         <p className="tabular-nums">
-          {API_GUIDE_COPY.fieldTable.range} {formatNumber(field.minimum)}–{formatNumber(field.maximum)}
+          {text.fieldTable.range} {formatNumber(field.minimum)}–{formatNumber(field.maximum)}
         </p>
       ) : null}
       {field.values ? <ValueList values={field.values} /> : null}
@@ -319,10 +325,6 @@ function FieldDescription({ field, notes }: { field: ApiSchemaField; notes: read
       ))}
     </div>
   );
-}
-
-function formatNumber(value: number | null): string {
-  return value === null ? "" : value.toLocaleString("ko-KR");
 }
 
 type FieldTableKind = "body" | "response";
@@ -377,12 +379,13 @@ function FieldRows({
   route: ApiRouteSpec;
   kind: FieldTableKind;
 }) {
+  const text = useApiDocsText();
   const rows = fields.filter((field) => field.parentPath === parentPath);
   return (
     <>
       {rows.map((field) => {
         const children = fields.filter((child) => child.parentPath === field.path);
-        const notes = isApiStudentStateField(field.name) ? getApiStudentStateFieldNotes(route, field.name, kind) : [];
+        const notes = isApiStudentStateField(field.name) ? text.stateFieldNotes(route, field.name, kind) : [];
         const shownPath = `${field.path}${field.type.startsWith("array") ? "[]" : ""}`;
         return (
           <Fragment key={field.path}>
@@ -391,9 +394,7 @@ function FieldRows({
                 <FieldName path={field.path} parentPath={parentPath} />
               </td>
               {kind === "body" ? (
-                <td className={cn(cellClassName, "text-v2-fg-secondary")}>
-                  {API_GUIDE_COPY.parameterTable.locations.body}
-                </td>
+                <td className={cn(cellClassName, "text-v2-fg-secondary")}>{text.parameterTable.locations.body}</td>
               ) : null}
               <td className={cn(cellClassName, "text-v2-fg-secondary [overflow-wrap:anywhere]")}>
                 <code className="text-xs">
@@ -422,7 +423,7 @@ function FieldRows({
                       />
                       <span>
                         <code className="text-xs text-v2-fg-secondary">{shownPath}</code>{" "}
-                        <span className="tabular-nums">{API_GUIDE_COPY.fieldTable.children(children.length)}</span>
+                        <span className="tabular-nums">{text.fieldTable.children(children.length)}</span>
                       </span>
                     </summary>
                     <table className="w-full table-fixed border-separate border-spacing-0 border-t border-v2-divider text-sm">
@@ -443,21 +444,23 @@ function FieldRows({
 }
 
 function RequiredCell({ required }: { required: boolean }) {
+  const text = useApiDocsText();
   return (
     <td
       className={cn(cellClassName, "whitespace-nowrap", required ? "font-semibold text-v2-fg" : "text-v2-fg-secondary")}
     >
-      {required ? API_GUIDE_COPY.parameterTable.required : API_GUIDE_COPY.parameterTable.optional}
+      {required ? text.parameterTable.required : text.parameterTable.optional}
     </td>
   );
 }
 
 function ParameterTable({ route }: { route: ApiRouteSpec }) {
+  const text = useApiDocsText();
   const bodyFields = route.requestSchema ? getApiSchemaFields(route.requestSchema) : [];
   return (
-    <DataTable label={API_GUIDE_COPY.endpoint.parameters} minWidth={fieldTableClassNames.body}>
+    <DataTable label={text.endpoint.parameters} minWidth={fieldTableClassNames.body}>
       <FieldColumns kind="body" />
-      <TableHeader columns={API_GUIDE_COPY.parameterTable.columns} />
+      <TableHeader columns={text.parameterTable.columns} />
       <tbody>
         {route.parameters.map((parameter) => (
           <tr key={parameter.name} className="group/row">
@@ -465,7 +468,7 @@ function ParameterTable({ route }: { route: ApiRouteSpec }) {
               <code className="text-xs">{parameter.name}</code>
             </td>
             <td className={cn(cellClassName, "text-v2-fg-secondary")}>
-              {API_GUIDE_COPY.parameterTable.locations[parameter.location]}
+              {text.parameterTable.locations[parameter.location]}
             </td>
             <td className={cn(cellClassName, "text-v2-fg-secondary")}>
               <code className="text-xs">{parameter.type}</code>
@@ -473,11 +476,11 @@ function ParameterTable({ route }: { route: ApiRouteSpec }) {
             <RequiredCell required={parameter.required} />
             <td className={cn(cellClassName, "text-v2-fg-secondary")}>
               <p>
-                <InlineCodeText text={parameter.description} />
+                <InlineCodeText text={text.parameterDescription(route, parameter)} />
               </p>
               {parameter.name === "limit" || parameter.name === "cursor" ? (
                 <a href="#paging" className={cn("mt-1 inline-block", linkClassName)}>
-                  {API_GUIDE_COPY.sections.paging}
+                  {text.sections.paging}
                 </a>
               ) : null}
             </td>
@@ -490,10 +493,11 @@ function ParameterTable({ route }: { route: ApiRouteSpec }) {
 }
 
 function ResponseFieldTable({ route }: { route: ApiRouteSpec }) {
+  const text = useApiDocsText();
   return (
-    <DataTable label={API_GUIDE_COPY.endpoint.responseFields} minWidth={fieldTableClassNames.response}>
+    <DataTable label={text.endpoint.responseFields} minWidth={fieldTableClassNames.response}>
       <FieldColumns kind="response" />
-      <TableHeader columns={API_GUIDE_COPY.fieldTable.columns} />
+      <TableHeader columns={text.fieldTable.columns} />
       <tbody>
         <FieldRows fields={getApiSchemaFields(route.responseSchema)} parentPath={null} route={route} kind="response" />
       </tbody>
@@ -504,16 +508,15 @@ function ResponseFieldTable({ route }: { route: ApiRouteSpec }) {
 /** One route in the fixed order: method and path, summary, scopes, notes, parameters, examples, response fields. */
 export function RouteCard({ route, baseUrl, siteHost }: { route: ApiRouteSpec; baseUrl: string; siteHost: string }) {
   const [linkCopyStatus, setLinkCopyStatus] = useState<CopyStatus>("idle");
+  const language = useSiteLanguage();
+  const text = useApiDocsText();
   const anchor = getApiRouteAnchor(route);
   const scopes = documentedRouteScopes(route.requiredScopes);
-  const notes = [
-    ...getApiEndpointGuide(route.id as ApiRouteId),
-    ...(routeTakesStudentState(route) ? API_GUIDE_COPY.pageFieldRules : []),
-  ];
+  const notes = text.routeNotes(route);
   const hasParameters = route.parameters.length > 0 || Boolean(route.requestSchema);
   const responseJson = JSON.stringify(route.responseExample.body, null, 2);
   const leftBlockCount = 1 + (notes.length > 0 ? 1 : 0) + (hasParameters ? 1 : 0) + 1;
-  const copy = API_GUIDE_COPY.endpoint;
+  const copy = text.endpoint;
 
   return (
     <section
@@ -535,7 +538,7 @@ export function RouteCard({ route, baseUrl, siteHost }: { route: ApiRouteSpec; b
             aria-hidden="true"
             className="size-4 text-v2-fg-tertiary motion-safe:transition-transform motion-safe:duration-v2-base motion-safe:ease-v2-standard group-open/route:rotate-180"
           />
-          <span className="col-start-2 text-sm text-v2-fg-secondary">{route.summary}</span>
+          <span className="col-start-2 text-sm text-v2-fg-secondary">{text.routeSummary(route)}</span>
         </summary>
         <div className="flex flex-col gap-4 px-v2-block-p pb-v2-block-p pt-1 @min-[62.5rem]/docs:grid @min-[62.5rem]/docs:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)] @min-[62.5rem]/docs:items-start @min-[62.5rem]/docs:gap-x-v2-column-gap">
           <div className="flex flex-wrap items-baseline gap-x-2.5 gap-y-1 text-sm @min-[62.5rem]/docs:col-start-1">
@@ -579,7 +582,7 @@ export function RouteCard({ route, baseUrl, siteHost }: { route: ApiRouteSpec; b
             style={{ gridRowEnd: `span ${leftBlockCount}` }}
           >
             <CodeBlock label={copy.requestExample} copyContext={copy.requestExampleContext(route.method, route.path)}>
-              {formatApiCurlCommand(baseUrl, route)}
+              {formatApiCurlCommand(baseUrl, route, text.credential)}
             </CodeBlock>
             <CodeBlock
               label={copy.response}
@@ -598,7 +601,7 @@ export function RouteCard({ route, baseUrl, siteHost }: { route: ApiRouteSpec; b
       </details>
       <div className="absolute right-[calc(var(--spacing-v2-block-p)+1.5rem)] top-2">
         <CopyTextButton
-          value={`${siteHost.replace(/\/+$/, "")}/developers/docs#${anchor}`}
+          value={`${siteHost.replace(/\/+$/, "")}${localizedPath("/developers/docs", language)}#${anchor}`}
           variant="icon"
           label={copy.linkCopy(route.method, route.path)}
           onStatusChange={setLinkCopyStatus}

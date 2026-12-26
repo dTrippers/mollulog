@@ -1,0 +1,278 @@
+{
+  "rateGroup": {
+    "pickup": "Pick-Up Student",
+    "fesTier3": "Other Fest ★3",
+    "remainingTier3": "Remaining ★3",
+    "otherTier3": "Other ★3"
+  },
+  "carryOver": {
+    "regular": {
+      "label": "Standard",
+      "stackLabel": "Recruitment Charge",
+      "next": {
+        "standard": "Next Standard Recruitment"
+      }
+    },
+    "limited": {
+      "label": "Limited",
+      "stackLabel": "Unique Recruitment Charge",
+      "next": {
+        "limited": "Next Limited Recruitment",
+        "fest": "Next Fest Recruitment",
+        "recollect": "Next Recollection or Encore Recruitment"
+      }
+    }
+  },
+  "stage": {
+    "info": {
+      "title": "Check the game information",
+      "context": "Look over what you need before you start planning."
+    },
+    "plan": {
+      "title": "Set a goal and make a plan",
+      "context": "Work out the resources your goal needs and lay them out by date."
+    },
+    "farming": {
+      "title": "Gather the resources you need",
+      "context": "Find efficient ways to get them, and pick up the rewards you can claim right away."
+    },
+    "strategy": {
+      "title": "Prepare your strategy",
+      "context": "Plan with top teams and strategy videos, and estimate the score to aim for."
+    },
+    "record": {
+      "title": "Record your results and what you own",
+      "context": "The data you save carries straight into your next plan."
+    }
+  },
+  "card": {
+    "futures": "Expected events, Pick-Ups and Total Assaults, based on the Japanese server schedule",
+    "events": "When each event is first held, rerun or added to Event Recap",
+    "students": "Student profiles and reviews",
+    "recruit-recommendation": "Which upcoming Pick-Up students to recruit first",
+    "pyroxene-planner": "Estimated Pyroxenes when your favorite students arrive",
+    "integrated-planner": "Recruitment, Pyroxene and event shop plans by date",
+    "student-growth-planner": "Resources needed to reach your growth goals",
+    "resource-planner": "Track what you have and need of each resource",
+    "relationship-calculator": "Gifts needed to reach your target Relationship Rank",
+    "event-shop-calculator": "Sweeps needed for your event shop goals",
+    "ap-planner": "AP needed for your event shop goals and the order to save it",
+    "farming-calculator": "Recommended stages for the equipment blueprints you need",
+    "coupons": "Check and redeem available coupons",
+    "raids": "Season schedules, stats and top teams",
+    "community-timelines": "Teams and strategy videos by boss, terrain and defense type",
+    "raid-score-calculator": "Convert between clear time and score",
+    "screen-scanner": "Add your items and student growth to your account from screenshots or recordings",
+    "pickup-history": "Pull counts and the ★3 students you got in each Pick-Up",
+    "raid-records": "Your rank, score and teams for each season"
+  },
+  "question": {
+    "types": {
+      "title": "What kinds of recruitment are there?",
+      "shortTitle": "Recruitment Types"
+    },
+    "rate": {
+      "title": "How often does the Pick-Up student appear?",
+      "shortTitle": "Pick-Up Rate"
+    },
+    "stack-mileage": {
+      "title": "How are Recruitment Charge and Mileage different?",
+      "shortTitle": "Charge and Mileage"
+    },
+    "carry-over": {
+      "title": "Which recruitments can use saved Charges later?",
+      "shortTitle": "Charge Carry-Over"
+    },
+    "cost": {
+      "title": "How many Pyroxenes do I need to get the Pick-Up student?",
+      "shortTitle": "Pyroxenes Needed"
+    }
+  },
+  "guideDiagram": {
+    "upcomingSchedule": "Upcoming Schedule",
+    "pickup": "Pick-Up",
+    "event": "Event",
+    "totalAssault": "Total Assault",
+    "today": "Today",
+    "eventSchedule": "Event Schedule",
+    "firstRun": "New",
+    "rerun": "Rerun",
+    "permanent": "Recap",
+    "ongoing": "Ongoing",
+    "upcoming": "Upcoming",
+    "seasonStats": "Season Stats",
+    "clearTimeDistribution": "Clear Times",
+    "topTeams": "Top Teams",
+    "firstPlace": "1st",
+    "goalTopRank": "Top Rank",
+    "goalPlatinum": "Platinum",
+    "goalNewcomer": "Newcomer",
+    "priority": "Priority",
+    "ifSpare": "If Spare",
+    "goal": "Goal",
+    "upcomingPickups": "Pick-Ups",
+    "heldPyroxene": "Your Pyroxenes",
+    "recruitmentTime": "Recruit",
+    "enough": "Enough",
+    "tuesday": "Tu",
+    "thursday": "Th",
+    "saturday": "Sa",
+    "recruitment": "Recruit",
+    "buyPyroxene": "Buy Pyroxenes",
+    "eventShop": "Event Shop",
+    "planByDate": "Plan by Date",
+    "students": "Students",
+    "profile": "Profile",
+    "review": "Review",
+    "strongPerformance": "Strong",
+    "growthGoal": "Growth Goal",
+    "neededResources": "Needed",
+    "amountByResource": "Resources",
+    "held": "Have",
+    "needed": "Need",
+    "short": "{count} short",
+    "relationshipRank": "Relationship Rank",
+    "neededGifts": "Gifts",
+    "sweeps": "×{count}",
+    "purchaseGoal": "Goal",
+    "neededSweeps": "Sweeps",
+    "shopGoal": "Goal",
+    "dailyAp": "AP per Day",
+    "neededAp": "Need",
+    "day": "D{day}",
+    "normalStage": "Normal {stage}",
+    "hardStage": "Hard {stage}",
+    "suggestedStages": "Suggested Stages",
+    "availableCoupons": "Available Coupons",
+    "code": "Code",
+    "screenshot": "Screenshot",
+    "recording": "Recording",
+    "heldAmounts": "Inventory",
+    "growthState": "Growth",
+    "recruitmentEvent": "Event",
+    "recruitmentResult": "Results",
+    "totalRecruits": "Total Pulls",
+    "recruitCount": "{count}",
+    "tier3Students": "★3 Students",
+    "grandAssault": "Grand Assault",
+    "rank": "#{rank}",
+    "recordsBySeason": "Season Records",
+    "boss": "Boss",
+    "videosByTeam": "Videos by Team",
+    "clearTime": "Clear Time",
+    "score": "Score"
+  },
+  "guideStageSection": {
+    "signInRequired": "Sign-in required"
+  },
+  "guideTopicSection": {
+    "heading": "Learn the Game Systems",
+    "recruitment": "Recruitment",
+    "recruitmentSummary": "How recruiting works, Recruitment Charge and the Pyroxenes you need"
+  },
+  "page": {
+    "metaTitle": "Blue Archive Guide",
+    "documentTitle": "Blue Archive Guide | MolluLog",
+    "metaDescription": "Learn how recruitment works in Blue Archive and go straight to MolluLog tools such as Content Forecast and the planners."
+  },
+  "costQuestion": {
+    "intro": "The chance of getting one Pick-Up student, starting from 0 Recruitment Charges, and the resources you need by that point.",
+    "certain": "Guaranteed",
+    "outcomeCertain": "Pick-Up student guaranteed",
+    "outcomeChance": "{probability} chance of getting the Pick-Up student",
+    "recruits": "{pulls, plural, one {1 pull} other {{pulls} pulls}}",
+    "chart": "Chance of getting the Pick-Up student by number of pulls. {pulls} {pulls, plural, one {pull} other {pulls}}: {outcome}",
+    "slider": "Number of pulls",
+    "sliderSuffix": " pulls",
+    "valueText": "{recruits}: {outcome}",
+    "pyroxene": "Pyroxenes",
+    "ticket": "10-Recruitment Ticket",
+    "ticketCount": "{count, plural, one {1 ticket} other {{count} tickets}}",
+    "assumption": "Assumes you use the 10-Recruitment Tickets from Mileage rewards right away."
+  },
+  "questionNav": {
+    "list": "Question list",
+    "heading": "Questions"
+  },
+  "rateQuestion": {
+    "kinds": {
+      "pickup": "Pick-Up · Unique Pick-Up",
+      "fes": "Fest"
+    },
+    "kindLabel": "Recruitment type",
+    "distribution": "Results of {pulls, number} pulls: {counts}",
+    "groupCount": "{label}: {count, number}",
+    "studentCount": "{count, number}",
+    "intro": "The average number of students from 1,000 pulls. Fest Recruitment doubles the ★3 rate, but the rate for a single Pick-Up student is the same.",
+    "assumptions": "Based on a ★3 Pick-Up student. Recruitment Charge and the ★2-or-higher guarantee of a 10-pull are not included."
+  },
+  "staticQuestions": {
+    "typesIntro": "Recruitment mainly splits into Standard, Limited and Fest, depending on where you can get the Pick-Up student after the Pick-Up ends. Standard and Limited are community names; the game calls them Pick-Up Recruitment and Unique Pick-Up Recruitment.",
+    "types": {
+      "standard": {
+        "term": "Standard",
+        "gameTerm": "Pick-Up Recruitment",
+        "description": "After the Pick-Up ends, the student still appears at a low rate in other recruitments."
+      },
+      "limited": {
+        "term": "Limited",
+        "gameTerm": "Unique Pick-Up Recruitment",
+        "description": "The student appears only during their own Pick-Up. Once it ends, you have to wait for a rerun."
+      },
+      "fest": {
+        "term": "Fest",
+        "gameTerm": "Fest Recruitment",
+        "description": "Appears only in Fest Recruitment."
+      }
+    },
+    "choiceHeading": "When you choose the student",
+    "choiceIntro": "You pick one student from a list as your Pick-Up.",
+    "choices": {
+      "archive": {
+        "term": "Archive",
+        "description": "Eligible students no longer appear in other recruitments. You earn Archive Points instead of Recruitment Charges, and the points never expire."
+      },
+      "recollect": {
+        "term": "Recollection",
+        "description": "For past Fest students, who no longer appear in later Fest Recruitments. You earn Unique Recruitment Charges."
+      },
+      "encore": {
+        "term": "Encore",
+        "description": "For past Limited students, who get no separate Limited Pick-Up afterward. You earn Unique Recruitment Charges."
+      }
+    },
+    "specialStackNote": "That Recollection and Encore give Unique Recruitment Charges is an expectation based on the Japanese server. The Korean server has no official notice yet.",
+    "stackMileageIntro": "Your Recruitment Charge goes up by 1 each time you miss the Pick-Up student, and your Recruitment Mileage goes up by 1 with every pull. They also differ in what they give and when they expire.",
+    "stack": "Recruitment Charge",
+    "stackRules": "Recruitment Charge leads to a guaranteed Pick-Up student. At {star3}, you are guaranteed a ★3 student, with a 50% chance that it is the Pick-Up student. At {pickup}, the Pick-Up student is guaranteed. Players often call {pickup} Charges \"pity\".",
+    "stackReset": "It returns to 0 when you get the Pick-Up student. It does not expire when a recruitment period ends; it carries over to the next recruitment of the same kind.",
+    "mileage": "Recruitment Mileage",
+    "mileageRewards": "Mileage gives rewards for the number of pulls. You get the first reward at 10 and another every 20 after that, including Eligma, Gift Boxes, Advanced Tech Notes Choice Boxes and 10-Recruitment Tickets.",
+    "mileageTickets": "You get one 10-Recruitment Ticket each time your Mileage reaches {thresholds}.",
+    "mileageReset": "It keeps growing after you get the Pick-Up student, and expires when the recruitment period ends.",
+    "stackMileageExample": "For example, if you first get the Pick-Up student on your 60th pull, your Recruitment Charge drops to 0, but your Mileage stays at 60.",
+    "carryOverIntroBefore": "Standard recruitments share one Charge count and Limited recruitments share another, and each carries over to the next recruitment that uses it. Here is an example with the recruitments that started on ",
+    "carryOverIntroAfter": ".",
+    "currentColumn": "This Recruitment",
+    "stackColumn": "Saved Charges",
+    "nextColumn": "Carries Over To",
+    "pulls": "×{pulls}",
+    "carryOverNote": "The counts are example pulls without getting the Pick-Up student. The two Charge counts are never combined. Students in the next recruitment come from the Content Forecast, and the Unique Recruitment Charges from Recollection and Encore Recruitment are an expectation based on the Japanese server.",
+    "nameUnavailable": "Name unavailable"
+  },
+  "recruitment": {
+    "title": "Recruitment",
+    "subtitle": "Based on the Korean server",
+    "metaTitle": "Blue Archive Recruitment Guide: Rates, Charge and Mileage",
+    "documentTitle": "Blue Archive Recruitment Guide: Rates, Charge and Mileage | MolluLog",
+    "metaDescription": "Learn the recruitment types and the Recruitment Charge and Mileage rules of the Blue Archive Korean server, and calculate Pick-Up rates and the Pyroxenes you need.",
+    "signInRequired": "Sign-in required",
+    "nextHeading": "Now plan your own recruitment",
+    "sourcesBefore": "Sources: the official Blue Archive game guide in Korean, ",
+    "sourcesAfter": ", the November 10, 2026 update notice and Korean server game data · Checked December 22, 2026",
+    "simulatorPrompt": "Practice with a real Pick-Up",
+    "simulatorName": "Recruitment Simulator",
+    "carryOverPrompt": "See what kind of recruitment comes next",
+    "costPrompt": "Calculate the Pyroxenes you'll have by then"
+  }
+}

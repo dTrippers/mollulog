@@ -17,7 +17,9 @@ import { Dialog } from "~/components/v2/primitives/Dialog";
 import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
 import { Select } from "~/components/v2/primitives/Select";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { JankenConfig } from "~/domain/event-shop";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import {
   evaluateJankenPlan,
   getJankenResourceRoles,
@@ -28,18 +30,23 @@ import {
 } from "~/domain/event-shop/janken";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { jankenLocale as t } from "~/locales/ko";
+import { formatJankenPresetScore, formatJankenScore, formatJankenTier } from "~/locales/event-shop-messages";
+import { messages as jankenMessages } from "~/messages/event-minigames/janken";
 import type { loader } from "../events.$uid.shop.janken";
 import { ShopSignInNote } from "./shop/ShopResultPanel";
-import { CurrencyIcon, Pill, Segmented, ShopSection, ShopSectionHeader } from "./shop/shop-ui";
+import { CurrencyIcon, NamedText, Pill, Segmented, ShopSection, ShopSectionHeader } from "./shop/shop-ui";
 
 type LoaderData = Exclude<Awaited<ReturnType<typeof loader>>, Response>;
 type AvailableConfig = Extract<JankenConfig, { status: "available" }>;
+type Messages = (typeof jankenMessages)[SiteLanguage];
 
 const emptyResourceRoles: JankenResourceRoles = { entryUid: null, shopUid: null, studentUid: null, equipmentUid: null };
-const expectedFormat = new Intl.NumberFormat("ko-KR", { maximumFractionDigits: 1 });
-const formatExpected = (amount: number) => expectedFormat.format(amount);
+const expectedFormats = {
+  ko: new Intl.NumberFormat(NUMBER_LOCALES.ko, { maximumFractionDigits: 1 }),
+  en: new Intl.NumberFormat(NUMBER_LOCALES.en, { maximumFractionDigits: 1 }),
+};
 const STUDENT_TIERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const STUDENT_TARGET_TIERS = [3, 4, 6, 7, 8, 9];
 
@@ -61,13 +68,13 @@ function collectResourceNames(config: AvailableConfig): Map<string, string> {
   return names;
 }
 
-const stageLabel = (config: AvailableConfig, stageUid: string) => {
+const stageLabel = (t: Messages, config: AvailableConfig, stageUid: string) => {
   const stage = config.stages.find(({ uid }) => uid === stageUid);
   if (!stage) return t.challengeStage;
   return stage.stageType === "story"
-    ? t.storyStage(stage.stageNumber)
+    ? t.storyStage({ number: stage.stageNumber })
     : stage.stageType === "normal"
-      ? t.normalStage(stage.stageNumber)
+      ? t.normalStage({ number: stage.stageNumber })
       : t.challengeStage;
 };
 
@@ -168,13 +175,14 @@ function buildStepRows(
 }
 
 // Score goals offered in the selector: every reward tier, plus a saved value that is not on a tier.
-function scoreTargetOptions(config: AvailableConfig, targetScore: number | null) {
+function scoreTargetOptions(language: SiteLanguage, config: AvailableConfig, targetScore: number | null) {
+  const t = jankenMessages[language];
   const options = config.scoreRewards.map(({ score, tier }) => ({
     value: String(score),
-    label: t.scorePreset(score, tier),
+    label: t.scorePreset({ score: formatJankenPresetScore(score, language), tier }),
   }));
   if (targetScore != null && !config.scoreRewards.some(({ score }) => score === targetScore)) {
-    options.push({ value: String(targetScore), label: `${targetScore.toLocaleString()}점` });
+    options.push({ value: String(targetScore), label: t.customScore({ score: targetScore }) });
   }
   return [{ value: "none", label: t.noGoal }, ...options];
 }
@@ -182,6 +190,8 @@ function scoreTargetOptions(config: AvailableConfig, targetScore: number | null)
 export default function JankenScreen({ loaderData }: { loaderData: LoaderData }) {
   const plan = useOutletContext<EventShopPlanContext>();
   const { stacked, openSheet, sheetPanelId } = useV2Page();
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   const persistence = plan.jankenPersistence;
   const config: JankenConfig =
     plan.minigameConfig?.minigameType === "janken"
@@ -274,10 +284,17 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
   const ap =
     planned.status === "available" && !apPending && !apFailed ? plan.stageCalculations.totalApWithExtras : null;
   const apText =
-    ap == null ? (apFailed ? t.calculationFailed : apPending ? t.calculationPending : "—") : t.approximate(ap);
+    ap == null
+      ? apFailed
+        ? t.calculationFailed
+        : apPending
+          ? t.calculationPending
+          : "—"
+      : t.approximate({ amount: ap });
   const entryUid = planned.entryResourceUid;
   const entryName = nameOf(entryUid, t.entryCurrency);
-  const entryCostText = planned.status === "available" ? planned.entryCost.toLocaleString() : "—";
+  const entryCostText =
+    planned.status === "available" ? planned.entryCost.toLocaleString(NUMBER_LOCALES[language]) : "—";
 
   const summary = (
     <>
@@ -289,10 +306,10 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
       {missingAverageScore ? <p className="mt-2 text-xs text-v2-warning">{t.scoreAverageSummary}</p> : null}
       {config.status === "available" && stepRows.length > 0 ? (
         <dl className="mt-2 flex flex-col">
-          {summaryRows(config, stepRows).map(({ label, cost }) => (
+          {summaryRows(t, config, stepRows).map(({ label, cost }) => (
             <div key={label} className="flex min-h-[1.625rem] items-center justify-between text-[0.8125rem]">
               <dt className="text-v2-fg-tertiary">{label}</dt>
-              <dd className="tabular-nums text-v2-fg-secondary">{cost.toLocaleString()}</dd>
+              <dd className="tabular-nums text-v2-fg-secondary">{cost.toLocaleString(NUMBER_LOCALES[language])}</dd>
             </div>
           ))}
         </dl>
@@ -405,7 +422,11 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
                   <p className="text-xs text-v2-fg-tertiary">
                     {plan.recruitedStudentUids.includes(studentUid) ? (
                       <>
-                        <Link className="text-v2-link underline decoration-transparent hover:decoration-current v2-interaction-transition" to={`/students/${studentUid}`}>
+                        {t.recruitedSourcePrefix}
+                        <Link
+                          className="text-v2-link underline decoration-transparent hover:decoration-current v2-interaction-transition"
+                          to={`/students/${studentUid}`}
+                        >
                           {t.recruitedSourceLabel}
                         </Link>
                         {t.recruitedSourceSuffix}
@@ -416,10 +437,14 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
                     {plan.signedIn ? (
                       <>
                         {" · "}
-                        <Link className="text-v2-link underline decoration-transparent hover:decoration-current v2-interaction-transition" to="/utils/resources/inventory">
+                        {t.inventorySourcePrefix}
+                        <Link
+                          className="text-v2-link underline decoration-transparent hover:decoration-current v2-interaction-transition"
+                          to="/utils/resources/inventory"
+                        >
                           {t.inventoryPlanner}
                         </Link>
-                        {t.inventorySourceSuffix(loaderData.inventoryDate)}
+                        {t.inventorySourceSuffix({ date: loaderData.inventoryDate })}
                       </>
                     ) : null}
                   </p>
@@ -438,7 +463,9 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
                   <div className="flex flex-col gap-2 rounded-lg bg-v2-surface p-4">
                     <p className="text-sm text-v2-fg">
                       {t.noGoalsLead}
-                      <b className="font-semibold">{nameOf(roles.shopUid, t.shopCurrency)}</b>
+                      <b className="font-semibold" lang={gameNameLang(nameOf(roles.shopUid, t.shopCurrency), language)}>
+                        {nameOf(roles.shopUid, t.shopCurrency)}
+                      </b>
                       {t.noGoalsTail}
                     </p>
                     <div className="flex min-h-6 items-baseline justify-between gap-2 text-[0.8125rem]">
@@ -460,8 +487,8 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
                           index={index}
                           row={row}
                           config={config}
-                          title={stepTitle(row, goals)}
-                          note={stepNote(row, {
+                          title={stepTitle(t, row, goals, language)}
+                          note={stepNote(t, row, {
                             equipmentName: nameOf(roles.equipmentUid, t.equipmentCurrency),
                             equipmentRequired,
                             targetEquipmentTier: goals.targetEquipmentTier,
@@ -519,7 +546,7 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
                     missingAverageScore ? "text-v2-warning" : "text-v2-fg-tertiary",
                   )}
                 >
-                  {missingAverageScore ? t.scoreAverageSummary : t.mobileBarCaption(apText)}
+                  {missingAverageScore ? t.scoreAverageSummary : t.mobileBarCaption({ ap: apText })}
                 </span>
               </span>
               <ChevronUpIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
@@ -531,12 +558,12 @@ export default function JankenScreen({ loaderData }: { loaderData: LoaderData })
   );
 }
 
-function summaryRows(config: AvailableConfig, rows: StepRow[]) {
+function summaryRows(t: Messages, config: AvailableConfig, rows: StepRow[]) {
   const result: { label: string; cost: number }[] = [];
   const byStage = new Map<string, { plays: number; cost: number }>();
   for (const row of rows) {
     if (row.kind === "prerequisite") {
-      result.push({ label: t.firstClearSummary(row.stageUids.length), cost: row.cost });
+      result.push({ label: t.firstClearSummary({ count: row.stageUids.length }), cost: row.cost });
       continue;
     }
     const uid = row.stageUids[0] ?? "";
@@ -544,19 +571,23 @@ function summaryRows(config: AvailableConfig, rows: StepRow[]) {
     byStage.set(uid, { plays: previous.plays + row.plays, cost: previous.cost + row.cost });
   }
   for (const [uid, { plays, cost }] of byStage) {
-    result.push({ label: t.stagePlaysSummary(stageLabel(config, uid), plays), cost });
+    result.push({ label: t.stagePlaysSummary({ stage: stageLabel(t, config, uid), plays }), cost });
   }
   return result;
 }
 
-function stepTitle(row: StepRow, goals: JankenPlannerEntry["goals"]) {
+function stepTitle(t: Messages, row: StepRow, goals: JankenPlannerEntry["goals"], language: SiteLanguage) {
   if (row.kind === "prerequisite") return t.prerequisiteStep;
-  if (row.kind === "equipment" && goals.targetEquipmentTier != null) return t.equipmentStep(goals.targetEquipmentTier);
-  if (row.kind === "score" && goals.targetScore != null) return t.scoreStep(goals.targetScore);
+  if (row.kind === "equipment" && goals.targetEquipmentTier != null)
+    return t.equipmentStep({ tier: goals.targetEquipmentTier });
+  if (row.kind === "score" && goals.targetScore != null) {
+    return t.scoreStep({ score: formatJankenScore(goals.targetScore, language) });
+  }
   return t.remainingStep;
 }
 
 function stepNote(
+  t: Messages,
   row: StepRow,
   context: {
     equipmentName: string;
@@ -567,15 +598,16 @@ function stepNote(
 ) {
   if (row.kind === "prerequisite") return t.prerequisiteNote;
   if (row.kind === "equipment" && context.targetEquipmentTier != null) {
-    return t.equipmentStepResult(
-      context.equipmentName,
-      row.equipmentHave,
-      context.equipmentRequired,
-      context.targetEquipmentTier,
-    );
+    return t.equipmentStepResult({
+      name: context.equipmentName,
+      have: Math.floor(row.equipmentHave),
+      need: context.equipmentRequired,
+      tier: context.targetEquipmentTier,
+    });
   }
-  if (row.kind === "score") return row.scoreGain > 0 ? t.scoreResult(row.scoreGain) : null;
-  if (context.studentRequired != null) return t.studentStepResult(row.studentHave, context.studentRequired);
+  if (row.kind === "score") return row.scoreGain > 0 ? t.scoreResult({ score: row.scoreGain }) : null;
+  if (context.studentRequired != null)
+    return t.studentStepResult({ have: Math.floor(row.studentHave), need: context.studentRequired });
   return null;
 }
 
@@ -594,6 +626,9 @@ function StepItem({
   note: string | null;
   nameOf: (uid: string) => string;
 }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
+  const equipmentName = nameOf(config.equipmentUpgrade.costResource?.resourceUid ?? "");
   const runs = row.multiplier ? multiplierRuns(row.plays, config.multipleMax) : [];
   return (
     <li className="grid grid-cols-[1.75rem_minmax(0,1fr)] items-start gap-3 py-3.5">
@@ -612,31 +647,33 @@ function StepItem({
                         <ChevronRightIcon className="size-3 text-v2-fg-tertiary" aria-hidden="true" />
                       ) : null}
                       <Pill tone="neutral" className="h-5">
-                        {stageLabel(config, uid)}
+                        {stageLabel(t, config, uid)}
                       </Pill>
                     </span>
                   ))
                 : row.stageUids.map((uid) => (
                     <Pill key={uid} tone="neutral" className="h-5">
-                      {t.stagePlaysPill(stageLabel(config, uid), row.plays)}
+                      {t.stagePlaysPill({ stage: stageLabel(t, config, uid), plays: row.plays })}
                     </Pill>
                   ))}
             </span>
           </div>
           <span className="flex shrink-0 items-center gap-1 text-[0.8125rem] font-semibold tabular-nums">
             <CurrencyIcon uid={row.entryUid} name={nameOf(row.entryUid)} size="sm" />
-            {row.cost.toLocaleString()}
+            {row.cost.toLocaleString(NUMBER_LOCALES[language])}
           </span>
         </div>
         {note || row.rewards.length > 0 ? (
           <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
             {note ? (
-              <span className="basis-full text-xs text-v2-fg-tertiary @min-[36rem]:basis-auto">{note}</span>
+              <span className="basis-full text-xs text-v2-fg-tertiary @min-[36rem]:basis-auto">
+                <NamedText text={note} name={equipmentName} />
+              </span>
             ) : null}
             {row.rewards.map(({ uid, quantity }) => (
               <span key={uid} className="inline-flex items-center gap-1 text-xs tabular-nums text-v2-fg-secondary">
                 <CurrencyIcon uid={uid} name={nameOf(uid)} size="sm" />
-                {formatExpected(quantity)}
+                {expectedFormats[language].format(quantity)}
               </span>
             ))}
           </div>
@@ -648,7 +685,7 @@ function StepItem({
                 key={multiplier}
                 className="inline-flex h-5 items-center rounded bg-v2-accent-subtle px-1.5 text-[0.6875rem] font-bold text-v2-accent"
               >
-                {t.multiplierBadge(multiplier, count)}
+                {t.multiplierBadge({ multiplier, count })}
               </span>
             ))}
             <span className="text-xs text-v2-fg-tertiary">{t.multiplierNote}</span>
@@ -675,13 +712,16 @@ function GoalCard({
   status: ReactNode;
   children: ReactNode;
 }) {
+  const language = useSiteLanguage();
   return (
     <article data-region={region} className="@container flex min-w-0 flex-col gap-2 rounded-lg bg-v2-surface p-3.5">
       <header className="flex items-start justify-between gap-2">
         <div className="flex min-w-0 items-center gap-2">
           {icon}
           <div className="min-w-0">
-            <h3 className="text-[0.8125rem] font-semibold">{name}</h3>
+            <h3 className="text-[0.8125rem] font-semibold" lang={gameNameLang(name, language)}>
+              {name}
+            </h3>
             {subline ? <p className="mt-0.5 text-xs text-v2-fg-tertiary">{subline}</p> : null}
           </div>
         </div>
@@ -774,8 +814,9 @@ function CountInput({
   invalid?: boolean;
   nullable?: boolean;
 }) {
+  const language = useSiteLanguage();
   const [draft, setDraft] = useState<string | null>(null);
-  const shown = draft ?? (value == null ? "" : value.toLocaleString());
+  const shown = draft ?? (value == null ? "" : value.toLocaleString(NUMBER_LOCALES[language]));
   return (
     <input
       id={id}
@@ -836,11 +877,13 @@ function TierPicker({
   isDisabled?: (tier: number) => boolean;
   disabled?: boolean;
 }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   const chip = (key: string, selected: boolean, content: ReactNode, onClick: () => void, off = false, none = false) => (
     <button
       key={key}
       type="button"
-      aria-label={none ? undefined : t.tierLabel(Number(key))}
+      aria-label={none ? undefined : formatJankenTier(Number(key), language)}
       aria-pressed={selected}
       disabled={disabled || off}
       onClick={onClick}
@@ -907,6 +950,8 @@ function StudentGoalCard({
   onCurrentTierChange: (tier: number) => void;
   onTargetTierChange: (tier: number | null) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   return (
     <GoalCard
       region="goal-eleph"
@@ -914,7 +959,7 @@ function StudentGoalCard({
       name={name}
       status={
         targetTier == null ? null : shortfall > 0 ? (
-          <GoalStatus tone="danger">{t.shortfall(shortfall)}</GoalStatus>
+          <GoalStatus tone="danger">{t.shortfall({ amount: shortfall })}</GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.reached}</GoalStatus>
         )
@@ -954,6 +999,8 @@ function StudentGoalCard({
 }
 
 function UnknownStudentCard({ targetTier }: { targetTier: number | null }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   return (
     <GoalCard
       region="goal-no-student"
@@ -997,6 +1044,8 @@ function EquipmentGoalCard({
   onCurrentTierChange: (tier: number) => void;
   onTargetTierChange: (tier: number | null) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   const costUid = config.equipmentUpgrade.costResource?.resourceUid;
   const tiers = Array.from({ length: config.equipmentUpgrade.maxTier }, (_, index) => index + 1);
   const targetTiers = tiers.filter((tier) => tier > currentTier || tier === targetTier);
@@ -1011,10 +1060,10 @@ function EquipmentGoalCard({
         )
       }
       name={name}
-      subline={t.equipmentGoalHint(config.equipments.length)}
+      subline={t.equipmentGoalHint({ count: config.equipments.length })}
       status={
         targetTier == null ? null : shortfall > 0 ? (
-          <GoalStatus tone="danger">{t.shortfall(shortfall)}</GoalStatus>
+          <GoalStatus tone="danger">{t.shortfall({ amount: shortfall })}</GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.reached}</GoalStatus>
         )
@@ -1075,6 +1124,8 @@ function ScoreGoalCard({
   onTargetChange: (value: number | null) => void;
   onAverageChange: (value: number | null) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   const remaining = targetScore == null ? 0 : Math.max(0, targetScore - current);
   return (
     <GoalCard
@@ -1091,7 +1142,11 @@ function ScoreGoalCard({
         targetScore == null ? null : missingAverage ? (
           <GoalStatus tone="warning">{t.scoreAverageNeeded}</GoalStatus>
         ) : remaining > 0 ? (
-          <GoalStatus tone="danger">{t.scoreShortfall(remaining)}</GoalStatus>
+          <GoalStatus tone="danger">
+            {remaining >= 10_000
+              ? t.largeScoreShortfall({ score: formatJankenScore(remaining, language) })
+              : t.scoreShortfall({ score: remaining })}
+          </GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.reached}</GoalStatus>
         )
@@ -1110,7 +1165,7 @@ function ScoreGoalCard({
         <Select
           label={t.targetScore}
           value={targetScore == null ? "none" : String(targetScore)}
-          options={scoreTargetOptions(config, targetScore)}
+          options={scoreTargetOptions(language, config, targetScore)}
           onChange={(value) => onTargetChange(value === "none" ? null : Number(value))}
         />
         {targetScore != null ? (
@@ -1156,6 +1211,8 @@ function ShopCurrencyGoalCard({
   onManualChange: (value: number) => void;
   onOwnedChange: (value: number) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   const shortfall = Math.ceil(mode === "linked" ? linkedShortfall : manual);
   return (
     <GoalCard
@@ -1165,7 +1222,7 @@ function ShopCurrencyGoalCard({
       subline={t.shopCurrencySubtitle}
       status={
         shortfall > 0 ? (
-          <GoalStatus tone="danger">{t.shortfall(shortfall)}</GoalStatus>
+          <GoalStatus tone="danger">{t.shortfall({ amount: shortfall })}</GoalStatus>
         ) : (
           <GoalStatus tone="success">{t.enough}</GoalStatus>
         )
@@ -1213,6 +1270,8 @@ function ClearedStagesSection({
   cleared: string[];
   onChange: (cleared: string[]) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   const groups = (["story", "normal", "challenge"] as const)
     .map((type) => ({ type, stages: config.stages.filter(({ stageType }) => stageType === type) }))
     .filter(({ stages }) => stages.length > 0);
@@ -1225,14 +1284,14 @@ function ClearedStagesSection({
             <span className="w-13 shrink-0 text-xs text-v2-fg-tertiary">{t.stageGroups[type]}</span>
             <div className="flex flex-wrap gap-1">
               {stages.map((stage) => {
-                const label = stageLabel(config, stage.uid);
+                const label = stageLabel(t, config, stage.uid);
                 const done = cleared.includes(stage.uid);
                 return (
                   <button
                     key={stage.uid}
                     type="button"
                     aria-pressed={done}
-                    aria-label={t.stageCleared(label)}
+                    aria-label={t.stageCleared({ stage: label })}
                     onClick={() =>
                       onChange(done ? cleared.filter((uid) => uid !== stage.uid) : [...cleared, stage.uid])
                     }
@@ -1272,6 +1331,8 @@ function ReferenceSection({
   currentScore: number;
   targetScore: number | null;
 }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   const { stacked } = useV2Page();
   const [open, setOpen] = useState(false);
   // Stacked layouts lead with the score rewards; a tab the user picks wins on either layout.
@@ -1340,7 +1401,11 @@ function ReferenceSection({
                     <th className="h-10 pr-3 text-left font-normal">{t.stageColumn}</th>
                     <th className="h-10 px-3 text-right font-normal">{t.entryCostColumn}</th>
                     {columns.map(({ label }) => (
-                      <th key={label} className="h-10 px-3 text-right font-normal whitespace-nowrap">
+                      <th
+                        key={label}
+                        lang={gameNameLang(label, language)}
+                        className="h-10 px-3 text-right font-normal whitespace-nowrap"
+                      >
                         {label}
                       </th>
                     ))}
@@ -1350,7 +1415,7 @@ function ReferenceSection({
                   {farmStages.map((stage) => (
                     <tr key={stage.uid}>
                       <th className="h-10 pr-3 text-left text-[0.8125rem] font-normal">
-                        {stageLabel(config, stage.uid)}
+                        {stageLabel(t, config, stage.uid)}
                       </th>
                       <td className="h-10 px-3 text-right text-v2-fg-tertiary">{stage.entryCost.quantity}</td>
                       {columns.map(({ uid, label, digits }, index) => {
@@ -1389,7 +1454,7 @@ function ReferenceSection({
                     )}
                   >
                     <span>
-                      {t.scoreTierLabel(reward.tier, reward.score)}
+                      {t.scoreTierLabel({ tier: reward.tier, score: reward.score })}
                       {targetScore === reward.score ? (
                         <span className="ml-2 text-xs text-v2-link">{t.targetTag}</span>
                       ) : null}
@@ -1403,7 +1468,7 @@ function ReferenceSection({
                             name={nameOf(item.resourceUid, t.otherReward)}
                             size="sm"
                           />
-                          {item.quantity.toLocaleString()}
+                          {item.quantity.toLocaleString(NUMBER_LOCALES[language])}
                         </span>
                       ))}
                     </span>
@@ -1429,13 +1494,13 @@ function ReferenceSection({
                       size="sm"
                     />
                   ) : null}
-                  {t.equipmentCostRow(
+                  {t.equipmentCostRow({
                     tier,
-                    quantity,
-                    config.equipmentUpgrade.tierCosts
+                    cost: quantity,
+                    cumulative: config.equipmentUpgrade.tierCosts
                       .filter((cost) => cost.tier <= tier)
                       .reduce((sum, cost) => sum + cost.quantity, 0),
-                  )}
+                  })}
                 </div>
               ))}
             </div>
@@ -1448,8 +1513,12 @@ function ReferenceSection({
 
 // A newer plan saved elsewhere. The dialog asks which one to keep; dismissing it leaves the choice inline.
 function ConflictPrompt({ persistence }: { persistence: EventShopPlanContext["jankenPersistence"] }) {
+  const language = useSiteLanguage();
+  const t = jankenMessages[language];
   const [dismissed, setDismissed] = useState(false);
   if (!persistence.isConflict) return null;
+  // The hook's message is the server's Korean sentence, so the English page says it in its own words.
+  const conflictError = language === "ko" ? persistence.conflictError : null;
   const actions = (
     <div className="flex flex-wrap justify-end gap-2">
       <Button variant="secondary" onClick={persistence.overwrite}>
@@ -1464,11 +1533,11 @@ function ConflictPrompt({ persistence }: { persistence: EventShopPlanContext["ja
     <>
       {dismissed ? (
         <StatusNotice tone="danger" action={actions}>
-          {persistence.conflictError ?? t.conflictTitle}
+          {conflictError ?? t.conflictTitle}
         </StatusNotice>
       ) : null}
       <Dialog open={!dismissed} onClose={() => setDismissed(true)} title={t.conflictTitle} size="sm">
-        <p className="text-sm text-v2-fg-tertiary">{persistence.conflictError ?? t.conflictBody}</p>
+        <p className="text-sm text-v2-fg-tertiary">{conflictError ?? t.conflictBody}</p>
         {actions}
       </Dialog>
     </>

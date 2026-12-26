@@ -3,10 +3,16 @@
 import type { ReactNode } from "react";
 import { StudentSelectForm } from "~/components/features/forms";
 import { Input, Textarea } from "~/components/primitives";
+import { foreignTextLang } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { GameTextLanguage } from "~/lib/game-text";
+import { messages } from "~/messages/account/profile-editor";
 
 type ProfileStudent = {
   uid: string;
   name: string;
+  nameLang?: GameTextLanguage;
+  altNames?: string[];
   order: number;
 };
 
@@ -37,19 +43,21 @@ export default function ProfileEditor({
   growthVisibilityField,
   error,
 }: ProfileEditorProps) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const initialProfileStudentId = initialData?.profileStudentId
     ? students.find(({ uid }) => initialData.profileStudentId === uid)?.uid
     : undefined;
 
   const profileStudentField = (
     <StudentSelectForm
-      label="프로필 학생"
+      label={text.profileStudent}
       name="profileStudentId"
-      description="학생을 프로필 이미지로 설정할 수 있어요"
+      description={text.profileStudentDescription}
       students={students}
       initialStudentUids={initialProfileStudentId ? [initialProfileStudentId] : undefined}
-      placeholder="프로필 학생 선택"
-      searchPlaceholder="학생 이름으로 검색"
+      placeholder={text.profileStudentPlaceholder}
+      searchPlaceholder={text.studentSearch}
       className="max-w-none"
       containerClassName="mt-0 mb-0"
     />
@@ -57,12 +65,12 @@ export default function ProfileEditor({
 
   const friendCodeField = (
     <Input
-      label="친구 코드"
+      label={text.friendCode}
       type="text"
       name="friendCode"
       defaultValue={initialData?.friendCode ?? undefined}
-      description="8자리 영문자"
-      placeholder="[소셜] > [친구] > [ID 카드] 에서 확인"
+      description={text.friendCodeDescription}
+      placeholder={text.friendCodePlaceholder}
       error={error?.friendCode}
       className="max-w-none md:max-w-md"
     />
@@ -78,12 +86,12 @@ export default function ProfileEditor({
 
       <div className="grid gap-6 md:grid-cols-2">
         <Input
-          label="닉네임"
+          label={text.username}
           type="text"
           name="username"
           defaultValue={initialData?.username}
-          description="4~20글자의 영숫자 및 _ 기호"
-          placeholder="닉네임 입력"
+          description={text.usernameDescription}
+          placeholder={text.usernamePlaceholder}
           error={error?.username}
           required
           className="max-w-none"
@@ -106,12 +114,13 @@ export default function ProfileEditor({
       {growthVisibilityField || !profileVisibilityField ? friendCodeField : null}
 
       <Textarea
-        label="자기소개"
+        label={text.bio}
         name="bio"
         defaultValue={initialData?.bio ?? undefined}
-        description="100글자까지 작성할 수 있어요"
+        lang={foreignTextLang(initialData?.bio ?? "", language)}
+        description={text.bioDescription}
         error={error?.bio}
-        placeholder="자기소개 입력"
+        placeholder={text.bioPlaceholder}
         rows={4}
         className="min-h-36 resize-y md:min-h-40"
       />

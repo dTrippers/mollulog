@@ -477,19 +477,36 @@ describe("PostgreSQL community repository", () => {
     ["before", null],
     ["eligible", "pending"],
   ])("returns a job only for an eligible edited root opinion (%s)", async (_label, state) => {
-    const { client, query } = createClient((text) => (text.includes('update "community_posts"') ? [[state]] : []));
+    const { client, query } = createClient((text) => {
+      if (text.startsWith('update "community_posts"')) return [[state]];
+      return text.includes('from "community_posts"') ? [[false]] : [];
+    });
     const recruitmentPeriodStartAt = "2026-09-01T00:00:00.000Z";
     const result = await updatePostgresContentOpinion(env, 10, "content-1", "opinion-1", "edited", "public", {
       recruitmentPeriodStartAt,
       createClient: () => client,
     });
     expect(result).toEqual(state === "pending" ? { postUid: "opinion-1", body: "edited" } : null);
-    expect(query.mock.calls[0][0].text).toMatch(
+    const update = query.mock.calls.find(([config]) => config.text.startsWith('update "community_posts"'));
+    expect(update?.[0].text).toMatch(
       /CASE WHEN "community_posts"\."created_at" >= .*::timestamptz THEN 'pending' ELSE NULL END/,
     );
-    expect(query.mock.calls[0][1]).toEqual(
-      expect.arrayContaining([recruitmentPeriodStartAt, "opinion-1", 10, "event_opinion"]),
-    );
+    expect(update?.[1]).toEqual(expect.arrayContaining([recruitmentPeriodStartAt, "opinion-1", 10, "event_opinion"]));
+  });
+
+  it("keeps the classification and returns no job for an edit that leaves the text as it is", async () => {
+    const { client, query } = createClient((text) => {
+      if (text.startsWith('update "community_posts"')) return [["pending"]];
+      return text.includes('from "community_posts"') ? [[true]] : [];
+    });
+    await expect(
+      updatePostgresContentOpinion(env, 10, "content-1", "opinion-1", "same", "private", {
+        recruitmentPeriodStartAt: "2026-09-01T00:00:00.000Z",
+        createClient: () => client,
+      }),
+    ).resolves.toBeNull();
+    const update = query.mock.calls.find(([config]) => config.text.startsWith('update "community_posts"'));
+    expect(update?.[0].text.split(" returning ")[0]).not.toContain("recruitment_classification");
   });
 
   it("matches the current body and unresolved state when persisting classification", async () => {

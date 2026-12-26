@@ -1,7 +1,24 @@
-import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
-import type { AnswerBlock, AnswerChartSeries } from "~/models/al1s-question-contract";
 import { type CSSProperties, Fragment } from "react";
+import { Link } from "react-router";
+import { DifficultyName } from "~/components/v2/features/raids/DifficultyDot";
+import { RaidPartyCard } from "~/components/v2/features/raids/RaidPartyCard";
+import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
+import { v2ButtonClassName } from "~/components/v2/primitives/Button";
+import {
+  type RaidComboBlock,
+  type RaidPartyBlock,
+  raidComboRanksPath,
+  raidComboSlots,
+  raidPartyButtonPaths,
+  raidPartyDifficultyAndTime,
+  raidPartySlots,
+} from "~/domain/chat-raid-party";
+import { formatShare } from "~/domain/format-share";
 import { cn } from "~/lib/utils";
+import { difficultyLocale } from "~/locales/ko";
+import type { AnswerBlock, AnswerChartSeries } from "~/models/al1s-question-contract";
+import { ScoreWithTime } from "../raids.$raidType.$seasonIndex._components/RaidPartyListParts";
+import { AnswerMarkdown } from "./AnswerMarkdown";
 
 // One series fills with the AI gradient. Two or three get distinct solid AI colors, which the legend repeats.
 const seriesColors = ["bg-v2-ai-hue-sky", "bg-v2-ai-hue-violet", "bg-v2-ai-hue-amber"];
@@ -51,6 +68,10 @@ function AnswerBarChart({
   const seriesCount = block.series.length;
   const barColor = (seriesIndex: number) => (seriesCount === 1 ? "bg-v2-ai-bar" : seriesColors[seriesIndex]);
   const entrance = revealProps(reveal, n);
+  // Faces take their room in the label column, so it is wider by one face and keeps the same width for the words.
+  const columns = block.categoryStudents
+    ? "grid-cols-[fit-content(7.625rem)_minmax(0,1fr)_auto]"
+    : "grid-cols-[fit-content(6rem)_minmax(0,1fr)_auto]";
   return (
     <figure
       style={entrance.style}
@@ -70,16 +91,20 @@ function AnswerBarChart({
           </li>
         ))}
       </ul> : null}
-      <div aria-hidden="true" className="mt-2.5 grid grid-cols-[fit-content(6rem)_minmax(0,1fr)_auto] items-center gap-x-2 gap-y-1">
+      <div aria-hidden="true" className={cn("mt-2.5 grid items-center gap-x-2 gap-y-1", columns)}>
         {block.categories.map((category, categoryIndex) => block.series.map((series, seriesIndex) => {
           const value = series.values[categoryIndex] ?? null;
           const row = categoryIndex * seriesCount + seriesIndex + 1;
           const groupClass = categoryIndex > 0 && seriesIndex === 0 ? "mt-1.5" : "";
+          const studentUid = block.categoryStudents?.[categoryIndex] ?? null;
           return <Fragment
             // biome-ignore lint/suspicious/noArrayIndexKey: source IDs may repeat; the series position keeps each chart row distinct.
             key={`${seriesKey(series)}:${category}:${seriesIndex}`}
           >
-            {seriesIndex === 0 ? <span key={`cat:${category}`} className={`col-start-1 break-keep text-[0.8125rem] leading-4 text-v2-fg-secondary [overflow-wrap:anywhere] ${groupClass}`} style={{ gridRow: `${categoryIndex * seriesCount + 1} / span ${seriesCount}` }}>{category}</span> : null}
+            {seriesIndex === 0 ? <span key={`cat:${category}`} className={`col-start-1 flex min-w-0 items-center gap-1.5 break-keep text-[0.8125rem] leading-4 text-v2-fg-secondary [overflow-wrap:anywhere] ${groupClass}`} style={{ gridRow: `${categoryIndex * seriesCount + 1} / span ${seriesCount}` }}>
+              {studentUid ? <StudentPortrait uid={studentUid} className="size-5 shrink-0 rounded-full object-cover" /> : null}
+              <span className="min-w-0">{category}</span>
+            </span> : null}
             <span className={`col-start-2 flex h-4 min-w-0 items-center ${groupClass}`} style={{ gridRow: row }}><span className={`h-2.5 w-full overflow-hidden rounded-full ${percent ? "bg-v2-fg/10" : ""}`}><span className={`block h-2.5 rounded-full ${value !== null && value > 0 ? "min-w-[2px]" : ""} ${barColor(seriesIndex)} ${reveal ? "v2-chat-grow" : ""}`} style={{ width: `${Math.max(0, Math.min(100, scale(value ?? 0)))}%`, ...(reveal ? { "--n": n } as CSSProperties : {}) }} /></span></span>
             <span className={`col-start-3 min-w-10 whitespace-nowrap text-right text-[0.8125rem] leading-4 tabular-nums text-v2-fg ${value === null ? "text-v2-fg-tertiary" : ""} ${groupClass}`} style={{ gridRow: row }}>{format(value)}</span>
           </Fragment>;
@@ -104,6 +129,84 @@ function AnswerBarChart({
   );
 }
 
+// One ranked record as the ranks screen draws it, with a button to that screen opened with the answer's season and conditions.
+function AnswerRaidPartyCard({
+  block,
+  buttonPath,
+  reveal,
+  n,
+}: {
+  block: RaidPartyBlock;
+  buttonPath: string | null;
+  reveal: boolean;
+  n: number;
+}) {
+  const entrance = revealProps(reveal, n);
+  const placed = raidPartyDifficultyAndTime(block);
+  return (
+    <div style={entrance.style} className={cn("my-5 max-w-[30rem]", entrance.className)}>
+      <RaidPartyCard
+        heading={
+          <span className="flex items-center gap-2">
+            <span>{`${block.rank.toLocaleString()}위`}</span>
+            {placed ? (
+              <DifficultyName difficulty={placed.difficulty} className="text-xs font-medium text-v2-fg-secondary" />
+            ) : null}
+          </span>
+        }
+        parties={raidPartySlots(block)}
+        stats={[{ label: "점수/시간", value: <ScoreWithTime score={block.score} time={placed?.time} /> }]}
+        actions={
+          buttonPath === null ? undefined : (
+            <Link to={buttonPath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+              상위권 편성 탐색 →
+            </Link>
+          )
+        }
+      />
+    </div>
+  );
+}
+
+// A popular formation as the 인기 조합 screen draws it, with that screen's button to the records of the formation.
+function AnswerRaidComboCard({ block, reveal, n }: { block: RaidComboBlock; reveal: boolean; n: number }) {
+  const entrance = revealProps(reveal, n);
+  const time = raidPartyDifficultyAndTime({ boss: block.boss, score: block.maxScore })?.time;
+  const buttonPath = raidComboRanksPath(block);
+  return (
+    <div style={entrance.style} className={cn("my-5 max-w-[30rem]", entrance.className)}>
+      <RaidPartyCard
+        heading={
+          <span className="flex flex-wrap items-baseline gap-2">
+            <span className="text-sm font-semibold text-v2-fg">{`#${block.place}`}</span>
+            <span className="text-sm text-v2-fg-secondary tabular-nums">
+              {`사용 비율 ${formatShare(block.count / block.sampleSize)}`}
+            </span>
+            {/* A difficulty the locale cannot name yet would show as its code. */}
+            {block.difficulty === undefined ? (
+              <span className="text-xs font-medium text-v2-fg-secondary">전체 난이도</span>
+            ) : Object.hasOwn(difficultyLocale, block.difficulty) ? (
+              <DifficultyName difficulty={block.difficulty} className="text-xs font-medium text-v2-fg-secondary" />
+            ) : null}
+          </span>
+        }
+        parties={raidComboSlots(block)}
+        stats={[
+          { label: "최고 점수/시간", value: <ScoreWithTime score={block.maxScore} time={time} /> },
+          { label: "최고 순위", value: `${block.maxRank.toLocaleString()}위` },
+        ]}
+        actions={
+          buttonPath === null ? undefined : (
+            <Link to={buttonPath} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
+              이 편성 순위 보기 →
+            </Link>
+          )
+        }
+      />
+    </div>
+  );
+}
+
 export function AnswerBlocks({ blocks, reveal = false }: { blocks: AnswerBlock[]; reveal?: boolean }) {
   if (blocks.length === 1 && blocks[0]?.type === "plaintext") {
     const entrance = revealProps(reveal, 0);
@@ -116,8 +219,26 @@ export function AnswerBlocks({ blocks, reveal = false }: { blocks: AnswerBlock[]
       </p>
     );
   }
+  const buttonPaths = raidPartyButtonPaths(blocks);
   return <div className="[&>:first-child]:mt-0 [&>:last-child]:mb-0">
-    {blocks.map((block, index) => block.type === "bar_chart" ? (
+    {blocks.map((block, index) => block.type === "raid_party" ? (
+      <AnswerRaidPartyCard
+        // biome-ignore lint/suspicious/noArrayIndexKey: answer blocks must retain source order and may repeat identical content.
+        key={index}
+        block={block}
+        buttonPath={buttonPaths[index] ?? null}
+        reveal={reveal}
+        n={index}
+      />
+    ) : block.type === "raid_combo" ? (
+      <AnswerRaidComboCard
+        // biome-ignore lint/suspicious/noArrayIndexKey: answer blocks must retain source order and may repeat identical content.
+        key={index}
+        block={block}
+        reveal={reveal}
+        n={index}
+      />
+    ) : block.type === "bar_chart" ? (
       <AnswerBarChart
         // biome-ignore lint/suspicious/noArrayIndexKey: answer blocks must retain source order and may repeat identical content.
         key={index}
@@ -135,12 +256,7 @@ export function AnswerBlocks({ blocks, reveal = false }: { blocks: AnswerBlock[]
           reveal && "v2-chat-enter",
         )}
       >
-        {block.html === undefined ? block.text : (
-          <div
-            // biome-ignore lint/security/noDangerouslySetInnerHtml: chat markdown HTML is sanitized with the approved tag allowlist before rendering.
-            dangerouslySetInnerHTML={{ __html: block.html }}
-          />
-        )}
+        {block.html === undefined ? block.text : <AnswerMarkdown html={block.html} />}
       </div>
     ) : null)}
   </div>;

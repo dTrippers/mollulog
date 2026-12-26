@@ -1,25 +1,28 @@
 import type { HomeTimeChip } from "~/domain/home-portal";
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages as timeChipMessages } from "~/messages/home/time-chip";
 
 // The text and screen-reader prefix of a time chip. A running item reads "진행 중, N일 남음" to screen readers, so the state
 // is never carried by the red dot alone.
-export function formatHomeTimeChip(chip: HomeTimeChip): {
+export function formatHomeTimeChip(chip: HomeTimeChip, language: SiteLanguage = "ko"): {
   text: string;
   srPrefix: string | null;
   live: boolean;
   // Less than a day left. The chip then shows a clock in the warning color instead of the live dot.
   urgent: boolean;
 } {
+  const t = timeChipMessages[language];
   switch (chip.kind) {
     case "ongoing-days":
-      return { text: `${chip.days}일 남음`, srPrefix: "진행 중, ", live: true, urgent: false };
+      return { text: t.daysLeft({ days: chip.days }), srPrefix: t.ongoing, live: true, urgent: false };
     case "ongoing-hours":
-      return { text: `${chip.hours}시간 남음`, srPrefix: "진행 중, ", live: true, urgent: true };
+      return { text: t.hoursLeft({ hours: chip.hours }), srPrefix: t.ongoing, live: true, urgent: true };
     case "upcoming-days":
-      return { text: `${chip.days}일 후 시작`, srPrefix: "예정, ", live: false, urgent: false };
+      return { text: t.startsInDays({ days: chip.days }), srPrefix: t.upcoming, live: false, urgent: false };
     case "upcoming-today":
-      return { text: "오늘 시작", srPrefix: "예정, ", live: false, urgent: false };
+      return { text: t.startsToday, srPrefix: t.upcoming, live: false, urgent: false };
     case "publish":
-      return { text: `${chip.monthDay} 공개`, srPrefix: null, live: false, urgent: false };
+      return { text: t.published({ monthDay: chip.monthDay }), srPrefix: null, live: false, urgent: false };
   }
 }
 

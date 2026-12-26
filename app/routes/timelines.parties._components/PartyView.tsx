@@ -1,149 +1,188 @@
-import { CheckCircleIcon } from "@heroicons/react/24/outline";
-import dayjs from "dayjs";
-import { useState } from "react";
+import { CheckCircleIcon } from "@heroicons/react/16/solid";
+import { useId, useState } from "react";
 import { Link } from "react-router";
-import { ActionCard } from "~/components/features/editor";
-import { StudentCards } from "~/components/features/students";
-import { ProfileImage, SubTitle } from "~/components/primitives";
+import { EmptyPartySlot } from "~/components/v2/features/raid-records/PartySlotGroups";
+import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
+import { StudentThumbList } from "~/components/v2/features/students/StudentThumbList";
+import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
+import { TierFace, tierMeaning } from "~/components/v2/features/students/TierFace";
+import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
+import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { raidSeasonPagePath } from "~/domain/raid";
+import { formatInstant } from "~/lib/date-time";
+import { cn } from "~/lib/utils";
 import { raidTypeLocale, terrainLocale } from "~/locales/ko";
 import { bossImageUrl } from "~/models/assets";
 import type { RaidType } from "~/models/content.d";
 import type { Party } from "~/models/party";
 import type { RaidScheduleListItem } from "~/models/raid";
 
-type PartyViewProps = {
-  party: Party;
-  sensei?: {
-    profileStudentId: string | null;
-    username: string;
-  };
-  students: {
-    uid: string;
-    name: string;
-    tier: number | null;
-  }[];
-  raids?: RaidScheduleListItem[];
+export type PartyViewStudent = {
+  uid: string;
+  name: string;
+  // The profile owner's growth tier, or null when they have not recruited the student.
+  tier: number | null;
 };
 
-export default function PartyView({ party, sensei, students, raids }: PartyViewProps) {
-  const [memoOpened, setMemoOpened] = useState(false);
-  const studentsMap = new Map(students.map((student) => [student.uid, student]));
+export type PartyViewRaid = Pick<RaidScheduleListItem, "raidType" | "seasonIndex" | "terrain" | "startAt"> & {
+  raidBoss: Pick<RaidScheduleListItem["raidBoss"], "uid" | "name">;
+};
 
+// The memo shows this many characters until the reader opens the rest.
+const MEMO_PREVIEW_LENGTH = 100;
+
+// A squad keeps six slots to a row, so a squad of six fits a phone and a longer one wraps.
+const SQUAD_COLUMNS = 6;
+
+const memoToggleClassName = cn(
+  "cursor-pointer rounded-sm text-v2-fg-tertiary hover:underline hover:decoration-2 v2-interaction-transition",
+  v2FocusRing,
+);
+
+// A party registered with the retired party editor, read-only: its raid, its squads, and its memo.
+export default function PartyView({
+  party,
+  students,
+  raids,
+}: {
+  party: Party;
+  students: PartyViewStudent[];
+  raids: PartyViewRaid[];
+}) {
+  const titleId = useId();
+  const studentsByUid = new Map(students.map((student) => [student.uid, student]));
   const raid =
-    raids && party.raidType && party.seasonIndex !== null
+    party.raidType && party.seasonIndex !== null
       ? (raids.find(
           (candidate) => candidate.raidType === party.raidType && candidate.seasonIndex === party.seasonIndex,
         ) ?? null)
       : null;
-  // A raid type without season pages, such as allied, shows the raid without a link.
-  const raidPath = raid ? raidSeasonPagePath(raid) : null;
-  const raidClassName = "group flex items-center my-4 md:my-8 -mx-4 md:-mx-6";
-  let raidText = "";
-  if (raid) {
-    raidText = [
-      raidTypeLocale[raid.raidType as RaidType] ?? raid.raidType,
-      terrainLocale[raid.terrain],
-      raid.startAt ? dayjs(raid.startAt).format("YYYY-MM-DD") : null,
-    ]
-      .filter((text) => text)
-      .join(" | ");
-  }
 
-  const raidContent = raid ? (
-    <>
-      <img
-        className="h-12 md:h-24 w-36 md:w-fit object-cover object-left bg-linear-to-l from-white dark:from-neutral-800 rounded-r-lg"
-        src={bossImageUrl(raid.raidBoss.uid)}
-        alt={raid.raidBoss.name === null ? "" : `${raid.raidBoss.name} 레이드`}
+  return (
+    <article
+      aria-labelledby={titleId}
+      className="flex min-w-0 flex-col gap-v2-group-gap rounded-lg bg-v2-surface p-v2-block-p"
+    >
+      <h2 id={titleId} className="text-base font-semibold text-v2-fg">
+        {party.name}
+      </h2>
+      {raid ? <PartyRaid raid={raid} showAsRaidTip={party.showAsRaidTip} /> : null}
+      {party.studentIds.map((squad, index) =>
+        squad.length > 0 ? (
+          // Squads keep their saved order, and a squad has no identity of its own.
+          // biome-ignore lint/suspicious/noArrayIndexKey: The position is the squad's identity.
+          <StudentThumbList key={index} columns={SQUAD_COLUMNS}>
+            {squad.map((uid, slot) => {
+              // A null slot and a student the list no longer holds are both an empty slot, as the party editor showed.
+              const student = uid ? studentsByUid.get(uid) : undefined;
+              // biome-ignore lint/suspicious/noArrayIndexKey: Slots keep their saved order, and an empty slot has no uid.
+              return student ? <PartySlot key={slot} student={student} /> : <EmptySquadSlot key={slot} />;
+            })}
+          </StudentThumbList>
+        ) : null,
+      )}
+      {party.memo ? <PartyMemo memo={party.memo} /> : null}
+    </article>
+  );
+}
+
+function EmptySquadSlot() {
+  return <EmptyPartySlot className="min-w-0 self-start" />;
+}
+
+// A student with the tier the profile owner has. A student they have not recruited carries no tier mark.
+function PartySlot({ student }: { student: PartyViewStudent }) {
+  const { name, variant } = splitVisibleStudentName(student.name);
+  const hasTier = typeof student.tier === "number" && student.tier > 0;
+  return (
+    <li className="min-w-0">
+      <StudentThumb
+        studentUid={student.uid}
+        name={name}
+        variant={variant}
+        fluid
+        scrimLabel={hasTier ? <TierFace tier={student.tier as number} iconClassName="size-3" /> : undefined}
       />
-      <div className="px-4 md:px-6 w-full">
-        <p className={raidPath ? "font-bold group-hover:underline" : "font-bold"}>
+      {hasTier ? <span className="sr-only">, {tierMeaning(student.tier as number)}</span> : null}
+    </li>
+  );
+}
+
+// The raid the party was made for: the boss, its type, terrain, and date. It links to the season page when there is one.
+function PartyRaid({ raid, showAsRaidTip }: { raid: PartyViewRaid; showAsRaidTip: boolean }) {
+  const timeZone = useDisplayTimeZone();
+  // A raid type without season pages, such as allied, shows the raid without a link.
+  const raidPath = raidSeasonPagePath(raid);
+  const src = bossImageUrl(raid.raidBoss.uid);
+  // A new boss can have no image yet; the row then goes without it rather than a broken image frame.
+  const image = useImageFailure(src);
+  const details = [
+    raid.terrain ? terrainLocale[raid.terrain] : null,
+    raid.startAt ? formatInstant(raid.startAt, { timeZone, format: "YYYY/MM/DD" }) : null,
+  ].filter(Boolean);
+
+  const content = (
+    <>
+      {image.failed ? null : (
+        <img
+          ref={image.ref}
+          src={src}
+          alt={raid.raidBoss.name === null ? "" : `${raid.raidBoss.name} 레이드`}
+          loading="lazy"
+          onError={image.onError}
+          className="h-12 w-24 shrink-0 rounded-md bg-v2-inset object-cover object-left"
+        />
+      )}
+      <div className="min-w-0 flex-1">
+        <p className={cn("text-sm font-semibold text-v2-fg", raidPath && "group-hover:underline")}>
           {raidTypeLocale[raid.raidType as RaidType] ?? raid.raidType} {raid.raidBoss.name}
         </p>
-        <p className="text-xs md:text-sm text-neutral-500 dark:text-neutral-300">{raidText}</p>
-        {party.showAsRaidTip && (
-          <p className="flex my-1 text-xs md:text-sm text-neutral-500 dark:text-neutral-300 items-center">
-            <CheckCircleIcon className="mr-1 size-4 inline-block" />
+        {details.length > 0 ? (
+          <p className="mt-0.5 text-xs text-v2-fg-secondary tabular-nums">{details.join(" · ")}</p>
+        ) : null}
+        {showAsRaidTip ? (
+          <p className="mt-1 flex items-center gap-1 text-xs text-v2-success">
+            <CheckCircleIcon className="size-4 shrink-0" aria-hidden="true" />
             컨텐츠 공략으로 공개중
           </p>
-        )}
+        ) : null}
       </div>
     </>
+  );
+
+  return raidPath ? (
+    <Link to={raidPath} className={cn("group flex min-w-0 items-center gap-3 rounded-md", v2FocusRing)}>
+      {content}
+    </Link>
+  ) : (
+    <div className="flex min-w-0 items-center gap-3">{content}</div>
+  );
+}
+
+// The memo is cut at its preview length; "... 더보기" shows the rest and "... 감추기" cuts it again.
+function PartyMemo({ memo }: { memo: string }) {
+  const [opened, setOpened] = useState(false);
+  const cut = memo.length > MEMO_PREVIEW_LENGTH;
+  const toggle = cut ? (
+    <button type="button" aria-expanded={opened} className={memoToggleClassName} onClick={() => setOpened(!opened)}>
+      {opened ? "... 감추기" : "... 더보기"}
+    </button>
   ) : null;
 
   return (
-    <ActionCard actions={[]}>
-      <div className="-mt-4">
-        <SubTitle text={party.name} />
-      </div>
-
-      {sensei && (
-        <Link className="flex items-center -mt-2 mb-4 hover:underline font-bold" to={`/@${sensei.username}`}>
-          <ProfileImage imageSize={6} studentUid={sensei.profileStudentId} />
-          <span className="ml-2 text-sm">@{sensei.username}</span>
-        </Link>
+    <div className="text-sm break-words whitespace-pre-line text-v2-fg">
+      {opened || !cut ? (
+        <>
+          <p>{memo}</p>
+          {toggle ? <p className="mt-2">{toggle}</p> : null}
+        </>
+      ) : (
+        <p>
+          {memo.slice(0, MEMO_PREVIEW_LENGTH)}
+          {toggle}
+        </p>
       )}
-
-      {raidContent &&
-        (raidPath ? (
-          <Link className={raidClassName} to={raidPath}>
-            {raidContent}
-          </Link>
-        ) : (
-          <div className={raidClassName}>{raidContent}</div>
-        ))}
-
-      {party.studentIds.map((squad, index) => (
-        <div
-          key={
-            squad.map((studentUid) => studentUid ?? "empty").join("-") ||
-            `empty-squad-${party.uid}-${index > 0 ? "rest" : "first"}`
-          }
-          className={index > 0 ? "mt-2 pt-2 md:pt-0 border-t border-neutral-200 md:border-0" : undefined}
-        >
-          <StudentCards
-            students={squad.map((uid) => {
-              if (!uid) {
-                return { uid: null };
-              }
-
-              const student = studentsMap.get(uid);
-              if (!student) {
-                return { uid: null };
-              }
-
-              return { uid, name: student.name, tier: student.tier };
-            })}
-            mobileGrid={6}
-            pcGrid={10}
-          />
-        </div>
-      ))}
-
-      {party.memo && (
-        <div className="my-4 whitespace-pre-line text-sm md:text-base">
-          {memoOpened ? (
-            <>
-              <p className="pb-2">{party.memo}</p>
-              {party.memo.length > 100 && (
-                <button type="button" className="text-neutral-500 hover:underline" onClick={() => setMemoOpened(false)}>
-                  ... 감추기
-                </button>
-              )}
-            </>
-          ) : (
-            <p>
-              {party.memo.slice(0, 100)}
-              {party.memo.length > 100 && (
-                <button type="button" className="text-neutral-500 hover:underline" onClick={() => setMemoOpened(true)}>
-                  ... 더보기
-                </button>
-              )}
-            </p>
-          )}
-        </div>
-      )}
-    </ActionCard>
+    </div>
   );
 }

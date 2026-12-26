@@ -7,15 +7,16 @@ import { splitVisibleStudentName } from "~/components/v2/features/students/split
 import { Button } from "~/components/v2/primitives/Button";
 import { SectionTabs } from "~/components/v2/primitives/SectionTabs";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { cn } from "~/lib/utils";
-import { formatCount, ShopSection, ShopSectionHeader } from "./shop-ui";
+import { messages } from "~/messages/event-shop/shop-bonus-section";
+import { ShopSection, ShopSectionHeader } from "./shop-ui";
 
 type BonusItem = EventShopPlanContext["eventRewardBonus"][number];
 type BonusStudent = BonusItem["rewardBonuses"][number]["student"];
-
-const noFavorite = { visible: false, icon: "unfavorited" as const, countText: null, accessibleName: "관심 학생" };
 const STUDENT_PICK_GRID = "grid grid-cols-7 gap-v2-block-gap md:grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))]";
 
 function percent(value: Decimal) {
@@ -26,6 +27,7 @@ function percent(value: Decimal) {
 // until asked for. The picker reads two ways like the earlier calculator: by student, one pick for every currency, or
 // by currency, where each currency lists its strikers and specials with their bonus and can keep its own picks.
 export function ShopBonusSection({ plan }: { plan: EventShopPlanContext }) {
+  const t = messages[useSiteLanguage()];
   const [view, setView] = useState<"student" | "item">("student");
   const [pickerOpen, setPickerOpen] = useState(false);
   const pickerId = useId();
@@ -62,11 +64,7 @@ export function ShopBonusSection({ plan }: { plan: EventShopPlanContext }) {
 
   return (
     <ShopSection id="student-bonus-title" region="student-bonus">
-      <ShopSectionHeader
-        id="student-bonus-title"
-        title="학생 보너스"
-        description="재화마다 보너스가 높은 학생부터 스트라이커 4명, 스페셜 2명까지 적용돼요."
-      />
+      <ShopSectionHeader id="student-bonus-title" title={t.title} description={t.description} />
       <BonusSummary plan={plan} bonusItems={bonusItems} />
       <div className="flex flex-wrap items-center justify-between gap-2">
         <Button
@@ -75,7 +73,7 @@ export function ShopBonusSection({ plan }: { plan: EventShopPlanContext }) {
           aria-controls={pickerOpen ? pickerId : undefined}
           onClick={() => setPickerOpen(!pickerOpen)}
         >
-          학생 선택 · {formatCount(selectedCount)} / {formatCount(students.length)}
+          {t.selectStudents({ selected: selectedCount, total: students.length })}
           {pickerOpen ? (
             <ChevronUpIcon className="size-4" aria-hidden="true" />
           ) : (
@@ -88,32 +86,32 @@ export function ShopBonusSection({ plan }: { plan: EventShopPlanContext }) {
             disabled={!plan.signedIn || plan.recruitedStudentUids.length === 0}
             onClick={applyRecruited}
           >
-            모집한 학생 반영
+            {t.applyRecruited}
           </Button>
           <Button size="sm" onClick={chooseAll}>
-            모두 선택
+            {t.selectAll}
           </Button>
           <Button size="sm" variant="danger-subtle" disabled={!hasSelection} onClick={clear}>
-            초기화
+            {t.reset}
           </Button>
         </div>
       </div>
       {pickerOpen ? (
         <div id={pickerId}>
           <SectionTabs
-            label="학생 보너스 보기"
+            label={t.viewLabel}
             selectedId={view}
             onChange={(id) => setView(id as "student" | "item")}
             items={[
-              { id: "student", label: "학생별" },
-              { id: "item", label: "재화별" },
+              { id: "student", label: t.byStudent },
+              { id: "item", label: t.byCurrency },
             ]}
           />
           {view === "student" ? (
             <>
               {mode === "perItem" ? (
                 <p className="my-3 rounded-md bg-v2-surface p-v2-tile-p text-sm text-v2-fg-secondary">
-                  재화마다 서로 다른 보너스 학생을 선택했어요. 재화별 탭에서 확인해주세요.
+                  {t.perItemNotice}
                 </p>
               ) : null}
               <div className={cn(STUDENT_PICK_GRID, mode === "perItem" ? null : "mt-4")}>
@@ -149,6 +147,8 @@ export function ShopBonusSection({ plan }: { plan: EventShopPlanContext }) {
 }
 
 function BonusSummary({ plan, bonusItems }: { plan: EventShopPlanContext; bonusItems: BonusItem[] }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     // Three currencies side by side even on a phone: each card stacks its parts there so the result stays one row.
     <div className="grid grid-cols-3 gap-2">
@@ -168,7 +168,12 @@ function BonusSummary({ plan, bonusItems }: { plan: EventShopPlanContext; bonusI
               tooltip
             />
             <div className="w-full min-w-0 md:w-auto md:grow">
-              <p className="truncate text-xs font-semibold text-v2-fg md:text-sm">{item.name}</p>
+              <p
+                className="truncate text-xs font-semibold text-v2-fg md:text-sm"
+                lang={gameNameLang(item.name, language)}
+              >
+                {item.name}
+              </p>
               <p className="flex flex-col items-center tabular-nums md:flex-row md:items-baseline md:gap-1.5">
                 <span
                   className={cn(
@@ -180,7 +185,9 @@ function BonusSummary({ plan, bonusItems }: { plan: EventShopPlanContext; bonusI
                 >
                   {ratios ? `${ratios.applied}%` : "—"}
                 </span>
-                <span className="text-xs text-v2-fg-tertiary">최대 {ratios ? `${ratios.maximum}%` : "—"}</span>
+                <span className="text-xs text-v2-fg-tertiary">
+                  {t.maximum({ ratio: ratios ? `${ratios.maximum}%` : "—" })}
+                </span>
               </p>
             </div>
           </div>
@@ -191,6 +198,8 @@ function BonusSummary({ plan, bonusItems }: { plan: EventShopPlanContext; bonusI
 }
 
 function ItemBonusView({ plan, bonusItems }: { plan: EventShopPlanContext; bonusItems: BonusItem[] }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const itemUids = bonusItems.map(({ uid }) => uid);
   return (
     <div className="flex flex-col gap-v2-group-gap">
@@ -199,13 +208,13 @@ function ItemBonusView({ plan, bonusItems }: { plan: EventShopPlanContext; bonus
           pressed={plan.state.bonusStudentSelectionMode === "shared"}
           onPressedChange={(pressed) => pressed && plan.actions.setBonusStudentSelectionMode("shared", itemUids)}
         >
-          모든 재화 동일
+          {t.shared}
         </ToggleChip>
         <ToggleChip
           pressed={plan.state.bonusStudentSelectionMode === "perItem"}
           onPressedChange={(pressed) => pressed && plan.actions.setBonusStudentSelectionMode("perItem", itemUids)}
         >
-          재화마다 다르게
+          {t.perItem}
         </ToggleChip>
       </div>
       {bonusItems.map((item) => {
@@ -221,14 +230,21 @@ function ItemBonusView({ plan, bonusItems }: { plan: EventShopPlanContext; bonus
                 bare
                 tooltip
               />
-              <h3 className="min-w-0 flex-1 truncate text-sm font-medium text-v2-fg">{item.name}</h3>
+              <h3
+                className="min-w-0 flex-1 truncate text-sm font-medium text-v2-fg"
+                lang={gameNameLang(item.name, language)}
+              >
+                {item.name}
+              </h3>
               <p className="shrink-0 text-xs tabular-nums text-v2-fg-tertiary">
-                <span className="font-medium text-v2-fg">적용 {ratios ? `${ratios.applied}%` : "—"}</span> / 최대{" "}
-                {ratios ? `${ratios.maximum}%` : "—"}
+                <span className="font-medium text-v2-fg">
+                  {t.applied({ ratio: ratios ? `${ratios.applied}%` : "—" })}
+                </span>{" "}
+                / {t.maximum({ ratio: ratios ? `${ratios.maximum}%` : "—" })}
               </p>
             </div>
-            <BonusRoleRow studentRole="striker" label="스트라이커" item={item} plan={plan} />
-            <BonusRoleRow studentRole="special" label="스페셜" item={item} plan={plan} />
+            <BonusRoleRow studentRole="striker" label={t.striker} item={item} plan={plan} />
+            <BonusRoleRow studentRole="special" label={t.special} item={item} plan={plan} />
           </section>
         );
       })}
@@ -289,6 +305,8 @@ function BonusStudentThumb({
   selected: boolean;
   onSelect: () => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const recruited = plan.recruitedStudentUids.includes(student.uid);
   const { name, variant } = splitVisibleStudentName(student.name);
   return (
@@ -296,9 +314,10 @@ function BonusStudentThumb({
       studentUid={student.uid}
       name={name}
       variant={variant}
-      recruitmentLabel={recruited ? "모집" : ""}
+      nameLanguage={gameNameLang(student.name, language)}
+      recruitmentLabel={recruited ? t.recruited : ""}
       isNew={false}
-      favorite={noFavorite}
+      favorite={{ visible: false, icon: "unfavorited", countText: null, accessibleName: t.favorite }}
       onSelect={onSelect}
       selected={selected}
       selectedIndicatorPosition="mobile-bottom-left"

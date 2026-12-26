@@ -8,7 +8,12 @@ import {
   searchGlobalIndex,
   studentSearchTerms,
 } from "~/domain/global-search";
+import { type GameText, gameTextValue } from "~/lib/game-text";
+import { getLogger } from "~/lib/observability.server";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { getSenseiChatAccess } from "~/models/sensei";
 import { getAllStudents } from "~/models/student";
+import { getStudentDirectoryStudents } from "~/models/student-directory";
 import { formatStudentFullName } from "~/models/student-name";
 import type { TimelineContent } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
@@ -28,14 +33,15 @@ type MenuSearchResult = {
 
 type StudentSearchResult = {
   type: "student";
-  name: string;
+  /** Null when the student has no name in a language the page can show. */
+  name: GameText | null;
   uid: string;
   to: string;
 };
 
 type EventSearchResult = {
   type: "event";
-  name: string;
+  name: GameText;
   uid: string;
   to: string;
   contentType: SearchableTimelineContentType;
@@ -55,7 +61,10 @@ type SearchIndexCache = {
   promise: Promise<SearchIndexEntry[]>;
 };
 
-const searchIndexCaches = new WeakMap<object, SearchIndexCache>();
+const searchIndexCaches: Record<SiteLanguage, WeakMap<object, SearchIndexCache>> = {
+  ko: new WeakMap(),
+  en: new WeakMap(),
+};
 
 function isSearchableTimelineContent(
   content: TimelineContent,
@@ -63,11 +72,18 @@ function isSearchableTimelineContent(
   return SEARCHABLE_TIMELINE_CONTENT_TYPES.includes(content.contentType as SearchableTimelineContentType);
 }
 
-function getMenuSearchIndexEntries(username?: string | null, isAdmin = false): GlobalSearchEntry<SearchResult>[] {
+function getMenuSearchIndexEntries(
+  username: string | null,
+  isAdmin: boolean,
+  canUseChat: boolean,
+  language: SiteLanguage,
+): GlobalSearchEntry<SearchResult>[] {
   return getSearchableMenuItems({
-    currentUsername: username ?? null,
+    currentUsername: username,
     isSignedIn: Boolean(username),
     isAdmin,
+    canUseChat,
+    language,
   }).map((item) => ({
     terms: { names: [item.name], longNames: [] },
     result: { type: "menu", name: item.name, to: item.to },
@@ -93,29 +109,30 @@ function deduplicateTimelineContentsByContentUid(contents: TimelineContent[]): T
   return [...contentsWithoutContentUid, ...latestContentByContentUid.values()];
 }
 
-async function getSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
+async function getSearchIndex(env: Env, language: SiteLanguage, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
   const cacheKey = env.KV_CACHE;
-  const cached = searchIndexCaches.get(cacheKey);
+  const caches = searchIndexCaches[language];
+  const cached = caches.get(cacheKey);
   if (cached && cached.expiresAt > Date.now()) {
     return cached.promise;
   }
 
   const nextCache: SearchIndexCache = {
     expiresAt: Number.POSITIVE_INFINITY,
-    promise: buildSearchIndex(env, ctx),
+    promise: language === "en" ? buildEnglishSearchIndex(env, ctx) : buildSearchIndex(env, ctx),
   };
 
-  searchIndexCaches.set(cacheKey, nextCache);
+  caches.set(cacheKey, nextCache);
 
   nextCache.promise.then(
     () => {
-      if (searchIndexCaches.get(cacheKey) === nextCache) {
+      if (caches.get(cacheKey) === nextCache) {
         nextCache.expiresAt = Date.now() + SEARCH_INDEX_TTL_MS;
       }
     },
     () => {
-      if (searchIndexCaches.get(cacheKey) === nextCache) {
-        searchIndexCaches.delete(cacheKey);
+      if (caches.get(cacheKey) === nextCache) {
+        caches.delete(cacheKey);
       }
     },
   );
@@ -170,15 +187,113 @@ async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<Searc
   return prepareGlobalSearchEntries([...studentEntries, ...eventEntries]);
 }
 
+/**
+ * Letter case and the full-width forms of Japanese text do not matter in an English search. The single Korean letters
+ * that the index is made of stay as they are, because NFKC would turn them into other characters.
+ */
+function foldEnglishSearchText(text: string): string {
+  return text.replace(/[^\u3131-\u318e]+/g, (part) => part.normalize("NFKC")).toLowerCase();
+}
+
+function foldEnglishSearchEntry(entry: SearchIndexEntry): SearchIndexEntry {
+  return {
+    ...entry,
+    names: entry.names.map(foldEnglishSearchText),
+    longNames: entry.longNames.map(foldEnglishSearchText),
+  };
+}
+
+/**
+ * The index of the English pages. Students are named as in the English directory and are also found by their Korean
+ * names. Contents only have Korean names, so they come from the Korean index.
+ */
+async function buildEnglishSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
+  const [students, koreanIndex] = await Promise.all([
+    getStudentDirectoryStudents(env, true, "en"),
+    getSearchIndex(env, "ko", ctx),
+  ]);
+  const koreanStudentEntries = new Map(
+    koreanIndex.flatMap((entry) => (entry.result.type === "student" ? [[entry.result.uid, entry] as const] : [])),
+  );
+
+  const isVariant = (name: GameText | null) => /[(（]/.test(gameTextValue(name) ?? "");
+  const studentEntries = [...students]
+    .sort((a, b) => Number(isVariant(a.name)) - Number(isVariant(b.name)) || a.order - b.order)
+    .map((student): SearchIndexEntry => {
+      const name = foldEnglishSearchText(gameTextValue(student.name) ?? "");
+      const familyName = foldEnglishSearchText(student.familyName ?? "");
+      const altNames = student.altNames.map(foldEnglishSearchText);
+      const [english] = prepareGlobalSearchEntries([
+        {
+          terms: studentSearchTerms({
+            name,
+            familyName,
+            // The outfit after a Japanese name is left out as for the other names, so an exact name ranks first.
+            altNames: altNames.map((altName) => altName.split("(")[0]),
+            fullName: formatStudentFullName({ uid: student.uid, name, familyName }),
+          }),
+          result: { type: "student" as const, name: student.name, uid: student.uid, to: `/students/${student.uid}` },
+        },
+      ]);
+      const korean = koreanStudentEntries.get(student.uid);
+      // Japanese writes the family name and the given name without a space. `altNames` has the Japanese given name first,
+      // then the family name unless `familyName` already is the Japanese one.
+      const [japaneseName = name, japaneseFamilyName = familyName] = altNames;
+      return {
+        // A student without a name has empty terms, which every search would find.
+        names: [...english.names, ...(korean?.names ?? [])].filter(Boolean),
+        longNames: [...english.longNames, ...altNames, `${japaneseFamilyName}${japaneseName}`, ...(korean?.longNames ?? [])].filter(Boolean),
+        result: english.result,
+      };
+    });
+
+  const eventEntries = koreanIndex.flatMap((entry): SearchIndexEntry[] => {
+    const { result } = entry;
+    if (result.type !== "event") return [];
+    return [{ ...entry, result: { ...result, name: { value: gameTextValue(result.name), language: "ko" } } }];
+  });
+
+  return [...studentEntries, ...eventEntries].map(foldEnglishSearchEntry);
+}
+
 export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<SearchResponse> => {
-  const q = new URL(request.url).searchParams.get("q")?.trim() ?? "";
+  const { searchParams } = new URL(request.url);
+  const q = searchParams.get("q")?.trim() ?? "";
+  // The language of the page that searches. Content names only exist in Korean.
+  const language: SiteLanguage = searchParams.get("language") === "en" ? "en" : DEFAULT_SITE_LANGUAGE;
   if (!q) {
     return { results: [] };
   }
 
   const { env, ctx } = context.cloudflare;
-  const [index, sensei] = await Promise.all([getSearchIndex(env, ctx), getActiveSensei(env, request)]);
+  const [index, sensei] = await Promise.all([getSearchIndex(env, language, ctx), getActiveSensei(env, request)]);
   // Within a match tier, menus come first, then students, then contents.
-  const menuEntries = prepareGlobalSearchEntries(getMenuSearchIndexEntries(sensei?.username, sensei?.role === "admin"));
-  return { results: searchGlobalIndex([...menuEntries, ...index], q, SEARCH_RESULT_LIMIT) };
+  const search = (canUseChat: boolean) => {
+    const menuEntries = getMenuSearchIndexEntries(
+      sensei?.username ?? null,
+      sensei?.role === "admin",
+      canUseChat,
+      language,
+    );
+    const preparedMenus = prepareGlobalSearchEntries(menuEntries);
+    return language === "en"
+      ? searchGlobalIndex(
+          [...preparedMenus.map(foldEnglishSearchEntry), ...index],
+          foldEnglishSearchText(q),
+          SEARCH_RESULT_LIMIT,
+        )
+      : searchGlobalIndex([...preparedMenus, ...index], q, SEARCH_RESULT_LIMIT);
+  };
+  // The chatbot access is read from the database, so only a search that finds the chatbot reads it.
+  const results = search(sensei !== null);
+  const findsChat = results.some((result) => result.type === "menu" && result.to === "/chat");
+  if (!sensei || !findsChat) return { results };
+  let canUseChat = false;
+  try {
+    canUseChat = (await getSenseiChatAccess(env, sensei.id, { ctx })) !== null;
+  } catch (error) {
+    // Many searches find the chatbot next to other results, which must not be lost with this read.
+    getLogger(env, ctx, { route: "api.search.loader" }).error("Failed to read AI chat access", error);
+  }
+  return { results: canUseChat ? results : search(false) };
 };

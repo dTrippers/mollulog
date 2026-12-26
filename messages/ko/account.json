@@ -1,0 +1,176 @@
+{
+  "sessionExpired": {
+    "unavailable": "일시적으로 로그인 상태를 확인할 수 없어요. 잠시 후 다시 시도해주세요."
+  },
+  "discordProfileFeedback": {
+    "linked": "Discord 로그인 계정이 연결됐어요.",
+    "identityInUse": "이미 다른 선생님 계정에 연결된 Discord 계정이에요.",
+    "signinRequired": "로그인 후 다시 시도해주세요.",
+    "cancelled": "Discord 로그인을 취소했어요. 다시 시도해주세요.",
+    "failed": "Discord 계정 연결에 실패했어요. 다시 시도해주세요."
+  },
+  "discordSigninFeedback": {
+    "identityInUse": "이미 연결된 Discord 계정이에요. 다른 계정으로 다시 시도해주세요.",
+    "cancelled": "Discord 로그인을 취소했어요. 다시 시도해주세요.",
+    "failed": "Discord 로그인에 실패했어요. 다시 시도해주세요."
+  },
+  "profileEditor": {
+    "profileStudent": "프로필 학생",
+    "profileStudentDescription": "학생을 프로필 이미지로 설정할 수 있어요",
+    "profileStudentPlaceholder": "프로필 학생 선택",
+    "studentSearch": "학생 이름으로 검색",
+    "friendCode": "친구 코드",
+    "friendCodeDescription": "8자리 영문자",
+    "friendCodePlaceholder": "[소셜] > [친구] > [ID 카드] 에서 확인",
+    "username": "닉네임",
+    "usernameDescription": "4~20글자의 영숫자 및 _ 기호",
+    "usernamePlaceholder": "닉네임 입력",
+    "bio": "자기소개",
+    "bioDescription": "100글자까지 작성할 수 있어요",
+    "bioPlaceholder": "자기소개 입력"
+  },
+  "signInBottomSheet": {
+    "title": "로그인",
+    "close": "로그인 창 닫기",
+    "google": "Google 계정으로 로그인",
+    "discord": "Discord 계정으로 로그인",
+    "github": "GitHub 계정으로 로그인",
+    "passkey": "Passkey로 로그인",
+    "description": "로그인 후 학생 정보, 미래시 계획을 관리해보세요.",
+    "passkeyUnavailable": "이 브라우저에서는 Passkey를 사용할 수 없어요. 다른 방법으로 로그인해주세요.",
+    "passkeyFailed": "Passkey 조회에 실패했어요. 다른 방법으로 로그인해주세요."
+  },
+  "notificationSettingsLink": {
+    "title": "알림 설정",
+    "status": "Discord {status}"
+  },
+  "edit": {
+    "title": "프로필 관리",
+    "saving": "저장 중...",
+    "saved": "저장됨",
+    "visibilityTitle": "프로필 공개 범위",
+    "visibilityDescription": "프로필과 작성한 콘텐츠를 다른 사람에게 공개해요.",
+    "visibilityToggle": "프로필 공개",
+    "growthTitle": "학생 성장도 공개",
+    "growthDescription": "모집한 학생의 성장도를 다른 사람에게 공개해요.",
+    "growthToggle": "학생 성장도 공개",
+    "linked": "연결됨",
+    "link": "연결하기",
+    "profileSection": "프로필 정보",
+    "profileSectionDescription": "프로필 정보와 공개 범위를 관리할 수 있어요",
+    "saveProfile": "프로필 저장",
+    "opinionSection": "의견 표시 설정",
+    "accountSection": "블루 아카이브 계정 정보",
+    "accountSectionDescription": "계정 정보는 다른 사람이 확인할 수 없어요",
+    "memberCode": "회원 코드",
+    "memberCodeDescription": "게임 쿠폰 등록에 사용할 수 있어요",
+    "memberCodePlaceholder": "[메뉴] > [계정] > [고객센터]에서 확인",
+    "saveAccount": "계정 정보 저장",
+    "servicesSection": "연결된 서비스",
+    "servicesSectionDescription": "로그인 수단으로 사용할 수 있어요",
+    "securitySection": "인증 및 보안",
+    "passkeys": "Passkey 관리",
+    "passkeyCount": "{count}개 등록됨",
+    "connectedApps": "연결된 애플리케이션",
+    "dataHistory": "데이터 변경 이력",
+    "signOut": "로그아웃",
+    "deleteAccount": "회원 탈퇴",
+    "authLinked": "로그인 계정이 연결됐어요.",
+    "authIdentityInUse": "이미 다른 선생님 계정에 연결된 로그인 계정이에요.",
+    "authSigninRequired": "로그인 후 다시 시도해주세요.",
+    "authFailed": "로그인 계정 연결에 실패했어요. 다시 시도해주세요.",
+    "unlinkFailed": "Discord 알림 연결을 해제하지 못했어요.",
+    "badRequest": "잘못된 요청이에요. 다시 시도해주세요.",
+    "badVisibility": "공개 설정이 올바르지 않아요.",
+    "usernameRequired": "닉네임을 입력해주세요.",
+    "invalidUsername": "4~20글자의 영숫자 및 _ 기호만 사용할 수 있어요.",
+    "longBio": "100자 이하로 작성해주세요.",
+    "invalidFriendCode": "친구 코드는 알파벳 8글자에요.",
+    "takenUsername": "이미 사용중인 닉네임입니다.",
+    "linkedAccount": "이미 다른 계정에 연결된 로그인 계정이에요."
+  },
+  "connectedApps": {
+    "title": "연결된 애플리케이션",
+    "back": "프로필 관리",
+    "loadError": "연결된 애플리케이션을 불러오지 못했어요.",
+    "empty": "연결된 애플리케이션이 없어요",
+    "connected": "{date} 연결",
+    "lastUsed": "마지막 사용 {date}",
+    "neverUsed": "아직 사용하지 않음",
+    "disconnect": "연결 해제",
+    "confirmLegend": "{app} 연결 해제 확인",
+    "@confirmNotice": "Follows the application's name.",
+    "confirmNotice": "에서 내 데이터에 더 이상 접근할 수 없어요.",
+    "cancel": "취소",
+    "disconnecting": "해제 중...",
+    "confirm": "해제",
+    "badRequest": "요청을 확인할 수 없어요.",
+    "notFound": "연결된 애플리케이션을 찾지 못했어요.",
+    "noConnection": "해제할 수 있는 연결을 찾지 못했어요.",
+    "failed": "연결을 해제하지 못했어요. 잠시 후 다시 시도해주세요."
+  },
+  "@accountLeaveNotice": "Leaving deactivates the account and keeps what the user wrote, so the text promises no more than losing access.",
+  "accountLeaveNotice": {
+    "heading": "회원 탈퇴를 진행할까요?",
+    "description": "탈퇴하면 모든 데이터에 접근할 수 없고 복구할 수 없어요. 정말 진행할까요?"
+  },
+  "leave": {
+    "title": "회원 탈퇴",
+    "back": "프로필 관리",
+    "failed": "탈퇴 처리에 실패했어요. 잠시 후 다시 시도해주세요.",
+    "submit": "회원 탈퇴",
+    "submitting": "탈퇴 처리 중..."
+  },
+  "passkey": {
+    "title": "Passkey 관리",
+    "profile": "프로필 관리"
+  },
+  "page": {
+    "title": "선생님 등록",
+    "description": "프로필 정보는 다른 사람에게 표시돼요",
+    "username": "닉네임",
+    "usernameHint": "4~20글자의 영숫자 및 _ 기호",
+    "usernamePlaceholder": "닉네임 입력",
+    "profileStudent": "프로필 학생",
+    "profileStudentPlaceholder": "프로필 학생 선택",
+    "friendCode": "친구 코드",
+    "friendCodeHint": "8자리 영문자",
+    "friendCodePlaceholder": "[소셜] > [친구] > [ID 카드]에서 확인",
+    "bio": "자기소개",
+    "bioHint": "100글자까지",
+    "bioPlaceholder": "자기소개 입력",
+    "submit": "선생님 등록하기",
+    "submitting": "등록 중...",
+    "invalidUsername": "4~20글자의 영숫자 및 _ 기호만 사용할 수 있어요.",
+    "takenUsername": "이미 사용 중인 닉네임이에요.",
+    "longBio": "100글자 이하로 작성해주세요.",
+    "invalidFriendCode": "친구 코드는 알파벳 8글자예요.",
+    "failed": "선생님 등록에 실패했어요.",
+    "linkedAccount": "이미 다른 계정에 연결된 로그인 계정이에요.",
+    "unavailableDiscord": "이미 연결된 Discord 계정이 있거나 사용할 수 없는 Discord 계정이에요."
+  },
+  "passkeyDeleteConfirmation": {
+    "trigger": "이 Passkey 삭제",
+    "legend": "Passkey 삭제 확인",
+    "notice": "정말 삭제할까요? 삭제된 Passkey는 복구할 수 없어요.",
+    "cancel": "취소",
+    "deleting": "삭제 중...",
+    "confirm": "삭제"
+  },
+  "passkeyEdit": {
+    "name": "이름",
+    "saved": "Passkey 이름을 저장했어요.",
+    "saving": "저장 중...",
+    "save": "이름 저장"
+  },
+  "unauthorized": {
+    "title": "로그인 후 이용해주세요.",
+    "signIn": "로그인"
+  },
+  "passkeyList": {
+    "addFailed": "Passkey를 추가하는 중 오류가 발생했어요.",
+    "today": "오늘",
+    "daysAgo": "{days}일 전",
+    "add": "Passkey 추가"
+  }
+}

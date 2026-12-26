@@ -1,22 +1,25 @@
 import { type LoaderFunctionArgs, type MetaFunction, redirect, type ShouldRevalidateFunction } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { calculateShopPurchaseDays } from "~/domain/event-shop/calculations";
+import type { CardGamePlan } from "~/domain/event-shop/card-game";
+import { withEnglishStudentNames } from "~/domain/event-shop/game-name";
 import { getJankenStudentGrowthUid } from "~/domain/event-shop/janken";
 import { buildEventShopStateIdentity, type SavedShopStateSource } from "~/domain/event-shop-state-key";
-import type { CardGamePlan } from "~/domain/event-shop/card-game";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { isCardGamePlanSaveSubmission, isEventShopPlanSaveSubmission } from "~/lib/revalidation";
-import { socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
 import { getEventContentSchedule, getEventMetadata, getEventShopContentForMetadata } from "~/models/event-content";
 import { type EventShopState, getEventShopState } from "~/models/event-shop-state";
 import { getPlannerState } from "~/models/planner-state";
 import { getRecruitedStudents } from "~/models/recruited-student";
 import { getAllStudents } from "~/models/student";
+import { getEnglishStudentNamesByUid } from "~/models/student-directory";
 import { getTimelineContentDatesByContentUid } from "~/models/timeline-dates.server";
 import { getUserResourceInventoryMapByItemUids } from "~/models/user-resource-inventory";
 import { getEventShopOwnedQuantities } from "~/views/event-shop-owned-quantities";
 import EventShopController from "./events.$uid._components/EventShopController";
+import { eventScreenMeta } from "./events.$uid._components/event-screen-meta";
 import { getEventShopAvailability } from "./events.$uid._components/event-shop-availability";
 
 export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
@@ -39,15 +42,29 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     return { status: availability, eventName: metadata.name };
   }
 
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  let namesUnavailable = false;
   try {
-    const [shopContent, shopSchedule, canonicalShopDates, currentUser] = await Promise.all([
-      getEventShopContentForMetadata(env, metadata),
+    const [koreanOrEnglishContent, shopSchedule, canonicalShopDates, currentUser, studentNames] = await Promise.all([
+      getEventShopContentForMetadata(env, metadata, false, language),
       metadata.shopContentUid
         ? getEventContentSchedule(env, metadata.shopContentUid, metadata.runType, metadata.uid, { ctx })
         : null,
       metadata.shopContentUid ? getTimelineContentDatesByContentUid(env, metadata.shopContentUid, { ctx }) : null,
       getActiveSensei(env, request),
+      // Without them the shop still names its students by the game data's English, else Japanese.
+      language === "en"
+        ? getEnglishStudentNamesByUid(env).catch((error: unknown) => {
+            logger.error("Failed to load English student names", error, { operation: "shop-student-names" });
+            namesUnavailable = true;
+            return null;
+          })
+        : null,
     ]);
+    const shopContent =
+      koreanOrEnglishContent && studentNames
+        ? withEnglishStudentNames(koreanOrEnglishContent, studentNames)
+        : koreanOrEnglishContent;
     if (!shopContent || shopContent.shopResources.length === 0) {
       return { status: "no-data" as const, eventName: metadata.name };
     }
@@ -113,6 +130,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     }
     return {
       status: "ready" as const,
+      ...(namesUnavailable ? { namesUnavailable } : {}),
       eventName: metadata.name,
       stages: shopContent.stages,
       shopResources: shopContent.shopResources,
@@ -143,10 +161,13 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   !isEventShopPlanSaveSubmission(args) && !isCardGamePlanSaveSubmission(args) && args.defaultShouldRevalidate;
 
-export const meta: MetaFunction<typeof loader> = ({ data, location }) => {
-  const title = `${data?.eventName ?? "이벤트"} - 상점 계산기`;
-  return [{ title: `${title} | 몰루로그` }, ...socialMeta({ title, pathname: location.pathname })];
-};
+export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =>
+  eventScreenMeta({
+    matches,
+    pathname: location.pathname,
+    koreanEventName: data?.eventName,
+    titles: { ko: "상점 계산기", en: "Shop Calculator" },
+  });
 
 export default function EventShop() {
   return <EventShopController />;

@@ -64,6 +64,7 @@ import { compareInstantDesc, formatInstant } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { socialMeta } from "~/lib/seo";
+import { localizedPath, parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getSenseiById, isSenseiProfileVisibleTo } from "~/models/sensei";
@@ -95,6 +96,7 @@ export const handle = { pageShare: hideOnOwnerOnlyTimeline } satisfies PageShare
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
   const demo = isDemoWalkthroughTimelineUid(params.uid);
   const [storedTimeline, currentUser] = await Promise.all([
     params.uid && !demo ? getPostgresWalkthroughTimeline(env, params.uid, { ctx }) : null,
@@ -153,8 +155,9 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
           defenseType: timeline.defenseType,
         }).toString()}`
       : null,
+    // The shared link is the Korean page, the only one search engines index.
     detailUrl: new URL(`/timelines/${timeline.uid}`, request.url).toString(),
-    viewerUrl: new URL(`/timelines/${timeline.uid}/viewer`, request.url).toString(),
+    viewerUrl: new URL(localizedPath(`/timelines/${timeline.uid}/viewer`, language), request.url).toString(),
     students: referencedStudents,
   };
 };

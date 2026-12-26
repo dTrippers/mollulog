@@ -1,0 +1,75 @@
+{
+  "@furniture": "The text of the furniture catalog screen.",
+  "furniture": {
+    "pageTitle": "가구 도감",
+    "pageDescription": "테마별 가구 구성과 보유 현황을 확인해보세요.",
+    "themeList": "테마 목록",
+    "themeNotFound": "테마를 찾을 수 없어요.",
+    "byTheme": "테마별 보기",
+    "allFurniture": "전체 가구",
+    "signInToRecord": "로그인 후 보유 수량 기록",
+    "search": "검색",
+    "searchAndFilter": "검색 및 필터",
+    "searchByName": "이름 검색",
+    "themePlaceholder": "가구 또는 테마 이름",
+    "furniturePlaceholder": "가구 이름",
+    "clearFilters": "필터 해제",
+    "categoryFilter": "분류",
+    "rarityFilter": "희귀도",
+    "interactionFilter": "상호작용 학생 있음",
+    "resultSummary": "전체 {total, number}종 중 {shown, number}종 표시 중",
+    "loading": "불러오는 중...",
+    "retry": "다시 시도",
+    "dataUnavailable": "가구 도감 데이터를 확인할 수 없어요.",
+    "noData": "가구 정보가 아직 없어요.",
+    "noThemes": "표시할 테마가 아직 없어요.",
+    "noResults": "검색 결과가 없어요.",
+    "emptyTheme": "이 테마에 등록된 가구가 없어요.",
+    "noMatchingFurniture": "검색 조건에 맞는 가구가 없어요.",
+    "noFurniture": "등록된 가구가 아직 없어요.",
+    "viewTheme": "{name} 테마 상세 보기",
+    "themeImage": "{name} 대표 이미지",
+    "noThemeImage": "대표 이미지 없음",
+    "furnitureCount": "가구 {value, number}종",
+    "categoryCount": "{value, number}종",
+    "ownedCount": "보유 {owned}/{total}종",
+    "collectionProgress": "테마 수집 진행도",
+    "enlargeImage": "{title} 이미지 크게 보기",
+    "imageFailed": "{name}: 이미지를 불러올 수 없음",
+    "imageFailedText": "이미지를 불러올 수 없어요.",
+    "nameUnavailable": "이름 확인 불가",
+    "furnitureLabel": "{name} · {rarity} 등급",
+    "owned": "보유",
+    "quantityLabel": "{name} 보유 수량",
+    "unregistered": "미등록 상태예요. 수량을 확인한 뒤 0 이상으로 입력해 주세요.",
+    "confirmedNotOwned": "확인된 미보유 상태예요.",
+    "confirmedOwned": "보유 상태예요.",
+    "categories": {
+      "furnitures": "가구",
+      "decorations": "장식",
+      "interiors": "인테리어"
+    }
+  },
+  "furnitureInputErrors": {
+    "emptyRecorded": "기록한 수량은 비워 둘 수 없어요.",
+    "notNonNegativeInteger": "0 이상의 정수만 입력할 수 있어요.",
+    "exceedsMax": "최대 수량(2,147,483,647)보다 많아요.",
+    "saveFailed": "저장하지 못했어요."
+  },
+  "furnitureInteractionStudentsPopover": {
+    "heading": "상호작용 학생",
+    "show": "{furnitureName} 상호작용 학생 {count}명 보기",
+    "nameUnavailable": "이름 확인 불가"
+  },
+  "page": {
+    "documentTitle": "가구 도감 | 몰루로그"
+  },
+  "server": {
+    "loadError": "가구 도감을 불러오지 못했어요.",
+    "invalidRequest": "요청을 확인할 수 없어요.",
+    "signInToSave": "보유 수량을 저장하려면 로그인해 주세요.",
+    "invalidSaveRequest": "저장 요청을 확인할 수 없어요.",
+    "furnitureNotFound": "도감에서 가구를 찾을 수 없어요.",
+    "saveFailed": "가구 보유량을 저장하지 못했어요. 잠시 후 다시 시도해 주세요."
+  }
+}

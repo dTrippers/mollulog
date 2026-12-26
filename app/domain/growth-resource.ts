@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import {
   ABILITY_RELEASE_COST_BANDS,
   ABILITY_RELEASE_WB_UIDS,
@@ -11,6 +12,8 @@ import {
   type WeaponExpByBonusFamily,
 } from "~/domain/growth-material-exp";
 import { ResourceTypeEnum } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
+import type { SiteLanguage } from "~/lib/site-language";
 
 export type GrowthResourceSource = "level" | "skill" | "equipment" | "tier" | "gear" | "relationship" | "ability";
 
@@ -20,6 +23,8 @@ export type GrowthResourceItem = {
   rarity: number;
   amount: number;
   name?: string;
+  /** Set on the English site when the name is not in English. */
+  nameLanguage?: GameTextLanguage;
   category?: string | null;
   subCategory?: string | null;
   source: GrowthResourceSource;
@@ -140,6 +145,7 @@ export type SkillCostLevelKey =
   | "ex3"
   | "ex4"
   | "ex5"
+  | "ex6"
   | "normal2"
   | "normal3"
   | "normal4"
@@ -529,7 +535,7 @@ const EQUIPMENT_TIER_RECIPE: Record<number, readonly { tier: number; amount: num
   ],
 };
 
-const EX_SKILL_LEVELS = [2, 3, 4, 5] as const;
+const EX_SKILL_LEVELS = [2, 3, 4, 5, EX_SKILL_MAX_LEVEL] as const;
 const NORMAL_SKILL_LEVELS = [2, 3, 4, 5, 6, 7, 8, 9] as const;
 
 // BAQL currently omits non-EX level 10 materials. 9->10 uses Secret Tech Sheet, not Secret Tech Sheet Piece.
@@ -704,6 +710,12 @@ export function calculateGearResourceItems(
   }
 
   return Array.from(items.values());
+}
+
+export function hasCompleteExLevelSixCosts(costs: SkillCostStudent["ex6"]): boolean {
+  return costs?.length === 3 &&
+    new Set(costs.map(({ item }) => item.uid)).size === 3 &&
+    costs.every(({ amount }) => Number.isSafeInteger(amount) && amount > 0);
 }
 
 export function calculateSkillResourceItems(
@@ -1044,6 +1056,7 @@ function accumulateSkillRange(
       continue;
     }
 
+    if (prefix === "ex" && level === EX_SKILL_MAX_LEVEL && !hasCompleteExLevelSixCosts(skillCost.ex6)) continue;
     const levelKey = `${prefix}${level}` as SkillCostLevelKey;
     const levelItems = skillCost[levelKey] ?? [];
     for (const levelItem of levelItems) {
@@ -1332,6 +1345,26 @@ export const GROWTH_RESOURCE_KIND_LABELS: Record<number, string> = {
   [GROWTH_RESOURCE_KIND_ORDER.equipmentExp]: "강화석",
   [GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth]: "고유무기 성장 재료",
 } satisfies Record<GrowthResourceKindOrder, string>;
+
+const ENGLISH_GROWTH_RESOURCE_KIND_LABELS: Record<number, string> = {
+  [GROWTH_RESOURCE_KIND_ORDER.eleph]: "Eleph",
+  [GROWTH_RESOURCE_KIND_ORDER.characterExp]: "Activity Reports",
+  [GROWTH_RESOURCE_KIND_ORDER.bd]: "Blu-rays",
+  [GROWTH_RESOURCE_KIND_ORDER.techNote]: "Tech Notes",
+  [GROWTH_RESOURCE_KIND_ORDER.favor]: "Gifts",
+  [GROWTH_RESOURCE_KIND_ORDER.artifact]: "Artifacts",
+  [GROWTH_RESOURCE_KIND_ORDER.ability]: "Workbooks",
+  [GROWTH_RESOURCE_KIND_ORDER.equipment]: "Equipment Blueprints",
+  [GROWTH_RESOURCE_KIND_ORDER.other]: "Other",
+  [GROWTH_RESOURCE_KIND_ORDER.equipmentExp]: "Enhancement Stones",
+  [GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth]: "Exclusive Weapon Materials",
+} satisfies Record<GrowthResourceKindOrder, string>;
+
+/** The name of a resource section in a language. */
+export function getGrowthResourceKindLabel(kindOrder: number, language: SiteLanguage = "ko"): string {
+  const labels = language === "en" ? ENGLISH_GROWTH_RESOURCE_KIND_LABELS : GROWTH_RESOURCE_KIND_LABELS;
+  return labels[kindOrder] ?? labels[GROWTH_RESOURCE_KIND_ORDER.other];
+}
 
 const GROWTH_RESOURCE_KIND_DISPLAY_ORDER = [
   GROWTH_RESOURCE_KIND_ORDER.characterExp,

@@ -43,6 +43,25 @@ const emptyState = {
 };
 
 describe("student calculator", () => {
+  it.each([5, 6])("resolves the EX level against its catalog cap of %i", (maxLevel) => {
+    const skills = [
+      {
+        uid: "skill-ex",
+        skillType: StudentSkillTypeEnum.Ex,
+        name: "EX",
+        iconUrl: null,
+        maxLevel,
+        levels: [],
+        description: null,
+        additionalSkillUids: [],
+        selectableSkills: [],
+      },
+    ];
+    const student = { ...createStudent(), skills };
+    expect(resolveStudentCalculatorState(student, { ...emptyState, skillEx: 5 }).skillEx).toBe(5);
+    expect(resolveStudentCalculatorState(student, { ...emptyState, skillEx: 6 }).skillEx).toBe(maxLevel);
+  });
+
   it("uses the minimum calculable values for missing state", () => {
     expect(resolveStudentCalculatorState({ initialTier: 3 }, emptyState)).toMatchObject({
       level: 1,

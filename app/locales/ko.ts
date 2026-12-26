@@ -272,17 +272,6 @@ function getRelativeTimeParts(at: dayjs.Dayjs, { now = dayjs(), timeZone }: Rela
   return { remainingDays, remainingHours };
 }
 
-export function relativeTime(at: dayjs.Dayjs, options: RelativeTimeOptions = {}): string {
-  const { remainingDays, remainingHours } = getRelativeTimeParts(at, options);
-  if (remainingDays >= 2) {
-    return `${remainingDays}일 후`;
-  }
-  if (remainingDays === 1) {
-    return "내일";
-  }
-  return `${remainingHours}시간 후`;
-}
-
 export function remainingTime(
   at: dayjs.Dayjs,
   options: RelativeTimeOptions = {},
@@ -311,7 +300,7 @@ export const jankenLocale = {
   shopCurrencyTarget: (shopCurrency: string) => `${shopCurrency} 부족분`,
   shopCurrencyTargetAmount: (shopCurrency: string, amount: number) => `${shopCurrency} ${amount.toLocaleString()}개`,
   studentGoalTarget: (resource: string, tier: string) => `${resource} ${tier}`,
-  scoreGoalTarget: (score: number) => `누적 스코어 ${Math.floor(score / 10_000).toLocaleString()}만 점`,
+  scoreGoalTarget: (score: string) => `누적 스코어 ${score} 점`,
   equipmentGoalTarget: (tier: number) => `무술대회 장비 T${tier}`,
   shopAverageMissingWarning: "세부 설정에 1회 평균 스코어가 없어서 플레이 횟수를 계산하지 못했어요.",
   scoreAverageSummary: "1회 평균 스코어를 입력하면 계산해요.",
@@ -332,8 +321,8 @@ export const jankenLocale = {
   required: "필요",
   shopCurrencySubtitle: "상점 재화",
   shortfall: (amount: number) => `${amount.toLocaleString()}개 부족`,
-  scoreShortfall: (score: number) =>
-    score >= 10_000 ? `${Math.floor(score / 10_000).toLocaleString()}만 점 부족` : `${score.toLocaleString()}점 부족`,
+  scoreShortfall: (score: number) => `${score.toLocaleString()}점 부족`,
+  largeScoreShortfall: (score: string) => `${score} 점 부족`,
   enough: "충분해요",
   reached: "이미 이뤘어요",
   averageInputPlaceholder: "입력",
@@ -366,14 +355,13 @@ export const jankenLocale = {
   targetScore: "목표 스코어",
   averageScore: "1회 평균 스코어",
   averageScoreShort: "1회 평균",
-  scorePreset: (score: number, tier: number) => `${Math.floor(score / 10_000)}만 · ${tier}단계`,
+  scorePreset: (score: string, tier: number) => `${score} · ${tier}단계`,
   scoreAverageRequired: "1회 평균 스코어를 입력해 주세요.",
   scoreAverageNeeded: "1회 평균 필요",
-  scoreInMan: (score: number) => `${Math.floor(score / 10_000).toLocaleString()}만`,
   prerequisiteStep: "초회 클리어",
   prerequisiteNote: "각 1회 · ☆3 클리어 · 초회 보상 포함",
   equipmentStep: (tier: number) => `장비 T${tier}까지`,
-  scoreStep: (score: number) => `누적 스코어 ${jankenLocale.scoreInMan(score)}`,
+  scoreStep: (score: string) => `누적 스코어 ${score}`,
   remainingStep: "남은 목표",
   normalStage: (number: number) => `노말 ${number}`,
   storyStage: (number: number) => `스토리 ${number}`,
@@ -384,9 +372,8 @@ export const jankenLocale = {
   multiplierNote: "☆3 클리어 후 배율",
   scoreResult: (score: number) => `예상 +${score.toLocaleString()}점`,
   equipmentStepResult: (name: string, have: number, need: number, tier: number) =>
-    `${name} ${Math.floor(have).toLocaleString()} / ${need.toLocaleString()} → 장비 T${tier}`,
-  studentStepResult: (have: number, need: number) =>
-    `엘레프 ${Math.floor(have).toLocaleString()} / ${need.toLocaleString()}`,
+    `${name} ${have.toLocaleString()} / ${need.toLocaleString()} → 장비 T${tier}`,
+  studentStepResult: (have: number, need: number) => `엘레프 ${have.toLocaleString()} / ${need.toLocaleString()}`,
   efficiencyTab: "효율 비교",
   scoreRewardsTab: "누적 스코어 보상",
   equipmentTab: "장비 강화",
@@ -416,7 +403,8 @@ export const jankenLocale = {
   overwrite: "내 입력으로 저장",
   entryCurrency: "입장 재화",
   studentGrowth: "학생 성장",
-  tierLabel: (tier: number) => (tier <= 5 ? `${tier}성` : `고유무기 ${tier - 5}`),
+  tierLabel: (tier: number) => `${tier}성`,
+  weaponTierLabel: (level: number) => `고유무기 ${level}`,
   shopCurrency: "상점 재화",
   equipmentCurrency: "장비 강화 재화",
   stageCleared: (stage: string) => `${stage} 클리어`,
@@ -479,14 +467,6 @@ export const cardFlipLocale = {
   unavailableDescription: "상점 계산기의 카드 뒤집기 계산도 할 수 없어요",
   invalidTitle: "카드별 보상 정보를 불러오지 못했어요",
   invalidDescription: "일부 카드 정보가 올바르지 않아 상점 계산기의 카드 뒤집기 계산도 할 수 없어요",
-  cardCostStatement: (resourceName: string, costs: { flip: number; quantity: number }[]) => {
-    if (costs.every(({ quantity }) => quantity === costs[0]?.quantity)) {
-      return `카드 1장당 ${resourceName} ${costs[0]?.quantity.toLocaleString() ?? 0}개가 필요해요`;
-    }
-    return `뒤집는 순서별 소비 재화: ${costs
-      .map(({ flip, quantity }) => `${flip}장째 ${resourceName} ${quantity.toLocaleString()}개`)
-      .join(" · ")}`;
-  },
   rarity: {
     1: { text: "N", color: "grey" },
     2: { text: "R", color: "blue" },
@@ -629,8 +609,7 @@ export const roadPuzzleLocale = {
   reward: "보상",
   rewardHelp: "경로가 지나야 하는 보상 칸을 눌러 표시해요",
   rewardTileCount: (count: number) => `보상 칸 ${count}개`,
-  noRouteMapTitle: (round: number, map: number, count: number) =>
-    `${roadPuzzleLocale.mapTitle(round, map)}, ${roadPuzzleLocale.rewardTileCount(count)}: 경로 없음`,
+  noRouteMapTitle: (title: string, count: number) => `${title}, ${roadPuzzleLocale.rewardTileCount(count)}: 경로 없음`,
   rowUnit: "행",
   columnUnit: "열",
   routePassesCell: "경로가 지나는 칸",
@@ -653,15 +632,18 @@ export const roadPuzzleLocale = {
   viewerCostHelp: "기대값은 남은 레일이 무작위 순서로 등장하고, 경로가 완성되면 멈출 때 평균적으로 필요한 재화예요.",
   plannerPending: "철도 연결 비용을 계산하고 있어요",
   plannerFailed: "철도 연결 비용을 계산하지 못해 소탕 횟수와 필요한 AP를 보여드릴 수 없어요",
-  resultTitle: (round: number, map: number, counts: { straight: number; longCurve: number; shortCurve: number }) =>
-    `${roadPuzzleLocale.mapRound(round)} 맵${round >= 7 ? ` ${map}` : ""}, 레일 ${counts.straight + counts.longCurve + counts.shortCurve}개: 직선 ${counts.straight}, 큰 곡선 ${counts.longCurve}, 작은 곡선 ${counts.shortCurve}`,
-  mapTitle: (round: number, map: number) => `${roadPuzzleLocale.mapRound(round)}${round >= 7 ? ` 맵 ${map}` : " 맵"}`,
-  mapRound: (round: number) => (round >= 7 ? "7회차~" : `${round}회차`),
+  resultTitle: (title: string, total: number, counts: { straight: number; longCurve: number; shortCurve: number }) =>
+    `${title}, 레일 ${total}개: 직선 ${counts.straight}, 큰 곡선 ${counts.longCurve}, 작은 곡선 ${counts.shortCurve}`,
+  // Rounds from 7 on repeat under one label and have several maps.
+  mapTitle: (round: number) => `${round}회차 맵`,
+  loopMapTitle: (map: number) => `7회차~ 맵 ${map}`,
+  loopRound: "7회차~",
   witnessStep: (index: number, type: string) => `${index + 1}단계: ${type}`,
 } as const;
 
 // Draft copy taken from the approved prototype; the Korean copy audit runs after the screen is built.
-export type CardGameRichText = (string | { b: string } | { icon: "entry" | "perk" })[];
+/** `name` is a game data name inside a sentence, which a translation marks with its own language. */
+export type CardGameRichText = (string | { b: string } | { icon: "entry" | "perk" } | { name: string })[];
 export type CardGameGuideBlock = { kind: "p"; text: CardGameRichText } | { kind: "ul"; items: CardGameRichText[] };
 export type CardGameGuideFacts = {
   entryName: string;

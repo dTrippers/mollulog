@@ -63,7 +63,6 @@ jest.mock("~/components/v2/layout", () => {
     PanelSheet: ({ children }: { children: ReactNode }) => createElement("section", null, children),
   };
 });
-jest.mock("~/components/v2/features/events/EventHero", () => ({ EventHero: () => null }));
 jest.mock("~/components/v2/features/students/RecruitmentStudentCard", () => ({ RecruitmentStudentCard: () => null }));
 jest.mock("~/components/v2/features/resources/ResourceThumb", () => ({ ResourceThumb: () => null }));
 jest.mock("~/contexts/TimeZoneProvider", () => ({ useDisplayTimeZone: () => "UTC" }));

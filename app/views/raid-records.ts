@@ -1,3 +1,4 @@
+import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import {
   computeRaidClearResult,
   getRaidRecordRankStatus,
@@ -6,6 +7,7 @@ import {
   isRaidSeasonOngoing,
   isRaidSeasonStarted,
   isScoreOnlyRaidRecord,
+  RAID_RECORD_SERVERS,
   type RaidRecord,
   type RaidRecordDefenseType,
   type RaidRecordRaidType,
@@ -13,9 +15,12 @@ import {
   type RaidRecordScoreMode,
   type RaidRecordServer,
   type RaidRecordSnapshot,
-  RAID_RECORD_SERVERS,
 } from "~/domain/raid-record";
 import { isInstantBefore, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
+import { type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
+import { getLogger } from "~/lib/observability.server";
+import type { SiteLanguage } from "~/lib/site-language";
+import { getEnglishRaidBossNames } from "~/models/raid";
 import {
   getRaidRecordRecruitedSnapshots,
   getRaidRecordSeasons,
@@ -24,6 +29,7 @@ import {
 } from "~/models/raid-record";
 import { findNumberedForecastRaidSeason } from "~/models/raid-season.server";
 import { getAllStudents } from "~/models/student";
+import { getEnglishStudentSearchNames } from "~/models/student-directory";
 
 // What a list row, a table row, and the detail header show about a season.
 export type RaidRecordSeasonView = {
@@ -31,7 +37,9 @@ export type RaidRecordSeasonView = {
   raidType: RaidRecordRaidType;
   seasonIndex: number;
   counterpartSeasonIndex: number | null;
-  boss: { uid: string; name: string | null };
+  // On the English site `name` is the English name, `nameLanguage` is set when it is in another language, and
+  // `searchNames` are the Japanese and Korean names, which search also matches.
+  boss: { uid: string; name: string | null; nameLanguage?: GameTextLanguage; searchNames?: string[] };
   terrain: RaidRecordSeason["terrain"];
   startAt: UtcIsoString;
   endAt: UtcIsoString | null;
@@ -40,6 +48,41 @@ export type RaidRecordSeasonView = {
   scoreDefenseTypes: RaidRecordSeason["scoreDefenseTypes"];
   rankConfirmAt: UtcIsoString | null;
 };
+
+type RecordStudentName = Pick<RaidRecordFormStudent, "name" | "nameLanguage" | "altNames">;
+
+/**
+ * Reads the student names of the page's language and returns a function that names a student. English search also
+ * finds the Korean names. `unavailable` tells that the read failed.
+ */
+export async function loadRaidRecordStudentNaming(env: Env, language: SiteLanguage, ctx?: ExecutionContext) {
+  let unavailable = false;
+  const names =
+    language === "ko"
+      ? null
+      : await getEnglishStudentSearchNames(env).catch((error: unknown) => {
+          unavailable = true;
+          getLogger(env, ctx, { operation: "loadRaidRecordStudentNaming" }).error(
+            "Failed to load English student names",
+            error,
+          );
+          return new Map<string, { name: null; searchNames: string[] }>();
+        });
+  return {
+    unavailable,
+    name(student: { uid: string; name: string; altNames: string[] }): RecordStudentName {
+      if (!names) return { name: student.name, altNames: student.altNames };
+      const english = names.get(student.uid);
+      const name = english?.name ?? null;
+      const nameLanguage = gameTextLang(name);
+      return {
+        name: gameTextValue(name) ?? NAME_UNAVAILABLE,
+        ...(nameLanguage ? { nameLanguage } : {}),
+        altNames: [...new Set([...(english?.searchNames ?? []), student.name, ...student.altNames])],
+      };
+    },
+  };
+}
 
 export type RaidRecordScoreView = {
   defenseType: RaidRecordDefenseType;
@@ -124,6 +167,42 @@ function seasonKey(raidType: string, seasonIndex: number) {
   return `${raidType}:${seasonIndex}`;
 }
 
+/** Puts the boss names of the page's language on season views. `unavailable` tells that the read of them failed. */
+export async function loadRaidRecordBossNaming(env: Env, language: SiteLanguage, ctx?: ExecutionContext) {
+  let unavailable = false;
+  const bosses =
+    language === "ko"
+      ? null
+      : await getEnglishRaidBossNames(env).catch((error: unknown) => {
+          unavailable = true;
+          getLogger(env, ctx, { operation: "loadRaidRecordBossNaming" }).error(
+            "Failed to load English raid boss names",
+            error,
+          );
+          return null;
+        });
+  const names = new Map(bosses?.map((boss) => [boss.uid, boss]));
+  return {
+    unavailable,
+    name<Season extends Pick<RaidRecordSeasonView, "boss">>(season: Season): Season {
+      if (language === "ko") return season;
+      const { uid, name: koreanName } = season.boss;
+      const english = names.get(uid);
+      const name = english?.name ?? null;
+      const nameLanguage = gameTextLang(name);
+      return {
+        ...season,
+        boss: {
+          uid,
+          name: unavailable ? NAME_UNAVAILABLE : gameTextValue(name),
+          ...(nameLanguage ? { nameLanguage } : {}),
+          searchNames: [english?.japaneseName, koreanName].filter((value): value is string => Boolean(value)),
+        },
+      };
+    },
+  };
+}
+
 export type RaidRecordListView = {
   server: RaidRecordServer;
   // null lists both raid types together.
@@ -135,6 +214,8 @@ export type RaidRecordListView = {
   // Seasons of the server (and raid type, when one is chosen) that ended without a record.
   unrecordedPastSeasonCount: number;
   now: UtcIsoString;
+  // English only: the read of the boss names failed.
+  namesUnavailable: boolean;
 };
 
 export async function loadRaidRecordList(
@@ -143,11 +224,13 @@ export async function loadRaidRecordList(
   server: RaidRecordServer,
   raidType: RaidRecordRaidType | null,
   ctx?: ExecutionContext,
+  language: SiteLanguage = "ko",
 ): Promise<RaidRecordListView> {
   const now = nowUtcIso();
-  const [records, seasons] = await Promise.all([
+  const [records, seasons, bossNaming] = await Promise.all([
     listRaidRecords(env, userId, { ctx }),
     getRaidRecordSeasons(env, server, { forecastCounterparts: true }),
+    loadRaidRecordBossNaming(env, language, ctx),
   ]);
   const seasonByKey = new Map(seasons.map((season) => [seasonKey(season.raidType, season.seasonIndex), season]));
   const serverRecords = records.filter((record) => record.server === server);
@@ -166,7 +249,7 @@ export async function loadRaidRecordList(
       unavailableRecords.push({ uid: record.uid, seasonIndex: record.seasonIndex });
       continue;
     }
-    rows.push(row);
+    rows.push({ ...row, season: bossNaming.name(row.season) });
   }
   // 총력전 and 대결전 number their seasons separately, so the start time orders them together.
   rows.sort(
@@ -181,7 +264,16 @@ export async function loadRaidRecordList(
       !isRaidSeasonOngoing(season, now) &&
       !recordedSeasons.has(seasonKey(season.raidType, season.seasonIndex)),
   ).length;
-  return { server, raidType, counts, rows, unavailableRecords, unrecordedPastSeasonCount, now };
+  return {
+    server,
+    raidType,
+    counts,
+    rows,
+    unavailableRecords,
+    unrecordedPastSeasonCount,
+    now,
+    namesUnavailable: bossNaming.unavailable,
+  };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -196,11 +288,14 @@ export type RaidRecordFormSeasonOption = RaidRecordSeasonView & {
 export type RaidRecordFormStudent = {
   uid: string;
   name: string;
+  // Set where the name is not in the language of the page.
+  nameLanguage?: GameTextLanguage;
   // Other names the student goes by, which the party search also matches.
   altNames: string[];
   role: "striker" | "special";
   initialTier: number;
   equipmentSlots: number;
+  exSkillMaxLevel?: number | null;
   // Released on the Korean server. A Japanese server record can also hold the others.
   released: boolean;
 };
@@ -212,6 +307,8 @@ export type RaidRecordFormData = {
   // The current growth state of each recruited student, by student uid.
   recruited: Record<string, RaidRecordSnapshot>;
   now: UtcIsoString;
+  // English only: the read of the boss or student names failed.
+  namesUnavailable: boolean;
 };
 
 export async function loadRaidRecordFormData(
@@ -219,13 +316,16 @@ export async function loadRaidRecordFormData(
   userId: number,
   servers: readonly RaidRecordServer[] = RAID_RECORD_SERVERS,
   ctx?: ExecutionContext,
+  language: SiteLanguage = "ko",
 ): Promise<RaidRecordFormData> {
   const now = nowUtcIso();
-  const [records, seasonLists, students, recruited] = await Promise.all([
+  const [records, seasonLists, students, recruited, bossNaming, studentNaming] = await Promise.all([
     listRaidRecords(env, userId, { ctx }),
     Promise.all(servers.map((server) => getRaidRecordSeasons(env, server, { forecastCounterparts: true }))),
     getAllStudents(env, true),
     getRaidRecordRecruitedSnapshots(env, userId),
+    loadRaidRecordBossNaming(env, language, ctx),
+    loadRaidRecordStudentNaming(env, language, ctx),
   ]);
   const recordUidByKey = new Map(
     records.map((record) => [`${record.server}:${seasonKey(record.raidType, record.seasonIndex)}`, record.uid]),
@@ -235,7 +335,7 @@ export async function loadRaidRecordFormData(
     seasonsByServer[server] = seasonLists[index]
       .filter((season) => isRaidSeasonStarted(season, now))
       .map((season) => ({
-        ...toRaidRecordSeasonView(season, now),
+        ...bossNaming.name(toRaidRecordSeasonView(season, now)),
         recordUid: recordUidByKey.get(`${server}:${seasonKey(season.raidType, season.seasonIndex)}`) ?? null,
       }));
   });
@@ -243,15 +343,16 @@ export async function loadRaidRecordFormData(
     seasonsByServer,
     students: students.map((student) => ({
       uid: student.uid,
-      name: student.name,
-      altNames: student.altNames,
+      ...studentNaming.name(student),
       role: student.role === "special" ? "special" : "striker",
       initialTier: student.initialTier,
       equipmentSlots: student.equipments.length,
+      exSkillMaxLevel: student.exSkillMaxLevel,
       released: student.released,
     })),
     recruited,
     now,
+    namesUnavailable: bossNaming.unavailable || studentNaming.unavailable,
   };
 }
 
@@ -287,6 +388,8 @@ export type RaidRecordTableView = {
   // Every started season of the server and raid type, newest first.
   rows: RaidRecordTableRowView[];
   now: UtcIsoString;
+  // English only: the read of the boss names failed.
+  namesUnavailable: boolean;
 };
 
 export async function loadRaidRecordTable(
@@ -295,11 +398,13 @@ export async function loadRaidRecordTable(
   server: RaidRecordServer,
   raidType: RaidRecordRaidType,
   ctx?: ExecutionContext,
+  language: SiteLanguage = "ko",
 ): Promise<RaidRecordTableView> {
   const now = nowUtcIso();
-  const [records, seasons] = await Promise.all([
+  const [records, seasons, bossNaming] = await Promise.all([
     listRaidRecords(env, userId, { ctx }),
     getRaidRecordSeasons(env, server, { forecastCounterparts: true }),
+    loadRaidRecordBossNaming(env, language, ctx),
   ]);
   const recordByKey = new Map(
     records
@@ -313,7 +418,7 @@ export async function loadRaidRecordTable(
       const record = recordByKey.get(seasonKey(season.raidType, season.seasonIndex)) ?? null;
       const row = record ? toRaidRecordRowView(record, season, now) : null;
       return {
-        season: toRaidRecordSeasonView(season, now),
+        season: bossNaming.name(toRaidRecordSeasonView(season, now)),
         record:
           record && row
             ? {
@@ -329,7 +434,7 @@ export async function loadRaidRecordTable(
         unavailableRecordUid: record && !row ? record.uid : null,
       };
     });
-  return { server, raidType, rows, now };
+  return { server, raidType, rows, now, namesUnavailable: bossNaming.unavailable };
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -367,7 +472,10 @@ export type RaidChartRecordContextView = {
   jp: RaidChartSeasonView | null;
 };
 
-export function toRaidChartRecordView(record: RaidRecord, season: Pick<RaidRecordSeason, "rankConfirmAt">): RaidChartRecordView {
+export function toRaidChartRecordView(
+  record: RaidRecord,
+  season: Pick<RaidRecordSeason, "rankConfirmAt">,
+): RaidChartRecordView {
   return {
     uid: record.uid,
     scores: record.scores.map(({ defenseType, score }) => ({ defenseType, score })),

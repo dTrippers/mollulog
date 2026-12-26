@@ -1,0 +1,74 @@
+{
+  "furniture": {
+    "pageTitle": "Furniture",
+    "pageDescription": "See the furniture in each theme and keep track of what you own.",
+    "themeList": "Themes",
+    "themeNotFound": "Theme not found.",
+    "byTheme": "By Theme",
+    "allFurniture": "All Furniture",
+    "signInToRecord": "Sign in to record quantities",
+    "search": "Search",
+    "searchAndFilter": "Search & Filters",
+    "searchByName": "Search by name",
+    "themePlaceholder": "Furniture or theme name",
+    "furniturePlaceholder": "Furniture name",
+    "clearFilters": "Clear filters",
+    "categoryFilter": "Category",
+    "rarityFilter": "Rarity",
+    "interactionFilter": "With Interacting Students",
+    "resultSummary": "Showing {shown, number} of {total, number} {total, plural, one {item} other {items}}",
+    "loading": "Loading...",
+    "retry": "Try again",
+    "dataUnavailable": "The furniture catalog data is unavailable.",
+    "noData": "There is no furniture data yet.",
+    "noThemes": "There are no themes to show yet.",
+    "noResults": "No results.",
+    "emptyTheme": "This theme has no furniture yet.",
+    "noMatchingFurniture": "No furniture matches your search.",
+    "noFurniture": "No furniture has been added yet.",
+    "viewTheme": "View the {name} theme",
+    "themeImage": "{name} preview image",
+    "noThemeImage": "No preview image",
+    "furnitureCount": "{value, number} {value, plural, one {item} other {items}}",
+    "categoryCount": "{value, number} {value, plural, one {item} other {items}}",
+    "ownedCount": "Owned {owned}/{total}",
+    "collectionProgress": "Theme collection progress",
+    "enlargeImage": "Enlarge the image of {title}",
+    "imageFailed": "{name}: image unavailable",
+    "imageFailedText": "Couldn't load the image.",
+    "nameUnavailable": "Name unavailable",
+    "furnitureLabel": "{name} · {rarity}",
+    "owned": "Owned",
+    "quantityLabel": "Quantity of {name} owned",
+    "unregistered": "Not recorded yet. Check how many you have and enter 0 or more.",
+    "confirmedNotOwned": "Recorded as not owned.",
+    "confirmedOwned": "Recorded as owned.",
+    "categories": {
+      "furnitures": "Furniture",
+      "decorations": "Decorations",
+      "interiors": "Interiors"
+    }
+  },
+  "furnitureInputErrors": {
+    "emptyRecorded": "A recorded quantity can't be left empty.",
+    "notNonNegativeInteger": "Enter a whole number of 0 or more.",
+    "exceedsMax": "The number is over the maximum of 2,147,483,647.",
+    "saveFailed": "Couldn't save."
+  },
+  "furnitureInteractionStudentsPopover": {
+    "heading": "Interacting Students",
+    "show": "View the {count, plural, one {student} other {{count} students}} who can interact with {furnitureName}",
+    "nameUnavailable": "Name unavailable"
+  },
+  "page": {
+    "documentTitle": "Furniture | MolluLog"
+  },
+  "server": {
+    "loadError": "Couldn't load the furniture catalog.",
+    "invalidRequest": "Couldn't read the request.",
+    "signInToSave": "Sign in to save your quantities.",
+    "invalidSaveRequest": "Couldn't read the save request.",
+    "furnitureNotFound": "That furniture item isn't in the catalog.",
+    "saveFailed": "Couldn't save the quantity. Try again in a moment."
+  }
+}

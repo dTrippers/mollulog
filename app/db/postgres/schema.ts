@@ -11,7 +11,7 @@ import {
   unique,
   uniqueIndex,
 } from "drizzle-orm/pg-core";
-import type { AccountLabel } from "~/domain/account-label";
+import type { StoredAccountLabel } from "~/domain/account-label";
 import type { InventoryAuditChange, InventoryAuditKind } from "~/domain/api-audit-history";
 import type { CacheRefreshJobStatus, CacheRefreshTaskName, CacheRefreshTaskResults } from "~/domain/cache-refresh";
 import type { CouponReward } from "~/domain/coupon";
@@ -36,6 +36,7 @@ import type {
 } from "~/domain/raid-video";
 import type { RecruitGoal } from "~/domain/recruit-recommendation";
 import type { SiteBannerPreset, SiteBannerScreen } from "~/domain/site-banner";
+import type { SiteLanguage } from "~/lib/site-language";
 import type {
   MenuBadgeLabelMode,
   MenuBadgeRedDotMode,
@@ -106,7 +107,7 @@ export const pgSenseisTable = pgTable(
     createdAt: timestamptz("created_at").notNull().defaultNow(),
     updatedAt: timestamptz("updated_at").notNull().defaultNow(),
     hideRecruitmentOpinions: boolean("hide_recruitment_opinions").notNull().default(true),
-    labels: jsonb().$type<AccountLabel[]>().notNull().default([]),
+    labels: jsonb().$type<StoredAccountLabel[]>().notNull().default([]),
   },
   (table) => [
     uniqueIndex("senseis_uid_uidx").on(table.uid),
@@ -522,6 +523,7 @@ export const pgSiteBannersTable = pgTable(
     colorPreset: text("color_preset").$type<SiteBannerPreset>().notNull(),
     link: text().notNull(),
     screens: jsonb().$type<SiteBannerScreen[]>().notNull().default([]),
+    language: text().$type<SiteLanguage>().notNull().default("ko"),
     startsAt: timestamptz("starts_at").notNull(),
     endsAt: timestamptz("ends_at").notNull(),
     createdAt: timestamptz("created_at").notNull().defaultNow(),

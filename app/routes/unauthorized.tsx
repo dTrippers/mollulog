@@ -1,10 +1,23 @@
-import { ExclamationCircleIcon } from "@heroicons/react/24/outline";
-import { EmptyView } from "~/components/primitives";
+import type { MetaFunction } from "react-router";
+import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { messages as unauthorizedMessages } from "~/messages/account/unauthorized";
+import { UnauthorizedState } from "./unauthorized._components/UnauthorizedState";
+
+// The Korean page has no title of its own.
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return language === "en" ? [{ title: `${unauthorizedMessages.en.title} | ${SITE_NAMES.en}` }] : [];
+};
 
 export default function Unauthorized() {
   return (
-    <div className="my-32">
-      <EmptyView Icon={ExclamationCircleIcon} text="로그인 후 이용해주세요." />
-    </div>
+    <V2Page width="reading">
+      <PageHeader title={unauthorizedMessages[useSiteLanguage()].title} titleHidden />
+      <PageMain>
+        <UnauthorizedState />
+      </PageMain>
+    </V2Page>
   );
 }

@@ -1,6 +1,8 @@
 import { UserIcon } from "@heroicons/react/24/outline";
 import { Children, type CSSProperties, type ReactNode } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-records/party-slot-groups";
 
 // The width of one slot. On a phone the slots share the row's full width; from the sm breakpoint each is 64px.
 export const partySlotWidthClassName = "min-w-0 sm:w-16";
@@ -57,6 +59,7 @@ function SlotGroup({
 // An empty slot of a saved party, kept in place: which slots are left empty is part of the party. It shows a person
 // icon, as a round portrait does for a missing student.
 export function EmptyPartySlot({ className, square = false }: { className?: string; square?: boolean }) {
+  const text = messages[useSiteLanguage()];
   return (
     <li className={cn("shrink-0", className)}>
       <span
@@ -68,7 +71,7 @@ export function EmptyPartySlot({ className, square = false }: { className?: stri
       >
         <UserIcon className="size-5 sm:size-6" />
       </span>
-      <span className="sr-only">비어 있음</span>
+      <span className="sr-only">{text.empty}</span>
     </li>
   );
 }

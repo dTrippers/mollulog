@@ -3,6 +3,7 @@ export { default as NavigationBar, NavigationFavoriteEmptyHint } from "./Navigat
 export { getInitialNavigationFlyoutPosition, NavigationFlyout } from "./NavigationFlyout";
 export { NavigationFavoriteMenuRow, NavigationMenuRow } from "./NavigationMenuRow";
 export { NavigationRail } from "./NavigationRail";
+export { NavigationSettingsPopover } from "./NavigationSettingsPopover";
 export { default as NotificationHistoryPopover } from "./NotificationHistoryPopover";
 export * from "./navigation-menu";
 export { getOverlayScrollbarMetrics, OverlayScrollArea } from "./OverlayScrollArea";

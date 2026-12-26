@@ -160,10 +160,14 @@ Read each source file for props and behavior before building a new part.
 - `features/resources/ResourceThumb`: item image with rarity background and quantity chip.
 - `features/students/TierInput`: growth tier control (★ up to 5, then the exclusive weapon).
 - `features/students/GrowthValueInput`: one number segment of a growth field.
+- `features/students/StudentSelect`: single-student select for forms, with portrait, name and variant, a searchable list and a hidden input.
 - `layout/PageActionBar`: floating bottom action bar for a step's actions.
 - `primitives/HintChip`: short label whose detail opens in a popover.
 - `primitives/TooltipButton`: image button that names itself in a tooltip.
 - `primitives/StatusNotice`: one status line with an icon and text.
+- `primitives/FormField`: label with a "필수" tag on required fields only, a hint under the label and error text, wired to its control with `required` and `aria-describedby`.
+- `primitives/TextInput`: single-line text field that takes the props `FormField` passes.
+- `primitives/TextArea`: multi-line text field with the same look and props.
 - `primitives/Dialog`: modal for a full-size image or a confirmation.
 - `primitives/SectionTabs`: in-section tabs, vertical on wide containers.
 - `features/feedback/FeedbackSheet`: the v2 feedback sheet.

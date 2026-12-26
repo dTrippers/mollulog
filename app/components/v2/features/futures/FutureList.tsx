@@ -1,6 +1,7 @@
 import { ChevronRightIcon, StarIcon } from "@heroicons/react/16/solid";
 import { ClockIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { FutureContentGroup } from "~/domain/futures/content-timeline-grouping";
 import {
   type FutureSpecialCase,
@@ -15,10 +16,12 @@ import {
 } from "~/domain/futures/futures-view-model";
 import { formatInstantDateKey, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { ContentMedia } from "./ContentMedia";
+import { ContentName } from "./ContentName";
 import { ContentHighlightOverlay } from "./FeaturedContentBanner";
 import { getFutureMediaTypeLabel } from "./labels";
 import StudentPortrait from "../students/StudentPortrait";
@@ -49,6 +52,7 @@ export function FutureList({
   highlightedContentUid,
   highlightAnimationKey = 0,
 }: FutureListProps) {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <div className="space-y-5">
       {groups.map((group) => {
@@ -59,14 +63,16 @@ export function FutureList({
             <header className="flex min-h-v2-row-min items-center justify-between gap-3 border-b border-v2-inset px-v2-block-p py-2">
               {group.groupDate === null ? (
                 <h2 id={headingId} className="text-sm font-semibold text-v2-live">
-                  ● 진행 중
+                  {t.ongoingMark}
                 </h2>
               ) : (
                 <h2 id={headingId} className="text-sm text-v2-fg">
                   <DateHeading since={group.groupDate} now={now} timeZone={timeZone} />
                 </h2>
               )}
-              <span className="text-xs text-v2-fg-tertiary tabular-nums">{group.contents.length}건</span>
+              <span className="text-xs text-v2-fg-tertiary tabular-nums">
+                {t.contentCount({ count: group.contents.length })}
+              </span>
             </header>
             <ul className="divide-y divide-v2-inset">
               {group.contents.map((content) => (
@@ -98,7 +104,7 @@ export function FutureList({
 }
 
 function DateHeading({ since, now, timeZone }: { since: UtcIsoString; now: UtcIsoString; timeZone: string }) {
-  const parts = getDayDividerParts(since, now, timeZone);
+  const parts = getDayDividerParts(since, now, timeZone, useSiteLanguage());
   return (
     <>
       <span className="font-semibold tabular-nums">{parts.dateText}</span>{" "}
@@ -122,9 +128,11 @@ function ListRow({
   onRevealSpoiler: (contentUid: string) => void;
   onOpenContent: (contentUid: string) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = futuresMessages[language];
   const hidden = content.isSpoiler && !revealed;
   const linkable = content.linkable && !hidden;
-  const typeLabel = getFutureMediaTypeLabel(content);
+  const typeLabel = getFutureMediaTypeLabel(content, language);
   const ongoing = isOngoingFutureContent(content.since, content.until, now);
   const remaining =
     ongoing && content.until && !content.endless ? getRemainingTime(content.until, now, timeZone) : null;
@@ -138,6 +146,7 @@ function ListRow({
     endless: content.endless,
     now,
     timeZone,
+    language,
   });
   const hasLongNotes = specialCases.some((specialCase) => specialCase.kind === "caution-period");
   // A hidden spoiler row shows the same period as any other row.
@@ -147,6 +156,7 @@ function ListRow({
     endless: content.endless,
     contentType: content.contentType,
     timeZone,
+    language,
   });
   const name = content.name.replaceAll("\n", " ");
   const media = (
@@ -207,9 +217,9 @@ function ListRow({
       <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-3">
         {hidden ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
-            <span className="text-sm font-semibold text-v2-fg">스포일러가 포함되어 있어요</span>
+            <span className="text-sm font-semibold text-v2-fg">{t.spoilerNotice}</span>
             <Button variant="secondary" size="sm" onClick={() => onRevealSpoiler(content.uid)}>
-              내용 보기
+              {t.showContent}
             </Button>
           </div>
         ) : (
@@ -220,7 +230,7 @@ function ListRow({
             )}
             title={name}
           >
-            {name}
+            <ContentName name={content.name} segments={content.nameSegments} singleLine />
           </p>
         )}
         {notes}
@@ -281,17 +291,18 @@ function SpecialNote({
   constrained?: boolean;
   flexible?: boolean;
 }) {
+  const language = useSiteLanguage();
   const noteClassName = flexible ? "lg:min-w-0 lg:flex-1" : constrained ? "lg:shrink-0" : undefined;
   const textClassName = flexible ? "lg:min-w-0 lg:truncate" : undefined;
   if (specialCase.kind === "perk-free") {
     return (
       <span className={cn("inline-flex items-center gap-1 font-semibold text-v2-perk", noteClassName)}>
         <StarIcon className="size-3.5 lg:shrink-0" aria-hidden="true" />
-        <span className={textClassName}>{specialCase.freePulls}회 무료</span>
+        <span className={textClassName}>{futuresMessages[language].freePulls({ count: specialCase.freePulls })}</span>
       </span>
     );
   }
-  const cautionText = getCautionText(specialCase);
+  const cautionText = getCautionText(specialCase, language);
   if (cautionText !== null) {
     return (
       <span className={cn("inline-flex items-center gap-1 font-semibold text-v2-warning tabular-nums", noteClassName)}>

@@ -6,8 +6,10 @@ import { PageMain } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { TreasureHuntConfig, TreasureHuntRoundConfig } from "~/domain/event-shop";
 import type { TreasureHuntBoardCoordinate, TreasureHuntBoardOrientation } from "~/domain/treasure-hunt";
+import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import {
   loadTreasureHuntBoard,
   MAX_UNDO_SNAPSHOTS,
@@ -26,19 +28,19 @@ import {
   placementSize,
   shapeKey,
 } from "~/lib/treasure-hunt/board-utils";
-import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { useTreasureHuntBoardAnalysis } from "~/lib/treasure-hunt/useTreasureHuntBoardAnalysis";
-import { treasureHuntLocale } from "~/locales/ko";
+import { messages as treasureHuntMessages } from "~/messages/event-minigames/treasure-hunt";
 
 type TreasureHuntScreenProps = { eventUid: string; config: TreasureHuntConfig | null };
 type SelectedShape = { width: number; height: number; orientation: TreasureHuntBoardOrientation };
 const EMPTY_BOARD: TreasureHuntBoardSnapshot = { round: 1, knownEmpty: [], foundTreasures: [] };
 
 export function TreasureHuntScreen({ eventUid, config }: TreasureHuntScreenProps) {
+  const t = treasureHuntMessages[useSiteLanguage()];
   if (!config) {
     return (
       <PageMain>
-        <StatusNotice tone="neutral">{treasureHuntLocale.noData}</StatusNotice>
+        <StatusNotice tone="neutral">{t.noData}</StatusNotice>
       </PageMain>
     );
   }
@@ -46,6 +48,7 @@ export function TreasureHuntScreen({ eventUid, config }: TreasureHuntScreenProps
 }
 
 function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; config: TreasureHuntConfig }) {
+  const t = treasureHuntMessages[useSiteLanguage()];
   const [persisted, setPersisted] = useState<PersistedTreasureHuntBoard>({
     version: 1,
     board: EMPTY_BOARD,
@@ -125,9 +128,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
     if (placement) {
       const failure = getPlacementFailure(round, persisted.board, placement, { x, y });
       if (failure) {
-        setInvalidMessage(
-          failure === "overlap" ? treasureHuntLocale.placementOverlap : treasureHuntLocale.placementOutOfBounds,
-        );
+        setInvalidMessage(failure === "overlap" ? t.placementOverlap : t.placementOutOfBounds);
         return;
       }
       const found: RecordedTreasure = { id: persisted.nextTreasureId, x, y, ...placement };
@@ -237,22 +238,18 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
       : null;
   const nextRound = persisted.board.round < config.loopRound ? persisted.board.round + 1 : config.loopRound;
   const nextRoundLabel =
-    nextRound === config.loopRound ? treasureHuntLocale.roundAfter(config.loopRound) : `${nextRound}회차`;
+    nextRound === config.loopRound ? t.roundAfter({ round: config.loopRound }) : t.round({ round: nextRound });
 
   return (
     <PageMain>
       <div className="space-y-v2-block-gap">
-        <ShopSection
-          title={treasureHuntLocale.boardTitle}
-          persistenceKey="event-treasure-hunt-section::board"
-          variant="shop"
-        >
+        <ShopSection title={t.boardTitle} persistenceKey="event-treasure-hunt-section::board" variant="shop">
           <section className="space-y-v2-block-gap">
-            <p className="text-sm text-v2-fg-secondary">{treasureHuntLocale.boardCaption}</p>
+            <p className="text-sm text-v2-fg-secondary">{t.boardCaption}</p>
 
             <div className="flex min-w-0 items-center gap-2">
               <span id="treasure-hunt-round-label" className="shrink-0 text-sm text-v2-fg-secondary">
-                {treasureHuntLocale.boardRound}
+                {t.boardRound}
               </span>
               {/* biome-ignore lint/a11y/useSemanticElements: The pressed buttons form a named single-selection control. */}
               <div
@@ -263,7 +260,9 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                 <div className="flex w-max gap-1 whitespace-nowrap">
                   {Array.from({ length: config.loopRound }, (_, index) => index + 1).map((value) => {
                     const label =
-                      value === config.loopRound ? treasureHuntLocale.roundAfter(config.loopRound) : `${value}회차`;
+                      value === config.loopRound
+                        ? t.roundAfter({ round: config.loopRound })
+                        : t.round({ round: value });
                     return (
                       <ToggleChip
                         key={value}
@@ -283,31 +282,31 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                 tone="danger"
                 action={
                   <Button size="sm" onClick={analysis.retry}>
-                    {treasureHuntLocale.retry}
+                    {t.retry}
                   </Button>
                 }
               >
-                {treasureHuntLocale.boardFailed}
+                {t.boardFailed}
               </StatusNotice>
             ) : !structurallyValid || analysis.status === "inconsistent" ? (
               <StatusNotice
                 tone="danger"
                 action={
                   <Button size="sm" onClick={undo} disabled={persisted.undoStack.length === 0}>
-                    {treasureHuntLocale.undo}
+                    {t.undo}
                   </Button>
                 }
               >
-                {treasureHuntLocale.boardInconsistent}
+                {t.boardInconsistent}
               </StatusNotice>
             ) : complete ? (
-              <StatusNotice tone="success">{treasureHuntLocale.noRemainingTreasure}</StatusNotice>
+              <StatusNotice tone="success">{t.noRemainingTreasure}</StatusNotice>
             ) : analysis.status === "ok" && analysis.result?.status === "ok" ? (
               <p className="text-sm font-medium text-v2-fg-secondary">
-                {treasureHuntLocale.recommendation(
-                  analysis.result.recommended.length,
-                  Math.round(maximumProbability(analysis.result.cells) * 100),
-                )}
+                {t.recommendation({
+                  count: analysis.result.recommended.length,
+                  probability: Math.round(maximumProbability(analysis.result.cells) * 100),
+                })}
               </p>
             ) : null}
 
@@ -319,7 +318,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                   <div
                     ref={gridRef}
                     role="grid"
-                    aria-label={treasureHuntLocale.boardTitle}
+                    aria-label={t.boardTitle}
                     aria-rowcount={composition.boardHeight}
                     aria-colcount={composition.boardWidth}
                     className={`grid gap-1 transition-opacity duration-v2-base motion-reduce:transition-none ${isCalculating && probabilityReady ? "opacity-60" : ""}`}
@@ -343,7 +342,12 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                             role="gridcell"
                             aria-rowindex={y + 1}
                             aria-colindex={x + 1}
-                            aria-label={`${y + 1}행 ${x + 1}열, ${treasure.width}×${treasure.height} 보물`}
+                            aria-label={t.treasureCellLabel({
+                              row: y + 1,
+                              column: x + 1,
+                              width: treasure.width,
+                              height: treasure.height,
+                            })}
                             aria-selected={isSelected}
                             tabIndex={focusedCell.x === x && focusedCell.y === y ? 0 : -1}
                             data-board-x={x}
@@ -381,6 +385,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                           aria-rowindex={y + 1}
                           aria-colindex={x + 1}
                           aria-label={getCellLabel(
+                            t,
                             x,
                             y,
                             showProbability ? probability : null,
@@ -406,7 +411,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                           {showProbability ? (
                             Math.round(probability * 100)
                           ) : empty.has(key) ? (
-                            <CheckIcon className="size-4" aria-label="빈 칸" />
+                            <CheckIcon className="size-4" aria-label={t.emptyCell} />
                           ) : null}
                         </button>
                       );
@@ -429,7 +434,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                         className="inline-flex items-center gap-2 rounded-md bg-v2-popover-surface px-3 py-2 text-sm font-medium text-v2-fg shadow-lg backdrop-blur-md"
                       >
                         <ArrowPathIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                        {treasureHuntLocale.boardCalculating}
+                        {t.boardCalculating}
                       </span>
                     </div>
                   ) : null}
@@ -444,15 +449,15 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                     >
                       {invalidMessage ??
                         (selected
-                          ? `${selected.width}×${selected.height} 보물을 선택했어요.`
+                          ? t.selectedNotice({ width: selected.width, height: selected.height })
                           : placement
-                            ? `${placement.width}×${placement.height} 보물을 놓을 칸을 선택해주세요.`
-                            : "칸을 선택해 빈 칸 또는 보물 위치를 기록하세요.")}
+                            ? t.placementNotice({ width: placement.width, height: placement.height })
+                            : t.idleNotice)}
                     </p>
                     <div className="flex flex-wrap gap-2">
                       {selected ? (
                         <Button variant="danger-subtle" size="sm" onClick={removeSelected}>
-                          보물 기록 지우기
+                          {t.clearTreasureRecord}
                         </Button>
                       ) : null}
                       {placement || selected ? (
@@ -464,28 +469,28 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                             setInvalidMessage(null);
                           }}
                         >
-                          취소
+                          {t.cancel}
                         </Button>
                       ) : null}
                       <Button size="sm" onClick={undo} disabled={persisted.undoStack.length === 0}>
-                        {treasureHuntLocale.undo}
+                        {t.undo}
                       </Button>
                       <Button size="sm" onClick={reset}>
-                        {treasureHuntLocale.reset}
+                        {t.reset}
                       </Button>
                       <Button
                         size="sm"
                         variant={complete ? "primary" : "secondary"}
                         onClick={() => startNextRound(nextRound)}
                       >
-                        {complete ? treasureHuntLocale.nextRoundLabel(nextRoundLabel) : treasureHuntLocale.nextRound}
+                        {complete ? t.nextRoundLabel({ roundLabel: nextRoundLabel }) : t.nextRound}
                       </Button>
                     </div>
                   </div>
 
                   <div className="space-y-2">
                     <h3 className="text-sm font-semibold text-v2-fg">
-                      {treasureHuntLocale.remainingTreasures} · {remainingCount}
+                      {t.remainingTreasures} · {remainingCount}
                     </h3>
                     {remaining.map((shape) => (
                       <div
@@ -497,7 +502,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                           {shape.width}×{shape.height}
                         </span>
                         <span className="text-xs text-v2-fg-secondary">
-                          {treasureHuntLocale.remainingCount(shape.remaining, shape.total)}
+                          {t.remainingCount({ remaining: shape.remaining, total: shape.total })}
                         </span>
                         <div className="ml-auto flex gap-2">
                           {(
@@ -512,10 +517,10 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                               placement.orientation === orientation;
                             const label =
                               shape.width === shape.height
-                                ? treasureHuntLocale.place
+                                ? t.place
                                 : orientation === "horizontal"
-                                  ? treasureHuntLocale.horizontal
-                                  : treasureHuntLocale.vertical;
+                                  ? t.horizontal
+                                  : t.vertical;
                             return (
                               <Button
                                 key={orientation}
@@ -542,13 +547,13 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
               </div>
             </div>
             <p className="sr-only" aria-live="polite">
-              {foundCount}개 보물 기록
+              {t.foundCount({ count: foundCount })}
             </p>
           </section>
         </ShopSection>
 
         <ShopSection
-          title={treasureHuntLocale.roundDetails}
+          title={t.roundDetails}
           persistenceKey="event-treasure-hunt-section::round-details"
           storageKey="event-treasure-hunt-section::round-details"
           variant="shop"
@@ -561,24 +566,25 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
 }
 
 function TreasureRoundDetails({ config }: { config: TreasureHuntConfig }) {
+  const t = treasureHuntMessages[useSiteLanguage()];
   const firstRound = getRoundConfig(config, 1);
   return (
     <div className="@container space-y-v2-group-gap">
       <div className="flex flex-wrap gap-x-6 gap-y-3">
         <div>
-          <p className="mb-2 text-xs font-medium text-v2-fg-secondary">{treasureHuntLocale.boardSize}</p>
+          <p className="mb-2 text-xs font-medium text-v2-fg-secondary">{t.boardSize}</p>
           <div className="flex h-10 items-center text-sm font-medium tabular-nums text-v2-fg">
             {firstRound.boardWidth}×{firstRound.boardHeight}
           </div>
         </div>
         <div>
-          <p className="mb-2 text-xs font-medium text-v2-fg-secondary">{treasureHuntLocale.cellCost}</p>
+          <p className="mb-2 text-xs font-medium text-v2-fg-secondary">{t.cellCost}</p>
           <div className="flex h-10 items-center">
             <TreasureResourceThumb reward={firstRound.cellCost} quantity={firstRound.cellCost.quantity} />
           </div>
         </div>
         <div>
-          <p className="mb-2 text-xs font-medium text-v2-fg-secondary">{treasureHuntLocale.openCellReward}</p>
+          <p className="mb-2 text-xs font-medium text-v2-fg-secondary">{t.openCellReward}</p>
           <div className="flex min-h-10 flex-wrap items-center gap-1">
             {firstRound.openCellRewards.map((reward) => (
               <TreasureResourceThumb
@@ -597,7 +603,9 @@ function TreasureRoundDetails({ config }: { config: TreasureHuntConfig }) {
             0,
           );
           const label =
-            round.round === config.loopRound ? treasureHuntLocale.roundAfter(config.loopRound) : `${round.round}회차`;
+            round.round === config.loopRound
+              ? t.roundAfter({ round: config.loopRound })
+              : t.round({ round: round.round });
           return (
             <div key={round.round} className="min-w-0 rounded-md bg-v2-surface p-v2-tile-p">
               <div className="flex flex-wrap justify-between gap-2 text-sm">
@@ -605,8 +613,10 @@ function TreasureRoundDetails({ config }: { config: TreasureHuntConfig }) {
                   {label} · {round.boardWidth}×{round.boardHeight}
                 </strong>
                 <span className="text-xs tabular-nums text-v2-fg-secondary">
-                  이론상 {(occupiedCells * round.cellCost.quantity).toLocaleString()}~
-                  {(round.boardWidth * round.boardHeight * round.cellCost.quantity).toLocaleString()}
+                  {t.theoreticalRange({
+                    minimum: occupiedCells * round.cellCost.quantity,
+                    maximum: round.boardWidth * round.boardHeight * round.cellCost.quantity,
+                  })}
                 </span>
               </div>
               <div className="mt-2 space-y-3">
@@ -618,7 +628,7 @@ function TreasureRoundDetails({ config }: { config: TreasureHuntConfig }) {
                     <div className="flex min-w-0 items-center gap-2 sm:h-10">
                       <TreasureShapeGlyph width={treasure.width} height={treasure.height} />
                       <span className="min-w-0 whitespace-nowrap text-xs text-v2-fg-secondary">
-                        {treasure.width}×{treasure.height} · {treasure.count.toLocaleString()}개
+                        {t.shapeCount({ width: treasure.width, height: treasure.height, count: treasure.count })}
                       </span>
                     </div>
                     <div className="flex flex-wrap gap-1">
@@ -689,11 +699,18 @@ function getRoundConfig(config: TreasureHuntConfig, roundNumber: number): Treasu
   return round;
 }
 
-function getCellLabel(x: number, y: number, probability: number | null, recommended: boolean, empty: boolean) {
-  const label = `${y + 1}행 ${x + 1}열`;
-  if (empty) return `${label}, 빈 칸으로 기록됨`;
-  if (probability === null) return `${label}, 확률 계산 중`;
-  return `${label}, 보물 확률 ${Math.round(probability * 100)}%${recommended ? ", 추천 칸" : ""}`;
+function getCellLabel(
+  t: (typeof treasureHuntMessages)["ko"],
+  x: number,
+  y: number,
+  probability: number | null,
+  recommended: boolean,
+  empty: boolean,
+) {
+  const position = t.cellPosition({ row: y + 1, column: x + 1 });
+  if (empty) return t.emptyCellLabel({ position });
+  if (probability === null) return t.pendingCellLabel({ position });
+  return t.probabilityCellLabel({ position, probability: Math.round(probability * 100), recommended });
 }
 
 function getHeatClass(percent: number) {

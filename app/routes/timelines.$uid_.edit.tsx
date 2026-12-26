@@ -15,6 +15,7 @@ import { getAllStudentsMap } from "~/models/student";
 import {
   loadTimelineEditorOptions,
   parseWalkthroughFormData,
+  validateWalkthroughExSkillLevels,
   walkthroughStudentNameLookup,
 } from "./timelines._components/timeline-route-data.server";
 
@@ -52,6 +53,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   try {
     const input = parseWalkthroughFormData(await request.formData());
     const students = await getAllStudentsMap(env, true);
+    validateWalkthroughExSkillLevels(input.document, students);
     const updated = await updatePostgresWalkthroughTimelineWithCommunityPost(
       env,
       params.uid,

@@ -2,7 +2,7 @@ import type { Defense } from "~/graphql/graphql";
 import type { RaidType } from "~/models/content.d";
 import { createProtobufRootCache, fetchProtobuf, RANK_API_BASE_URL } from "./base";
 
-const STATS_PROTO_SCHEMA = `
+export const STATS_PROTO_SCHEMA = `
 syntax = "proto3";
 
 package stats;

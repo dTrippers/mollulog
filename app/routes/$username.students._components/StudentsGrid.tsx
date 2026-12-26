@@ -3,6 +3,7 @@ import { IdentificationIcon, MinusCircleIcon, PlusCircleIcon } from "@heroicons/
 import { type ReactNode, useRef } from "react";
 import { Link } from "react-router";
 import { AttributeStripes } from "~/components/v2/features/students/AttributeStripes";
+import { tierMeaning } from "~/components/v2/features/students/TierFace";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { StudentThumbList } from "~/components/v2/features/students/StudentThumbList";
 import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
@@ -13,9 +14,11 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { Sheet } from "~/components/v2/primitives/Sheet";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 import type { UserStudent } from "~/views/user-students.server";
-import { getTierText, TierMark } from "./TierMark";
+import { TierMark } from "./TierMark";
 
 export type StudentActionFailure = { uid: string; message: string };
 
@@ -45,6 +48,8 @@ function QuickPanelBody({
   // The popover shows the name and attributes as its header. The sheet carries them in its own header.
   header: ReactNode;
 }) {
+  const language = useSiteLanguage();
+  const t = studentsMessages[language];
   const recruited = student.tier !== null;
   const pending = actions.pendingUid === student.uid;
   const failure = actions.failure?.uid === student.uid ? actions.failure.message : null;
@@ -53,14 +58,14 @@ function QuickPanelBody({
       {header}
       {recruited ? (
         <fieldset className="space-y-1.5" disabled={pending}>
-          <legend className="text-xs text-v2-fg-tertiary">현재 성급</legend>
+          <legend className="text-xs text-v2-fg-tertiary">{t.currentTier}</legend>
           <div className="flex flex-wrap gap-1">
             {TIERS.map((tier) => (
               <ToggleChip
                 key={tier}
                 pressed={student.tier === tier}
                 disabled={pending || tier < student.initialTier}
-                ariaLabel={getTierText(tier)}
+                ariaLabel={tierMeaning(tier, language)}
                 onPressedChange={() => {
                   if (student.tier !== tier) actions.onTierChange(student, tier);
                 }}
@@ -79,7 +84,7 @@ function QuickPanelBody({
           {...getV2LinkTransitionProps("forward")}
         >
           <IdentificationIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-          <span className="min-w-0 flex-1">학생부 보기</span>
+          <span className="min-w-0 flex-1">{t.viewStudent}</span>
           <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
         </Link>
         {recruited ? (
@@ -90,12 +95,12 @@ function QuickPanelBody({
             className={cn(rowClassName, "text-v2-danger")}
           >
             <MinusCircleIcon className="size-4 shrink-0" aria-hidden="true" />
-            <span className="min-w-0 flex-1">모집한 학생에서 제외</span>
+            <span className="min-w-0 flex-1">{t.removeFromRecruited}</span>
           </button>
         ) : (
           <button type="button" disabled={pending} onClick={() => actions.onAdd(student)} className={rowClassName}>
             <PlusCircleIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-            <span className="min-w-0 flex-1">모집한 학생에 추가</span>
+            <span className="min-w-0 flex-1">{t.addToRecruited}</span>
           </button>
         )}
       </div>
@@ -123,16 +128,20 @@ function StudentCell({
   onSelect?: () => void;
 }) {
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
+  const t = studentsMessages[language];
   const triggerRef = useRef<HTMLButtonElement>(null);
   const slotRef = useRef<HTMLDivElement>(null);
   const { name, variant } = splitVisibleStudentName(student.name);
   const recruited = student.tier !== null;
   const panelOpen = open && !stacked;
   const sheetOpen = open && stacked;
-  const fullName = variant ? `${name}(${variant})` : name;
+  const fullName = variant ? (language === "en" ? `${name} (${variant})` : `${name}(${variant})`) : name;
   const header = (
     <div>
-      <p className="text-sm font-semibold text-v2-fg">{fullName}</p>
+      <p className="text-sm font-semibold text-v2-fg" lang={student.nameLanguage}>
+        {fullName}
+      </p>
       <AttributeStripes
         className="mt-1"
         attackType={student.attackType}
@@ -147,9 +156,11 @@ function StudentCell({
     studentUid: student.uid,
     name,
     variant,
+    nameLanguage: student.nameLanguage,
     relaxed: true,
     scrimLabel: student.tier === null ? undefined : <TierMark tier={student.tier} className="text-v2-on-media" />,
-    scrimAriaLabel: student.tier === null ? undefined : `현재 ${getTierText(student.tier)}`,
+    scrimAriaLabel:
+      student.tier === null ? undefined : t.currentTierLabel({ tier: tierMeaning(student.tier, language) }),
     showRecruitmentLabel: false,
   } as const;
 
@@ -160,7 +171,7 @@ function StudentCell({
         {...thumbProps}
         selected={selected}
         onSelect={onSelect}
-        selectionActionLabel="일괄 등록 선택"
+        selectionActionLabel={t.batchSelect}
         grayscaleWhenUnselected
       />
     );
@@ -177,7 +188,8 @@ function StudentCell({
         <>
           <Popover
             open={panelOpen}
-            label={`${fullName} 빠른 보기`}
+            label={t.quickView({ name: fullName })}
+            lang={language}
             onClose={() => onOpenChange(false)}
             returnFocusRef={triggerRef}
             anchorRef={slotRef}
@@ -187,7 +199,7 @@ function StudentCell({
           </Popover>
           <Sheet
             open={sheetOpen}
-            title={fullName}
+            title={<span lang={student.nameLanguage}>{fullName}</span>}
             description={
               <AttributeStripes
                 className="mt-1"

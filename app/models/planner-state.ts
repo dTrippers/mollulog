@@ -13,10 +13,11 @@ import {
   type JankenPlannerEntry,
   normalizeCardGamePlan,
   normalizeJankenPlannerProgress,
+  PLANNER_STATE_REVISION_CONFLICT_MESSAGE,
   type PlannerStateDocumentV1,
 } from "~/domain/planner-state";
 
-export { PLANNER_STATE_REVISION_CONFLICT_MESSAGE } from "~/db/postgres/planner-states";
+export { PLANNER_STATE_REVISION_CONFLICT_MESSAGE };
 
 export type PlannerState = PlannerStateDocumentV1;
 export type PyroxenePlannerState = PlannerStateDocumentV1["pyroxene"];
@@ -135,19 +136,28 @@ export async function saveGrowthPlannerSortOrder(
   );
 }
 
+/**
+ * Saves a janken entry when the stored one is one the sending page knows: its base, the entry itself, or `unconfirmed`,
+ * the entry it sent last and saw no answer for. The last lets a save made while leaving pass the one still running, in
+ * either order: whichever arrives second finds a base it does not know once the newer entry is stored.
+ */
 export async function saveJankenPlannerEntry(
   env: Pick<Env, "HYPERDRIVE">,
   userId: number,
   shopStateUid: string,
   submitted: JankenPlannerEntry,
   base: JankenPlannerEntry | null,
-  options: PlannerStateDatabaseOptions = {},
+  options: PlannerStateDatabaseOptions & { unconfirmed?: JankenPlannerEntry } = {},
 ): Promise<JankenPlannerEntry> {
+  const { unconfirmed, ...databaseOptions } = options;
   const normalizedSubmitted = normalizeJankenPlannerProgress({ [shopStateUid]: submitted })?.[shopStateUid];
   if (!normalizedSubmitted) throw new InvalidJankenPlannerEntryError();
   const normalizedBase =
     base === null ? null : (normalizeJankenPlannerProgress({ [shopStateUid]: base })?.[shopStateUid] ?? null);
   if (base !== null && normalizedBase === null) throw new InvalidJankenPlannerEntryError();
+  const normalizedUnconfirmed =
+    unconfirmed && normalizeJankenPlannerProgress({ [shopStateUid]: unconfirmed })?.[shopStateUid];
+  if (unconfirmed && !normalizedUnconfirmed) throw new InvalidJankenPlannerEntryError();
   return updatePostgresPlannerStateDocument(
     env,
     userId,
@@ -155,14 +165,14 @@ export async function saveJankenPlannerEntry(
       const latest = document.jankenProgress[shopStateUid] ?? null;
       const equal = (left: JankenPlannerEntry | null, right: JankenPlannerEntry | null) =>
         JSON.stringify(left) === JSON.stringify(right);
-      if (!equal(latest, normalizedBase) && !equal(latest, normalizedSubmitted))
-        throw new PlannerStateRevisionConflictError();
+      const known = [normalizedBase, normalizedSubmitted, ...(normalizedUnconfirmed ? [normalizedUnconfirmed] : [])];
+      if (!known.some((entry) => equal(latest, entry))) throw new PlannerStateRevisionConflictError();
       return {
         document: { ...document, jankenProgress: { ...document.jankenProgress, [shopStateUid]: normalizedSubmitted } },
         result: normalizedSubmitted,
       };
     },
-    { ...options, retryable: true },
+    { ...databaseOptions, retryable: true },
   );
 }
 

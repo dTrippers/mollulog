@@ -1,9 +1,12 @@
+import type { StoredAccountLabel } from "~/domain/account-label";
+import { getChatAccess } from "~/domain/chat-access";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 
 export type PersonalNavigationState = {
   hasUnconsumedCoupons: boolean;
   hasUnreadFeedbackReplies: boolean;
   unreadNotificationCount: number;
+  canUseChat: boolean;
 };
 
 export type PostgresPersonalNavigationOptions = {
@@ -15,6 +18,7 @@ type PersonalNavigationRow = {
   has_unconsumed_coupons: boolean;
   has_unread_feedback_replies: boolean;
   unread_notification_count: string | number;
+  account: { active: boolean; role: string; labels: StoredAccountLabel[] } | null;
 };
 
 export async function getPostgresPersonalNavigationState(
@@ -62,7 +66,12 @@ export async function getPostgresPersonalNavigationState(
                  and nj.delivered_at is not null
                  and nj.trigger <> 'connection-verification'
                  and (nrs.last_read_delivered_at is null or nj.delivered_at > nrs.last_read_delivered_at)
-             ) as unread_notification_count`,
+             ) as unread_notification_count,
+             (
+               select json_build_object('active', s.active, 'role', s.role, 'labels', s.labels)
+               from senseis s
+               where s.id = $1
+             ) as account`,
           [userId],
         );
         const row = result.rows[0];
@@ -74,6 +83,7 @@ export async function getPostgresPersonalNavigationState(
           hasUnconsumedCoupons: row?.has_unconsumed_coupons ?? false,
           hasUnreadFeedbackReplies: row?.has_unread_feedback_replies ?? false,
           unreadNotificationCount,
+          canUseChat: row?.account ? getChatAccess(row.account) !== null : false,
         };
       };
       return ctx ? ctx.tracing.enterSpan("postgres.navigation.get_personal_state", execute) : execute();

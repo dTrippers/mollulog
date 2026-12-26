@@ -1,5 +1,12 @@
 import { formatInstant, getInstantTime, type UtcIsoString } from "~/lib/date-time";
-import type { MainStoryChapter, MainStoryPart, MainStoryVolume } from "~/models/main-story";
+import { type GameText, type GameTextLanguage, gameTextValue } from "~/lib/game-text";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import {
+  formatMainStorySeasonTitle,
+  type MainStoryChapter,
+  type MainStoryPart,
+  type MainStoryVolume,
+} from "~/models/main-story";
 
 // The story screens (`/story/main`, `/story/mini`, `/story/group`) show Global-server dates only.
 
@@ -65,8 +72,13 @@ export function isUpcomingRelease(releasedAt: UtcIsoString | null, now: UtcIsoSt
 }
 
 /** A main story part's episodes, `N화` or `N~M화`; null when the part has no range yet. */
-export function formatEpisodeRange(start: number | null, end: number | null): string | null {
+export function formatEpisodeRange(
+  start: number | null,
+  end: number | null,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): string | null {
   if (start === null || end === null) return null;
+  if (language === "en") return start === end ? `Ep. ${start}` : `Ep. ${start}–${end}`;
   return start === end ? `${start}화` : `${start}~${end}화`;
 }
 
@@ -74,47 +86,71 @@ export function formatEpisodeRange(start: number | null, end: number | null): st
  * A mini or group story's episodes from its count: every story's episodes are numbered from 1. Null when the count is
  * unknown (BAQL's null) or not positive.
  */
-export function formatEpisodeCount(count: number | null): string | null {
+export function formatEpisodeCount(
+  count: number | null,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): string | null {
   if (count === null || count < 1) return null;
-  return formatEpisodeRange(1, count);
+  return formatEpisodeRange(1, count, language);
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
 // Main story: story order
 
+/**
+ * A title made of MolluLog's words and a name of the game data, such as `Vol.1 대책위원회 편`. A name in the language of
+ * the page joins them into one string; a name in another language stays apart, so the screen can mark it with `lang`.
+ */
+export type StoryTitle = string | { prefix: string; name: { value: string; language: GameTextLanguage } };
+
+function composeStoryTitle(words: string, name: GameText | null): StoryTitle {
+  if (name !== null && typeof name !== "string") return { prefix: words, name };
+  return [words, name].filter(Boolean).join(" ");
+}
+
 export type StoryOrderRow =
   // A chapter of one unnamed part: the chapter row carries the part's episodes and date.
-  | { kind: "chapter-part"; key: string; chapterTitle: string; part: MainStoryPart }
+  | { kind: "chapter-part"; key: string; chapterTitle: StoryTitle; part: MainStoryPart<GameText | null> }
   // The heading of a chapter split into parts.
-  | { kind: "chapter"; key: string; chapterTitle: string }
-  | { kind: "part"; key: string; part: MainStoryPart };
+  | { kind: "chapter"; key: string; chapterTitle: StoryTitle }
+  | { kind: "part"; key: string; part: MainStoryPart<GameText | null> };
 
-export type StoryOrderVolume = { uid: string; title: string; rows: StoryOrderRow[] };
+export type StoryOrderVolume = { uid: string; title: StoryTitle; rows: StoryOrderRow[] };
 export type StoryOrderSeason = { season: number; volumes: StoryOrderVolume[] };
 
-export function formatMainStoryChapterTitle(chapter: Pick<MainStoryChapter, "chapterNumber" | "name">): string {
-  return [`제${chapter.chapterNumber}장`, chapter.name].filter(Boolean).join(" ");
+export function formatMainStoryChapterTitle(
+  chapter: Pick<MainStoryChapter<GameText | null>, "chapterNumber" | "name">,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): StoryTitle {
+  const number = language === "en" ? `Chapter ${chapter.chapterNumber}` : `제${chapter.chapterNumber}장`;
+  return composeStoryTitle(number, chapter.name);
 }
 
 /** A volume's title as the story screens write it: its label and name, such as `Vol.1 대책위원회 편`. */
-export function formatStoryVolumeTitle(volume: Pick<MainStoryVolume, "label" | "name">): string {
-  return [volume.label, volume.name].filter(Boolean).join(" ");
+export function formatStoryVolumeTitle(
+  volume: Pick<MainStoryVolume<GameText | null>, "label" | "name">,
+  words = "",
+): StoryTitle {
+  return composeStoryTitle([words, volume.label].filter(Boolean).join(" "), volume.name);
 }
 
-function sortedVolumes(volumes: readonly MainStoryVolume[]): MainStoryVolume[] {
+function sortedVolumes<Name extends GameText | null>(volumes: readonly MainStoryVolume<Name>[]) {
   return [...volumes].sort((a, b) => a.season - b.season || a.sortOrder - b.sortOrder);
 }
 
-function sortedChapters(volume: MainStoryVolume): MainStoryChapter[] {
+function sortedChapters<Name extends GameText | null>(volume: MainStoryVolume<Name>) {
   return [...volume.chapters].sort((a, b) => a.chapterNumber - b.chapterNumber);
 }
 
-function sortedParts(chapter: MainStoryChapter): MainStoryPart[] {
+function sortedParts<Name extends GameText | null>(chapter: MainStoryChapter<Name>) {
   return [...chapter.parts].sort((a, b) => a.sortOrder - b.sortOrder);
 }
 
 /** The story order view: seasons, then volumes, then a row per chapter or part. */
-export function buildStoryOrder(volumes: readonly MainStoryVolume[]): StoryOrderSeason[] {
+export function buildStoryOrder(
+  volumes: readonly MainStoryVolume<GameText | null>[],
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): StoryOrderSeason[] {
   const seasons: StoryOrderSeason[] = [];
   for (const volume of sortedVolumes(volumes)) {
     let season = seasons.at(-1);
@@ -124,7 +160,7 @@ export function buildStoryOrder(volumes: readonly MainStoryVolume[]): StoryOrder
     }
     const rows: StoryOrderRow[] = [];
     for (const chapter of sortedChapters(volume)) {
-      const chapterTitle = formatMainStoryChapterTitle(chapter);
+      const chapterTitle = formatMainStoryChapterTitle(chapter, language);
       const parts = sortedParts(chapter);
       const [onlyPart] = parts;
       if (parts.length === 1 && onlyPart && !onlyPart.name) {
@@ -144,9 +180,9 @@ export function buildStoryOrder(volumes: readonly MainStoryVolume[]): StoryOrder
 
 export type ReleaseOrderRow = {
   key: string;
-  volumeTitle: string;
-  chapterTitle: string;
-  partName: string | null;
+  volumeTitle: StoryTitle;
+  chapterTitle: StoryTitle;
+  partName: GameText | null;
   releasedAt: UtcIsoString | null;
 };
 
@@ -157,12 +193,16 @@ export type ReleaseOrderYear = { year: number | null; rows: ReleaseOrderRow[] };
  * The release order view: every part by its date, grouped by its year in `timeZone`. Parts of the same date keep the
  * story order; parts without a date come last.
  */
-export function buildReleaseOrder(volumes: readonly MainStoryVolume[], timeZone: string | null): ReleaseOrderYear[] {
+export function buildReleaseOrder(
+  volumes: readonly MainStoryVolume<GameText | null>[],
+  timeZone: string | null,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): ReleaseOrderYear[] {
   const rows: ReleaseOrderRow[] = [];
   for (const volume of sortedVolumes(volumes)) {
-    const volumeTitle = `${volume.season}부 ${formatStoryVolumeTitle(volume)}`;
+    const volumeTitle = formatStoryVolumeTitle(volume, formatMainStorySeasonTitle(volume.season, language));
     for (const chapter of sortedChapters(volume)) {
-      const chapterTitle = formatMainStoryChapterTitle(chapter);
+      const chapterTitle = formatMainStoryChapterTitle(chapter, language);
       for (const part of sortedParts(chapter)) {
         rows.push({
           key: part.uid,
@@ -206,8 +246,13 @@ export function countRecruitedClubStudents(students: readonly { recruited: boole
 }
 
 /** The students of a club, by name, so that the versions of one student sit together. */
-export function sortClubStudents<T extends { name: string }>(students: readonly T[]): T[] {
-  return [...students].sort((a, b) => a.name.localeCompare(b.name, "ko"));
+export function sortClubStudents<T extends { name: GameText | null }>(
+  students: readonly T[],
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): T[] {
+  return [...students].sort((a, b) =>
+    (gameTextValue(a.name) ?? "").localeCompare(gameTextValue(b.name) ?? "", language),
+  );
 }
 
 // ---------------------------------------------------------------------------------------------------------------------
@@ -215,7 +260,7 @@ export function sortClubStudents<T extends { name: string }>(students: readonly 
 
 export type MiniStoryListItem = {
   uid: string;
-  title: string | null;
+  title: GameText | null;
   /** Null while BAQL does not know the count: the episodes are not shown. */
   episodeCount: number | null;
   /** The Global-server release, else the start of the story's 미래시 row; null without either. */
@@ -224,14 +269,14 @@ export type MiniStoryListItem = {
 
 export type GroupStoryStudent = {
   uid: string;
-  name: string;
+  name: GameText | null;
   /** Whether the signed-in Sensei recruited the student; null when it is not known (signed out, or failed to read). */
   recruited: boolean | null;
 };
 
 export type GroupStoryListItem = {
   uid: string;
-  title: string | null;
+  title: GameText | null;
   episodeCount: number;
   unlockStudentCount: number;
   /** The first Global-server release; null before the story is out there. */

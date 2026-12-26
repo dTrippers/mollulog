@@ -21,6 +21,7 @@ function renderNavigation(
           <NavigationBar
             currentUsername={username}
             isAdmin={false}
+            canUseChat={false}
             currentProfileStudentId={null}
             favoriteNavigationIds={favoriteNavigationIds}
             mobileNavigationIds={["feed", "students"]}
@@ -39,6 +40,7 @@ function renderNavigation(
             displayTimeZone="Asia/Seoul"
             siteBanner={null}
             onDismissSiteBanner={() => undefined}
+            siteLanguageSettled={false}
           />
         ),
       },
@@ -87,6 +89,7 @@ function renderWithCard(nowCard: NavigationNowCard, collapsed = false): string {
           <NavigationBar
             currentUsername={null}
             isAdmin={false}
+            canUseChat={false}
             currentProfileStudentId={null}
             favoriteNavigationIds={[]}
             mobileNavigationIds={["feed", "students"]}
@@ -104,6 +107,7 @@ function renderWithCard(nowCard: NavigationNowCard, collapsed = false): string {
             displayTimeZone="Asia/Seoul"
             siteBanner={null}
             onDismissSiteBanner={() => undefined}
+            siteLanguageSettled={false}
           />
         ),
       },
@@ -192,6 +196,7 @@ function renderProfileRootNavigation(pathname: string): string {
         <NavigationBar
           currentUsername="hellodhlyn"
           isAdmin={false}
+          canUseChat={false}
           currentProfileStudentId={null}
           favoriteNavigationIds={[]}
           mobileNavigationIds={["feed", "students"]}
@@ -210,6 +215,7 @@ function renderProfileRootNavigation(pathname: string): string {
           displayTimeZone="Asia/Seoul"
           siteBanner={null}
           onDismissSiteBanner={() => undefined}
+          siteLanguageSettled={false}
         />
         <Outlet />
       </>
@@ -296,7 +302,7 @@ describe("desktop navigation shell rendering", () => {
     const railNav = html.slice(html.indexOf('data-navigation-variant="rail"'));
 
     const expandedHome = expandedNav.indexOf('aria-label="홈"');
-    const expandedGuide = expandedNav.indexOf('aria-label="활용 가이드"');
+    const expandedGuide = expandedNav.indexOf('aria-label="가이드"');
     const expandedFavorites = expandedNav.indexOf('<ul aria-label="즐겨찾기"');
     expect(expandedHome).toBeGreaterThanOrEqual(0);
     expect(expandedGuide).toBeGreaterThan(expandedHome);

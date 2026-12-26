@@ -1,5 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Button } from "~/components/primitives";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   formatPlannerPeriodPoint,
   formatPlannerPeriodRangeParts,
@@ -10,8 +12,11 @@ import {
   plannerPeriodBoldEndpoint,
   plannerPeriodRangeLabel,
 } from "~/domain/integrated-planner";
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
+import { messages } from "~/messages/planner/planner-date-schedule-row";
 import { PlannerEventThumbnail, PlannerPeriodRange } from "./PlannerCalendarParts";
-import { DailyResourceChanges, formatSignedQuantity, RESOURCE_PRESENTATION } from "./PlannerCalendarWeek";
+import { DailyResourceChanges, formatSignedQuantity, resourceLabel } from "./PlannerCalendarWeek";
 import PlannerEventCardDetails from "./PlannerEventCardDetails";
 import { PlannerPlanMarks, plannerPlanMarkLabels, plannerPlanMarkState } from "./PlannerPlanMarks";
 
@@ -19,16 +24,19 @@ type PlannerDateScheduleShopPlan = {
   timelineUid: string;
 };
 
-function runTypeLabel(period?: PlannerPeriod): string | null {
-  if (period?.runType === "first") return "최초";
-  if (period?.runType === "rerun") return "복각";
-  if (period?.runType === "permanent") return "상설";
+function runTypeLabel(period: PlannerPeriod | undefined, language: SiteLanguage): string | null {
+  const { runTypes } = plannerCalendarMessages[language];
+  if (period?.runType === "first" || period?.runType === "rerun" || period?.runType === "permanent") {
+    return runTypes[period.runType];
+  }
   return null;
 }
 
-function labelForPeriod(period: PlannerPeriod): string | null {
-  if (period.kind === "recruitment") return "모집";
-  if (period.kind === "raid") return period.raidType === "elimination" ? "대결전" : "총력전";
+function labelForPeriod(period: PlannerPeriod, language: SiteLanguage): string | null {
+  const t = plannerCalendarMessages[language];
+  if (period.kind === "recruitment") return t.recruitment;
+  if (period.kind === "raid")
+    return period.raidType === "elimination" ? t.raidTypes.elimination : t.raidTypes.totalAssault;
   return null;
 }
 
@@ -45,10 +53,10 @@ function rowRangeFactKinds(
   return null;
 }
 
-function raidPointFactLabel(fact: PlannerScheduleFact, timeZone: string): string | null {
+function raidPointFactLabel(fact: PlannerScheduleFact, timeZone: string, language: SiteLanguage): string | null {
   const point = formatPlannerPeriodPoint(fact.at, timeZone);
-  if (fact.kind === "raid-reward") return `보상 지급 ${point}`;
-  if (fact.kind === "raid-ticket-expiry") return `10회 모집 티켓 만료 ${point}`;
+  if (fact.kind === "raid-reward") return plannerCalendarMessages[language].rewardAt({ point });
+  if (fact.kind === "raid-ticket-expiry") return plannerCalendarMessages[language].ticketExpiresAt({ point });
   return null;
 }
 
@@ -60,14 +68,15 @@ function accessibleName(
   selected: boolean,
   changes: PlannerDayResources["changes"],
   planLabels: readonly string[],
+  language: SiteLanguage,
 ) {
-  const titleLabel = labelForPeriod(item.period);
+  const titleLabel = labelForPeriod(item.period, language);
   const resourceText = changes.map(
-    (change) => `${RESOURCE_PRESENTATION[change.key].label} ${formatSignedQuantity(change.quantity)}`,
+    (change) => `${resourceLabel(change.key, language)} ${formatSignedQuantity(change.quantity)}`,
   );
-  const typePrefix = item.period.kind === "event" ? runTypeLabel(item.period) : null;
+  const typePrefix = item.period.kind === "event" ? runTypeLabel(item.period, language) : null;
   return [
-    ...(selected ? ["선택한 일정"] : []),
+    ...(selected ? [messages[language].selected] : []),
     ...(titleLabel ? [titleLabel] : []),
     item.period.name,
     ...planLabels,
@@ -108,6 +117,7 @@ export default function PlannerDateScheduleRow({
   onAddRecruitment: (eventUid: string, focusKey: string) => void;
   onEditRecruitment: (eventUid: string, focusKey: string) => void;
 }) {
+  const language = useSiteLanguage();
   const { period } = item;
   const eventPeriod =
     period.kind === "event"
@@ -144,17 +154,17 @@ export default function PlannerDateScheduleRow({
     ? plannerPeriodBoldEndpoint(item.facts, rangeKinds.startKind, rangeKinds.endKind)
     : null;
   const rangeLabel = rangeParts ? plannerPeriodRangeLabel(rangeParts) : null;
-  const typePrefix = period.kind === "event" ? runTypeLabel(eventPeriod) : null;
+  const typePrefix = period.kind === "event" ? runTypeLabel(eventPeriod, language) : null;
   const raidPointFacts =
     period.kind === "raid"
       ? item.facts.filter((fact) => fact.kind === "raid-reward" || fact.kind === "raid-ticket-expiry")
       : [];
   const raidPointLabels = raidPointFacts
-    .map((fact) => raidPointFactLabel(fact, timeZone))
+    .map((fact) => raidPointFactLabel(fact, timeZone, language))
     .filter((label): label is string => label !== null);
 
   const titleRef = useRef<HTMLHeadingElement>(null);
-  const typeLabel = labelForPeriod(period);
+  const typeLabel = labelForPeriod(period, language);
   const planMarks = plannerPlanMarkState(period, shopPlannedEventUids);
   const articleLabel = accessibleName(
     item,
@@ -163,7 +173,11 @@ export default function PlannerDateScheduleRow({
     recruitmentStudentNames,
     highlighted,
     resourceChanges,
-    [...plannerPlanMarkLabels(planMarks), ...(eventPeriod?.isApPlanned ? ["AP 모으기 계획"] : [])],
+    [
+      ...plannerPlanMarkLabels(planMarks, language),
+      ...(eventPeriod?.isApPlanned ? [plannerCalendarMessages[language].apPlan] : []),
+    ],
+    language,
   );
 
   useEffect(() => {
@@ -193,7 +207,7 @@ export default function PlannerDateScheduleRow({
           >
             <PlannerPlanMarks state={planMarks} className="mr-1 align-[-2px]" />
             {typeLabel ? <span className="mr-1 text-muted-foreground">{typeLabel} ·</span> : null}
-            {period.name}
+            <ForeignText>{period.name}</ForeignText>
           </h3>
           {rangeParts ? (
             <p className="mt-1 text-xs text-muted-foreground">
@@ -220,7 +234,7 @@ export default function PlannerDateScheduleRow({
       {period.kind === "raid" ? (
         period.href && period.seasonIndex != null ? (
           <div className="mt-3 pl-0 min-[360px]:pl-[3rem]">
-            <Button text="레이드 정보" to={period.href} size="xs" />
+            <Button text={messages[language].raidInfo} to={period.href} size="xs" />
           </div>
         ) : null
       ) : (

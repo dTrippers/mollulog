@@ -1,8 +1,10 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { Outlet, redirect } from "react-router";
 import { createPageErrorBoundary } from "~/components/features/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { raidTypeToParam, SEASON_PAGE_RAID_TYPES } from "~/domain/raid";
 import { routeError } from "~/lib/http-errors";
+import { messages as errorPage } from "~/messages/raid-season/error-page";
 
 // Valid URL path params (dash-format): the raid types that have season pages. Any other type, such as `allied`, is 404.
 const VALID_URL_PARAMS = SEASON_PAGE_RAID_TYPES.map(raidTypeToParam);
@@ -39,7 +41,12 @@ export default function RaidTypeLayout() {
   return <Outlet />;
 }
 
-export const ErrorBoundary = createPageErrorBoundary({
-  title: "총력전 정보",
-  description: "일본 서버에서 개최된 총력전/대결전의 최상위권 편성, 통계, 공략 영상 정보를 확인할 수 있어요",
-});
+const errorBoundaries = {
+  ko: createPageErrorBoundary(errorPage.ko),
+  en: createPageErrorBoundary(errorPage.en),
+};
+
+export function ErrorBoundary() {
+  const LocalizedErrorBoundary = errorBoundaries[useSiteLanguage()];
+  return <LocalizedErrorBoundary />;
+}

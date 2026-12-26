@@ -2,6 +2,7 @@ import { API_GAME_VALUE_DOCS, API_GAME_VALUES, type ApiGameValueKind } from "~/d
 import {
   API_PUBLIC_ERROR_CODES,
   API_STUDENT_STATE_FIELD_SPECS,
+  API_EX_SKILL_MAX_LEVEL_NOTE,
   type ApiStudentStateField,
 } from "~/domain/mollulog-api-spec";
 
@@ -149,7 +150,7 @@ const stateProperties: Record<string, ApiJsonSchema> = Object.fromEntries(
       type: field.nullable ? ["integer", "null"] : "integer",
       minimum: field.min,
       maximum: field.max,
-      description: field.meaning,
+      description: name === "skillEx" ? API_EX_SKILL_MAX_LEVEL_NOTE : field.meaning,
     },
   ]),
 );
@@ -157,10 +158,7 @@ const stateRequired = Object.entries(API_STUDENT_STATE_FIELD_SPECS)
   .filter(([, field]) => !field.nullable)
   .map(([name]) => name);
 const goalStateProperties: Record<string, ApiJsonSchema> = Object.fromEntries(
-  API_GOAL_STATE_FIELDS.map((name) => {
-    const field = API_STUDENT_STATE_FIELD_SPECS[name];
-    return [name, { type: ["integer", "null"], minimum: field.min, maximum: field.max, description: field.meaning }];
-  }),
+  API_GOAL_STATE_FIELDS.map((name) => [name, { ...stateProperties[name], type: ["integer", "null"] }]),
 );
 const goalBond = {
   type: ["integer", "null"],

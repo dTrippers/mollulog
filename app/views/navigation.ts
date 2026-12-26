@@ -1,5 +1,17 @@
+import {
+  type NavigationMenuId,
+  type ResolvedMenuBadgeOverride,
+  resolveMenuBadgeOverrides,
+} from "~/domain/navigation-menu-badges";
+import {
+  type NavigationNowCard,
+  type NavigationNowEventCandidate,
+  type NavigationNowPart,
+  type NavigationNowRaidCandidate,
+  selectNavigationNowEvent,
+  selectNavigationNowRaid,
+} from "~/domain/navigation-now-card";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
-import { captureServerError, getLogger } from "~/lib/observability.server";
 import {
   compareInstantAsc,
   isInstantAfter,
@@ -8,24 +20,17 @@ import {
   toUtcIso,
   type UtcIsoString,
 } from "~/lib/date-time";
+import { captureServerError, getLogger } from "~/lib/observability.server";
+import type { SiteLanguage } from "~/lib/site-language";
 import { getAllCoupons } from "~/models/coupon";
+import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
+import { getEnglishRaidBossNames } from "~/models/raid";
 import { getKoreanRaidSchedules } from "~/models/raid-season.server";
-import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import type { TimelineContent } from "~/models/timeline-content";
+import { getEnglishEventNamer } from "~/models/timeline-content-names";
 import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
-import {
-  type NavigationNowCard,
-  type NavigationNowPart,
-  selectNavigationNowEvent,
-  selectNavigationNowRaid,
-} from "~/domain/navigation-now-card";
-import {
-  resolveMenuBadgeOverrides,
-  type NavigationMenuId,
-  type ResolvedMenuBadgeOverride,
-} from "~/domain/navigation-menu-badges";
 import { getNavigationNowEventCandidates, getNavigationNowRaidCandidates } from "./navigation-now";
 
 export type NavigationBarContents = {
@@ -40,6 +45,7 @@ export type NavigationBarContents = {
   hasUnconsumedCoupons: boolean;
   hasUnreadFeedbackReplies: boolean;
   unreadNotificationCount: number;
+  canUseChat: boolean;
   menuBadgeOverrides: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
   nowCard: NavigationNowCard;
 };
@@ -126,6 +132,29 @@ export async function refreshNavigationNowCardSources(env: Env, ctx?: ExecutionC
   await Promise.all([getNavigationNowEventCandidates(env, true, ctx), getNavigationNowRaidCandidates(env, true, ctx)]);
 }
 
+// An English page's card names the raid boss in English. A failed name read fails the raid part of the card, as a failed
+// candidate read does.
+async function getEnglishNowRaidCandidates(
+  env: Env,
+  candidates: Promise<NavigationNowRaidCandidate[]>,
+): Promise<NavigationNowRaidCandidate[]> {
+  // Read beside the candidates, so a cold cache does not wait for one after the other.
+  const [raids, names] = await Promise.all([candidates, getEnglishRaidBossNames(env)]);
+  const nameByUid = new Map(names.map(({ uid, name }) => [uid, name]));
+  return raids.map((raid) => ({ ...raid, englishBossName: nameByUid.get(raid.bossUid) ?? undefined }));
+}
+
+// An English page's card names the event in English. A failed name read fails the event part of the card, as a failed
+// candidate read does.
+async function getEnglishNowEventCandidates(
+  env: Env,
+  candidates: Promise<NavigationNowEventCandidate[]>,
+): Promise<NavigationNowEventCandidate[]> {
+  // Read beside the candidates, so a cold cache does not wait for one after the other.
+  const [events, nameContent] = await Promise.all([candidates, getEnglishEventNamer(env)]);
+  return events.map((event) => ({ ...event, englishName: nameContent(event)[0] }));
+}
+
 export async function getNavigationBarContentsRaw(
   env: Env,
   forceRefresh = false,
@@ -182,6 +211,7 @@ export async function getNavigationBarContents(
   userId?: number,
   ctx?: ExecutionContext,
   publicReadEnv: Env = env,
+  language: SiteLanguage = "ko",
 ): Promise<NavigationBarContents> {
   const now = nowUtcIso();
   const nowDate = new Date(now);
@@ -189,20 +219,31 @@ export async function getNavigationBarContents(
     getNavigationBarContentsRaw(publicReadEnv, forceRefresh, ctx),
     userId
       ? getPersonalNavigationState(env, userId, { ctx })
-      : Promise.resolve({ hasUnconsumedCoupons: false, hasUnreadFeedbackReplies: false, unreadNotificationCount: 0 }),
+      : Promise.resolve({
+          hasUnconsumedCoupons: false,
+          hasUnreadFeedbackReplies: false,
+          unreadNotificationCount: 0,
+          canUseChat: false,
+        }),
     getCachedNavigationMenuBadgeOverrides(publicReadEnv, nowDate, ctx),
     loadNowCardPart(
       publicReadEnv,
       ctx,
       "event",
-      () => getNavigationNowEventCandidates(publicReadEnv, forceRefresh, ctx),
+      () => {
+        const candidates = getNavigationNowEventCandidates(publicReadEnv, forceRefresh, ctx);
+        return language === "en" ? getEnglishNowEventCandidates(publicReadEnv, candidates) : candidates;
+      },
       (candidates) => selectNavigationNowEvent(candidates, now),
     ),
     loadNowCardPart(
       publicReadEnv,
       ctx,
       "raid",
-      () => getNavigationNowRaidCandidates(publicReadEnv, forceRefresh, ctx),
+      () => {
+        const candidates = getNavigationNowRaidCandidates(publicReadEnv, forceRefresh, ctx);
+        return language === "en" ? getEnglishNowRaidCandidates(publicReadEnv, candidates) : candidates;
+      },
       (candidates) => selectNavigationNowRaid(candidates, now),
     ),
   ]);
@@ -247,6 +288,7 @@ export async function getNavigationBarContents(
     hasUnconsumedCoupons: personalNavigation.hasUnconsumedCoupons,
     hasUnreadFeedbackReplies: personalNavigation.hasUnreadFeedbackReplies,
     unreadNotificationCount: personalNavigation.unreadNotificationCount,
+    canUseChat: personalNavigation.canUseChat,
     menuBadgeOverrides,
     nowCard: { now, event: nowEvent, raid: nowRaid },
   };

@@ -3,33 +3,35 @@ import type { LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useLocation, useRevalidator, useRouteError } from "react-router";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { captureClientError } from "~/lib/observability.client";
-import { canonicalLink, socialMeta } from "~/lib/seo";
+import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/raids/page";
 import { getRaidPortalData } from "~/views/raid-portal";
 import RaidPortalScreen from "./raids._components/RaidPortalScreen";
 
-const PAGE_TITLE = "총력전·대결전";
-const PAGE_DESCRIPTION = "총력전·대결전 일정과 시즌 통계, 상위권 편성, 공략 영상을 한곳에서 확인해보세요.";
-
-export const meta: MetaFunction = ({ location }) => {
-  const title = "총력전·대결전 정보";
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const { metaTitle: title, description } = messages[language];
   return [
-    { title: `${title} | 몰루로그` },
-    { name: "description", content: PAGE_DESCRIPTION },
-    ...socialMeta({ title, description: PAGE_DESCRIPTION, pathname: location.pathname }),
-    canonicalLink(location.pathname),
+    { title: `${title} | ${SITE_NAMES[language]}` },
+    { name: "description", content: description },
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
-export const loader = async ({ context }: LoaderFunctionArgs) => {
+export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
-  return getRaidPortalData(env, ctx);
+  return getRaidPortalData(env, ctx, false, parseSiteAddress(new URL(request.url).pathname).language);
 };
 
 export function ErrorBoundary() {
   const error = useRouteError();
   const location = useLocation();
   const revalidator = useRevalidator();
+  const t = messages[useSiteLanguage()];
 
   useEffect(() => {
     captureClientError(error, { source: "raids._index.error_boundary", location: location.pathname });
@@ -37,9 +39,9 @@ export function ErrorBoundary() {
 
   return (
     <V2Page width="wide">
-      <PageHeader title={PAGE_TITLE} />
+      <PageHeader title={t.title} />
       <PageMain>
-        <LoadFailureState title="총력전·대결전 정보를 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />
+        <LoadFailureState title={t.loadFailed} onRetry={() => revalidator.revalidate()} />
       </PageMain>
     </V2Page>
   );
@@ -47,10 +49,11 @@ export function ErrorBoundary() {
 
 export default function RaidsPortalPage() {
   const data = useLoaderData<typeof loader>();
+  const t = messages[useSiteLanguage()];
 
   return (
     <V2Page width="wide">
-      <PageHeader title={PAGE_TITLE} description={PAGE_DESCRIPTION} />
+      <PageHeader title={t.title} description={t.description} />
       <PageMain>
         <RaidPortalScreen {...data} />
       </PageMain>

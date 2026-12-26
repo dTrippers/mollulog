@@ -6,8 +6,10 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { V2Page } from "~/components/v2/layout";
+import { TimeZoneProvider } from "~/contexts/TimeZoneProvider";
 import type { ChatMessage } from "~/domain/chat-conversation";
 import { ChatHeader } from "~/routes/chat._components/ChatHistoryPanel";
+import type { AnswerFeedbackBinding } from "~/routes/chat._components/AnswerFeedback";
 import { QuestionChat } from "~/routes/chat._components/QuestionChat";
 import { installLayoutTestEnv, setLayoutWidth } from "../components/v2/layout/layout-test-env";
 
@@ -30,6 +32,19 @@ function storedAnswer(uid: string): ChatMessage {
 
 type Props = Partial<Parameters<typeof QuestionChat>[0]>;
 
+const unratedAnswer: AnswerFeedbackBinding = {
+  rating: null,
+  panel: null,
+  sentLine: false,
+  error: null,
+  press: () => {},
+  toggleReason: () => {},
+  changeComment: () => {},
+  send: () => {},
+  close: () => {},
+  edit: () => {},
+};
+
 function renderChat(props: Props = {}) {
   const onAsk = props.onAsk ?? (jest.fn() as unknown as NonNullable<Props["onAsk"]>);
   const onConsent = props.onConsent ?? jest.fn(async () => true);
@@ -44,17 +59,24 @@ function renderChat(props: Props = {}) {
             consentUnavailable={false}
             onConsent={onConsent}
             onAsk={onAsk}
+            answerFeedback={{ bind: () => unratedAnswer, attach: () => () => {} }}
             initialConversationUid={null}
             initialMessages={[]}
             loadedAt={loadedAt}
             onConversationUid={() => {}}
+            quota={{ limit: null, used: 12, resetsAt: "2026-11-01T19:00:00.000Z" }}
             {...props}
           />
         </V2Page>
       ),
     },
   ]);
-  return { ...render(<RouterProvider router={router} />), onAsk, onConsent };
+  const page = (
+    <TimeZoneProvider timeZone="Asia/Seoul">
+      <RouterProvider router={router} />
+    </TimeZoneProvider>
+  );
+  return { ...render(page), onAsk, onConsent };
 }
 
 describe("AI chat composer", () => {
@@ -109,11 +131,35 @@ describe("AI chat composer", () => {
   it("fills the draft from a suggestion, and the 내 데이터 one opens the consent dialog", async () => {
     renderChat();
 
-    fireEvent.click(screen.getByRole("button", { name: /다음 픽업 학생과 기간 알려 줘/ }));
-    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("다음 픽업 학생과 기간 알려 줘");
+    fireEvent.click(screen.getByRole("button", { name: /다음 픽업 학생, 뽑는 게 좋을까/ }));
+    expect((screen.getByRole("textbox") as HTMLTextAreaElement).value).toBe("다음 픽업 학생, 뽑는 게 좋을까?");
 
-    fireEvent.click(screen.getByRole("button", { name: /내가 모집한 학생으로 신비 편성 추천해 줘/ }));
+    fireEvent.click(screen.getByRole("button", { name: /내가 모집한 학생 중에 다음 총력전에 누구를 쓰면 좋을까/ }));
     expect(await screen.findByText("질문과 함께 내 데이터를 보낼까요?")).toBeTruthy();
+  });
+});
+
+describe("AI chat weekly limit", () => {
+  beforeEach(() => installLayoutTestEnv());
+  const resetsAt = "2026-11-01T19:00:00.000Z";
+
+  it("shows the remaining questions of the week, and nothing for an account without a limit", () => {
+    const { unmount } = renderChat({ quota: { limit: 30, used: 12, resetsAt } });
+    expect(screen.getByRole("progressbar", { name: "이번 주 남은 질문, 18 / 30" }).getAttribute("value")).toBe("18");
+    unmount();
+
+    renderChat();
+    expect(screen.queryByRole("progressbar")).toBeNull();
+  });
+
+  it("locks the composer and the suggestions when the limit is used up, and says when it resets", () => {
+    const { onAsk } = renderChat({ quota: { limit: 30, used: 30, resetsAt } });
+    const input = screen.getByRole("textbox") as HTMLTextAreaElement;
+    expect(input.disabled).toBe(true);
+    expect(screen.getByText("11/02(월) 04:00부터 가능")).toBeTruthy();
+    fireEvent.keyDown(input, { key: "Enter" });
+    expect(onAsk).not.toHaveBeenCalled();
+    expect((screen.getByText("지금 하는 이벤트에서 어떤 보상부터 챙겨야 해?").closest("button") as HTMLButtonElement).disabled).toBe(true);
   });
 });
 

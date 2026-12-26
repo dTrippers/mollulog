@@ -1,15 +1,16 @@
 import { type Cookie, createCookie } from "react-router";
 import {
+  type DesktopNavigationExpandedGroups,
+  normalizeDesktopNavigationExpandedGroups,
+} from "~/domain/desktop-navigation-preference";
+import {
   DEFAULT_MOBILE_NAVIGATION_IDS,
   type MobileNavigationPair,
   normalizeMobileNavigationIds,
 } from "~/domain/mobile-navigation";
 import { normalizeNavigationFavoriteIds } from "~/domain/navigation-favorites";
-import {
-  normalizeDesktopNavigationExpandedGroups,
-  type DesktopNavigationExpandedGroups,
-} from "~/domain/desktop-navigation-preference";
 import { normalizeDismissedSiteBannerUids } from "~/domain/site-banner";
+import { isSiteLanguage, type SiteLanguage } from "~/lib/site-language";
 
 let _preferenceCookie: Cookie;
 
@@ -22,6 +23,10 @@ export type Preference = {
   desktopNavigationCollapsed?: boolean;
   desktopNavigationExpandedGroups?: DesktopNavigationExpandedGroups;
   dismissedSiteBannerUids?: string[];
+  // The visitor chose a site language or closed the English hint, so the hint is not shown again.
+  siteLanguageSettled?: boolean;
+  // The language the visitor chose. Only a page that every visitor opens at one address reads it.
+  siteLanguage?: SiteLanguage;
 };
 
 // A submission names one newly dismissed banner; the server appends it to the stored history, so a stale list in
@@ -62,6 +67,9 @@ function normalizePreference(value: unknown): Preference {
       typeof parsed.desktopNavigationCollapsed === "boolean" ? parsed.desktopNavigationCollapsed : undefined,
     desktopNavigationExpandedGroups: normalizeDesktopNavigationExpandedGroups(parsed.desktopNavigationExpandedGroups),
     dismissedSiteBannerUids: normalizeDismissedSiteBannerUids(parsed.dismissedSiteBannerUids),
+    siteLanguageSettled: parsed.siteLanguageSettled === true ? true : undefined,
+    siteLanguage:
+      typeof parsed.siteLanguage === "string" && isSiteLanguage(parsed.siteLanguage) ? parsed.siteLanguage : undefined,
   };
 }
 

@@ -12,6 +12,7 @@ import {
   type NumberInputFlowNavigationInputProps,
   useNumberInputFlowNavigation,
 } from "~/components/v2/primitives/use-number-input-flow-navigation";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type {
   StudentStateDraftCurrentValue,
   StudentStateDraftTargetValue,
@@ -32,7 +33,10 @@ import {
   studentStateCurrentFields,
   studentStateTargetFields,
 } from "~/domain/student-state";
+import { studentStateMessage } from "~/domain/student-state-messages";
+import { type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/data-connection/student-state-draft-review";
 import { formatVisibleName } from "~/models/student-name";
 import type { SyncDraft } from "~/models/sync-draft";
 import { ConnectStateMessage } from "../connect._components/ConnectStateMessage";
@@ -147,46 +151,49 @@ function isMinimumCurrentDraftValue(
   });
 }
 
+type FieldKey = keyof StudentStateStoredCurrentValue;
+type GroupKey = "basic" | "skill" | "equipment" | "ability";
+
 // The review groups in column order. A field is found by its current key, which every comparison field has.
 type ReviewGroup = {
-  label: string;
-  fields: readonly { currentKey: keyof StudentStateStoredCurrentValue; column: string; width: string; name: string }[];
+  key?: GroupKey;
+  fields: readonly { currentKey: FieldKey; width: string; englishWidth?: string }[];
 };
 
 const REVIEW_GROUPS: readonly ReviewGroup[] = [
-  { label: "", fields: [{ currentKey: "tier", column: "성급", width: "3.75rem", name: "성급이" }] },
+  { fields: [{ currentKey: "tier", width: "3.75rem" }] },
   {
-    label: "기본 정보",
+    key: "basic",
     fields: [
-      { currentKey: "level", column: "Lv", width: "2.75rem", name: "Lv가" },
-      { currentKey: "weaponLevel", column: "고유무기", width: "3.25rem", name: "고유무기 Lv가" },
-      { currentKey: "bond", column: "인연", width: "2.75rem", name: "인연 랭크가" },
+      { currentKey: "level", width: "2.75rem" },
+      { currentKey: "weaponLevel", width: "3.25rem" },
+      { currentKey: "bond", width: "2.75rem" },
     ],
   },
   {
-    label: "스킬",
+    key: "skill",
     fields: [
-      { currentKey: "skillEx", column: "EX", width: "2.5rem", name: "EX 스킬이" },
-      { currentKey: "skillNormal", column: "기본", width: "2.5rem", name: "기본 스킬이" },
-      { currentKey: "skillEnhanced", column: "강화", width: "2.5rem", name: "강화 스킬이" },
-      { currentKey: "skillSub", column: "서브", width: "2.5rem", name: "서브 스킬이" },
+      { currentKey: "skillEx", width: "2.5rem" },
+      { currentKey: "skillNormal", width: "2.5rem" },
+      { currentKey: "skillEnhanced", width: "2.5rem" },
+      { currentKey: "skillSub", width: "2.5rem" },
     ],
   },
   {
-    label: "장비 티어",
+    key: "equipment",
     fields: [
-      { currentKey: "equip1", column: "1", width: "2.75rem", name: "장비 1 티어가" },
-      { currentKey: "equip2", column: "2", width: "2.75rem", name: "장비 2 티어가" },
-      { currentKey: "equip3", column: "3", width: "2.75rem", name: "장비 3 티어가" },
+      { currentKey: "equip1", width: "2.75rem" },
+      { currentKey: "equip2", width: "2.75rem" },
+      { currentKey: "equip3", width: "2.75rem" },
     ],
   },
-  { label: "", fields: [{ currentKey: "equipSpecial", column: "애용품", width: "3.25rem", name: "애용품이" }] },
+  { fields: [{ currentKey: "equipSpecial", width: "3.25rem", englishWidth: "4.75rem" }] },
   {
-    label: "능력 해방",
+    key: "ability",
     fields: [
-      { currentKey: "abilityHp", column: "HP", width: "2.75rem", name: "HP 해방이" },
-      { currentKey: "abilityAtk", column: "공격력", width: "3.25rem", name: "공격력 해방이" },
-      { currentKey: "abilityHeal", column: "치유력", width: "3.25rem", name: "치유력 해방이" },
+      { currentKey: "abilityHp", width: "2.75rem" },
+      { currentKey: "abilityAtk", width: "3.25rem" },
+      { currentKey: "abilityHeal", width: "3.25rem" },
     ],
   },
 ];
@@ -272,13 +279,18 @@ function getFieldStates(row: ReviewRow, section: Section, writeMode: "legacy" | 
   );
 }
 
-function getWarningReasons(row: ReviewRow, section: Section, writeMode: "legacy" | "nullable"): string[] {
+function getWarningReasons(
+  row: ReviewRow,
+  section: Section,
+  writeMode: "legacy" | "nullable",
+  language: SiteLanguage,
+): string[] {
   const reasons: string[] = [];
   if (row.confidence !== null && row.confidence < LOW_CONFIDENCE_THRESHOLD) {
-    reasons.push("인식 신뢰도가 낮아요.");
+    reasons.push(messages[language].lowConfidence);
   }
   for (const state of getFieldStates(row, section, writeMode)) {
-    if (state.decreased) reasons.push(`${state.group.name} 지금 값보다 낮아져요.`);
+    if (state.decreased) reasons.push(messages[language].decreased[state.group.currentKey]);
   }
   return reasons;
 }
@@ -292,6 +304,8 @@ export default function StudentStateDraftReview({
   actionData,
 }: StudentStateDraftReviewProps) {
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
+  const t = messages[language];
   const flow = useNumberInputFlowNavigation();
   const formId = "student-state-draft-review-form";
   const initialDraftValues = useMemo(
@@ -313,7 +327,7 @@ export default function StudentStateDraftReview({
   const rows: ReviewRow[] = draft.entries.flatMap((entry) => {
     const metadata = metadataByKey[entry.entryKey];
     if (!metadata) return [];
-    const proposed = proposedValues[entry.uid] ?? { value: null, error: "가져온 학생 데이터를 읽을 수 없어요" };
+    const proposed = proposedValues[entry.uid] ?? { value: null, error: t.unreadable };
     const draftValue = draftValues[entry.uid] ?? proposed.value;
     const currentValue = currentValues[entry.entryKey] ?? emptyStoredValue();
     const initialTier = metadata.initialTier ?? 1;
@@ -350,7 +364,7 @@ export default function StudentStateDraftReview({
   const isChangedIn = (row: ReviewRow, target: Section) =>
     target === "current" ? row.currentIsUpdate : row.targetIsUpdate;
   const needsReview = (row: ReviewRow) =>
-    row.proposed.error != null || getWarningReasons(row, activeSection, writeMode).length > 0;
+    row.proposed.error != null || getWarningReasons(row, activeSection, writeMode, language).length > 0;
   const counts = {
     all: tabRows.length,
     changed: tabRows.filter((row) => row.proposed.error != null || isChangedIn(row, activeSection)).length,
@@ -423,16 +437,18 @@ export default function StudentStateDraftReview({
   const invalidInputCount = Object.keys(fieldErrors).length;
   const tabItems = sections.map((target) => ({
     id: target,
-    label: `${target === "current" ? "학생 현재 상태" : "육성 목표"} ${rows.filter((row) => row.draftValue?.[target] != null).length.toLocaleString("ko-KR")}`,
+    label: (target === "current" ? t.tabCurrent : t.tabTarget)({
+      value: rows.filter((row) => row.draftValue?.[target] != null).length,
+    }),
   }));
 
   const table =
     visibleRows.length === 0 ? (
       <div className="rounded-lg bg-v2-surface">
         {tabRows.length === 0 ? (
-          <ConnectStateMessage Icon={ArchiveBoxIcon} title="검토할 항목이 없어요" />
+          <ConnectStateMessage Icon={ArchiveBoxIcon} title={t.nothingToReview} />
         ) : (
-          <ConnectStateMessage Icon={ArchiveBoxIcon} title="바뀌는 값이 없어요" />
+          <ConnectStateMessage Icon={ArchiveBoxIcon} title={t.nothingChanges} />
         )}
       </div>
     ) : stacked ? (
@@ -492,21 +508,19 @@ export default function StudentStateDraftReview({
         items={tabItems}
         selectedId={activeSection}
         onChange={(id) => setSection(id === "target" ? "target" : "current")}
-        label="가져온 데이터 종류"
+        label={t.tabsLabel}
       />
-      <fieldset className="m-0 min-w-0 border-0 p-0 flex flex-wrap items-center gap-2" aria-label="검토 필터">
+      <fieldset className="m-0 min-w-0 border-0 p-0 flex flex-wrap items-center gap-2" aria-label={t.filtersLabel}>
         <ToggleChip pressed={filter === "all"} onPressedChange={() => setFilter("all")}>
-          전체 {counts.all.toLocaleString("ko-KR")}
+          {t.all({ value: counts.all })}
         </ToggleChip>
         <ToggleChip pressed={filter === "changed"} onPressedChange={() => setFilter("changed")}>
-          바뀌는 학생만 {counts.changed.toLocaleString("ko-KR")}
+          {t.changedOnly({ value: counts.changed })}
         </ToggleChip>
         <ToggleChip pressed={filter === "review"} onPressedChange={() => setFilter("review")}>
-          확인 필요 {counts.review.toLocaleString("ko-KR")}
+          {t.needsReview({ value: counts.review })}
         </ToggleChip>
-        {stacked ? null : (
-          <span className="ml-auto text-xs text-v2-fg-tertiary">화살표 키로 입력칸 사이를 이동할 수 있어요.</span>
-        )}
+        {stacked ? null : <span className="ml-auto text-xs text-v2-fg-tertiary">{t.arrowKeys}</span>}
       </fieldset>
       <ReviewLegend />
       <Form method="post" id={formId} className="flex flex-col gap-v2-block-gap">
@@ -526,12 +540,8 @@ export default function StudentStateDraftReview({
       </Form>
       <DraftApplyBar
         applyFormId={formId}
-        summary={`학생 ${selectedRows.length.toLocaleString("ko-KR")}명 · 바뀌는 값 ${changedValueCount.toLocaleString("ko-KR")}개`}
-        discardNote={
-          unselectedCount > 0
-            ? `선택하지 않은 학생 ${unselectedCount.toLocaleString("ko-KR")}명의 값은 반영되지 않고 삭제돼요.`
-            : "선택하지 않은 학생의 값은 반영되지 않고 삭제돼요."
-        }
+        summary={t.summary({ students: selectedRows.length, values: changedValueCount })}
+        discardNote={t.discardNote({ unselected: unselectedCount })}
         canApply={!submitting && selectedRows.length > 0}
         actionData={actionData}
         invalidInputCount={invalidInputCount}
@@ -543,11 +553,11 @@ export default function StudentStateDraftReview({
 const groupCellClassName = "px-1.5 py-2 align-top";
 const headerCellClassName = "px-1.5 text-left text-xs font-medium text-v2-fg-tertiary";
 
-function gridStyle(group: ReviewGroup, mobile: boolean): CSSProperties {
+function gridStyle(group: ReviewGroup, mobile: boolean, language: SiteLanguage): CSSProperties {
   return {
     gridTemplateColumns: mobile
       ? `repeat(${group.fields.length}, minmax(0, 1fr))`
-      : group.fields.map((field) => field.width).join(" "),
+      : group.fields.map((field) => (language === "en" ? (field.englishWidth ?? field.width) : field.width)).join(" "),
   };
 }
 
@@ -562,6 +572,8 @@ function ReviewTableHead({
   disabled: boolean;
   onToggle: (selected: boolean) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <>
       <tr>
@@ -571,7 +583,7 @@ function ReviewTableHead({
             key={group.fields[0]?.currentKey}
             className={cn(headerCellClassName, "pt-2 pb-1 font-semibold text-v2-fg-secondary")}
           >
-            {group.label}
+            {group.key ? t.groups[group.key] : ""}
           </th>
         ))}
         <th />
@@ -583,23 +595,23 @@ function ReviewTableHead({
               checked={allSelected}
               mixed={someSelected}
               disabled={disabled}
-              label="보이는 학생 모두 선택"
+              label={t.selectAll}
               onCheckedChange={onToggle}
             />
-            학생
+            {t.student}
           </span>
         </th>
         {REVIEW_GROUPS.map((group) => (
           <th key={group.fields[0]?.currentKey} scope="colgroup" className={cn(headerCellClassName, "pb-1")}>
-            <div className="grid text-center" style={gridStyle(group, false)}>
+            <div className="grid text-center" style={gridStyle(group, false, language)}>
               {group.fields.map((field) => (
-                <span key={field.currentKey}>{field.column}</span>
+                <span key={field.currentKey}>{t.columns[field.currentKey]}</span>
               ))}
             </div>
           </th>
         ))}
         <th scope="col" className={cn(headerCellClassName, "pr-v2-block-p pb-1 text-right")}>
-          변화
+          {t.changeColumn}
         </th>
       </tr>
     </>
@@ -621,6 +633,8 @@ type RowProps = {
 
 function ReviewTableRow(props: RowProps) {
   const { row, section, writeMode, selected, selectable, fieldError, onSelectedChange } = props;
+  const language = useSiteLanguage();
+  const t = messages[language];
   const failed = row.proposed.error != null || row.draftValue?.[section] == null;
   const states = failed ? [] : getFieldStates(row, section, writeMode);
   const changedCount = states.filter((state) => state.changed).length;
@@ -631,7 +645,7 @@ function ReviewTableRow(props: RowProps) {
           <SelectionCheckbox
             checked={selected}
             disabled={!selectable}
-            label={`${row.metadata.label} 반영`}
+            label={t.applyStudent({ name: row.metadata.label })}
             onCheckedChange={onSelectedChange}
           />
           <ReviewStudentIdentity row={row} section={section} writeMode={writeMode} fieldError={fieldError} />
@@ -639,7 +653,7 @@ function ReviewTableRow(props: RowProps) {
       </td>
       {failed ? (
         <td colSpan={REVIEW_GROUPS.length + 1} className="px-1.5 py-2 text-sm text-v2-danger">
-          {row.proposed.error ?? "가져온 학생 데이터를 읽을 수 없어요"}
+          {row.proposed.error ? studentStateMessage(row.proposed.error, language, t.unreadable) : t.unreadable}
         </td>
       ) : (
         <>
@@ -649,7 +663,7 @@ function ReviewTableRow(props: RowProps) {
             </td>
           ))}
           <td className="py-2 pr-v2-block-p text-right align-top text-xs text-v2-fg-tertiary tabular-nums">
-            {changedCount > 0 ? `${changedCount.toLocaleString("ko-KR")}개` : ""}
+            {changedCount > 0 ? t.rowChanges({ value: changedCount }) : ""}
           </td>
         </>
       )}
@@ -659,6 +673,8 @@ function ReviewTableRow(props: RowProps) {
 
 function ReviewCard(props: RowProps) {
   const { row, section, writeMode, selected, selectable, fieldError, onSelectedChange } = props;
+  const language = useSiteLanguage();
+  const t = messages[language];
   const failed = row.proposed.error != null || row.draftValue?.[section] == null;
   const states = failed ? [] : getFieldStates(row, section, writeMode);
   const changedCount = states.filter((state) => state.changed).length;
@@ -668,7 +684,7 @@ function ReviewCard(props: RowProps) {
         <SelectionCheckbox
           checked={selected}
           disabled={!selectable}
-          label={`${row.metadata.label} 반영`}
+          label={t.applyStudent({ name: row.metadata.label })}
           onCheckedChange={onSelectedChange}
         />
         <div className="min-w-0 flex-1">
@@ -676,26 +692,30 @@ function ReviewCard(props: RowProps) {
         </div>
         {changedCount > 0 ? (
           <span className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums">
-            {changedCount.toLocaleString("ko-KR")}개 변화
+            {t.cardChanges({ value: changedCount })}
           </span>
         ) : null}
       </div>
       {failed ? (
-        <p className="text-sm text-v2-danger">{row.proposed.error ?? "가져온 학생 데이터를 읽을 수 없어요"}</p>
+        <p className="text-sm text-v2-danger">
+          {row.proposed.error ? studentStateMessage(row.proposed.error, language, t.unreadable) : t.unreadable}
+        </p>
       ) : (
         <div className="grid grid-cols-1 gap-3">
           {REVIEW_GROUPS.filter((group) =>
             group.fields.some((field) => states.some((state) => state.group === field && state.visible)),
           ).map((group) => (
             <div key={group.fields[0]?.currentKey} className="flex min-w-0 flex-col gap-1.5">
-              <p className="text-sm font-semibold text-v2-fg-secondary">{group.label || group.fields[0]?.column}</p>
+              <p className="text-sm font-semibold text-v2-fg-secondary">
+                {group.key ? t.groups[group.key] : t.columns[group.fields[0].currentKey]}
+              </p>
               <div
                 className="grid text-center text-xs leading-4 text-v2-fg-tertiary"
-                style={gridStyle(group, true)}
+                style={gridStyle(group, true, language)}
                 aria-hidden="true"
               >
                 {group.fields.map((field) => (
-                  <span key={field.currentKey}>{field.column}</span>
+                  <span key={field.currentKey}>{t.columns[field.currentKey]}</span>
                 ))}
               </div>
               <ReviewGroupFields group={group} states={states} mobile {...props} />
@@ -718,8 +738,9 @@ function ReviewStudentIdentity({
   writeMode: "legacy" | "nullable";
   fieldError?: string;
 }) {
+  const language = useSiteLanguage();
   const { name, variant } = splitVisibleStudentName(row.metadata.label);
-  const reasons = row.proposed.error == null ? getWarningReasons(row, section, writeMode) : [];
+  const reasons = row.proposed.error == null ? getWarningReasons(row, section, writeMode, language) : [];
   return (
     <div className="flex min-w-0 items-center gap-2">
       <span className="block shrink-0">
@@ -727,6 +748,7 @@ function ReviewStudentIdentity({
           studentUid={row.metadata.studentUid ?? row.entry.entryKey}
           name={row.metadata.label}
           variant={null}
+          nameLanguage={row.metadata.nameLang}
           recruitmentLabel=""
           isNew={false}
           favorite={NO_FAVORITE_LABEL}
@@ -736,12 +758,20 @@ function ReviewStudentIdentity({
       </span>
       <div className="min-w-0">
         <div className="flex min-w-0 items-center gap-1">
-          <span className="truncate text-sm font-medium text-v2-fg" title={formatVisibleName(row.metadata.label)}>
+          <span
+            className="truncate text-sm font-medium text-v2-fg"
+            title={formatVisibleName(row.metadata.label)}
+            lang={row.metadata.nameLang}
+          >
             {name}
           </span>
           <ReviewWarningMark reasons={reasons} />
         </div>
-        {variant ? <span className="block truncate text-xs text-v2-fg-tertiary">{variant}</span> : null}
+        {variant ? (
+          <span className="block truncate text-xs text-v2-fg-tertiary" lang={row.metadata.nameLang}>
+            {variant}
+          </span>
+        ) : null}
         {fieldError ? <span className="block text-xs text-v2-danger">{fieldError}</span> : null}
       </div>
     </div>
@@ -765,6 +795,8 @@ function ReviewGroupFields({
   disabled,
   onValueChange,
 }: RowProps & { group: ReviewGroup; states: FieldState[]; mobile: boolean }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const groupStates = states.filter((state) => group.fields.includes(state.group));
   if (!groupStates.some((state) => state.visible) && !mobile) {
     return <span className="block text-center text-sm text-v2-fg-tertiary">—</span>;
@@ -774,10 +806,14 @@ function ReviewGroupFields({
     <div className="flex flex-col">
       <div
         className="grid divide-x divide-v2-control-border overflow-hidden rounded-md border border-v2-control-border bg-v2-surface focus-within:border-v2-control-border-strong"
-        style={gridStyle(group, mobile)}
+        style={gridStyle(group, mobile, language)}
       >
         {groupStates.map((state) => {
-          const label = `${studentName} ${section === "target" ? "목표 " : ""}${state.field.label}`;
+          const label = t.inputLabel({
+            student: studentName,
+            target: section === "target",
+            field: t.fieldNames[state.group.currentKey],
+          });
           if (!state.visible) {
             return (
               <span
@@ -788,6 +824,8 @@ function ReviewGroupFields({
               </span>
             );
           }
+          const isExSkill = state.field.currentKey === "skillEx";
+          const inputDisabled = disabled || (isExSkill && row.metadata.exSkillMaxLevel == null);
           const warning = state.decreased;
           const cellClassName = cn(
             segmentInputClassName,
@@ -816,12 +854,12 @@ function ReviewGroupFields({
           return (
             <NumberInput
               key={state.group.currentKey}
-              {...(flow.getInputProps({ disabled }) as NumberInputFlowNavigationInputProps)}
+              {...(flow.getInputProps({ disabled: inputDisabled }) as NumberInputFlowNavigationInputProps)}
               compact
               min={state.field.min}
-              max={state.field.max}
+              max={isExSkill ? (row.metadata.exSkillMaxLevel ?? undefined) : state.field.max}
               value={state.imported ?? ""}
-              disabled={disabled}
+              disabled={inputDisabled}
               warning={warning}
               className={cellClassName}
               aria-label={label}
@@ -833,7 +871,7 @@ function ReviewGroupFields({
           );
         })}
       </div>
-      <div className="grid" style={gridStyle(group, mobile)}>
+      <div className="grid" style={gridStyle(group, mobile, language)}>
         {groupStates.map((state) => (
           <span
             key={state.group.currentKey}
@@ -841,7 +879,7 @@ function ReviewGroupFields({
           >
             {state.changed && state.stored != null ? (
               <>
-                <span className="sr-only">지금 값 </span>
+                <span className="sr-only">{t.currentValue}</span>
                 {state.field.kind === "tier" ? <TierFace tier={state.stored} /> : state.stored}
                 {state.decreased ? <span aria-hidden="true"> ↓</span> : null}
               </>

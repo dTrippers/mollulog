@@ -1,0 +1,105 @@
+{
+  "validation": {
+    "abilityNeedsWeapon": "능력 개방은 고유무기 장착 후 입력할 수 있어요",
+    "targetAbilityNeedsWeapon": "능력 개방 목표값은 고유무기 장착 후 입력할 수 있어요",
+    "range": "{name}은(는) {min}부터 {max} 사이만 입력할 수 있어요",
+    "targetRange": "{name} 목표값은 {min}부터 {max} 사이만 입력할 수 있어요"
+  },
+  "page": {
+    "title": "학생 성장 플래너",
+    "metaDescription": "<블루 아카이브> 학생들의 현재 성장 상태와 목표를 입력하고 필요한 재화량을 계산해보세요.",
+    "description": "학생들의 현재 성장 상태와 목표를 입력하고 필요한 재화량을 계산해보세요."
+  },
+  "farmingRecommendationPanel": {
+    "noStudents": "관리 중인 학생이 없어요",
+    "noStudentsDescription": "성장 목표 탭에서 학생을 추가하면 필요한 장비 설계도를 기준으로 파밍 스테이지를 계산할 수 있어요.",
+    "nothingToFarm": "파밍이 필요한 장비 설계도가 없어요",
+    "nothingToFarmDescription": "관리 중인 학생들의 장비 설계도 필요량이 이미 보유량으로 충족되어 있어요.",
+    "recommended": "추천 파밍 임무",
+    "recommendedDescription": "필요한 장비를 모으기 위해 소탕 우선순위를 추천해요. 우선순위는 판단 기준에 따라 다를 수 있으니 참고로만 사용해주세요.",
+    "noRecommendation": "'학생 성장 플래너'에서 목표를 입력하거나 난이도를 선택해주세요",
+    "normal": "노말",
+    "hard": "하드",
+    "otherDifficulty": "난이도 {difficulty}"
+  },
+  "growthAddStudent": {
+    "add": "학생 추가",
+    "search": "학생 이름으로 검색",
+    "noResults": "검색 결과가 없어요"
+  },
+  "growthResourceRequirements": {
+    "failed": "필요 재화를 계산하지 못했어요",
+    "none": "필요한 재화가 없어요",
+    "collapse": "필요 재화 접기",
+    "collapseName": "{name} 필요 재화 접기",
+    "expandName": "{name} 필요 재화 펼치기",
+    "expandVisible": "펼쳐서 필요 재화 확인",
+    "partial": "(필요량 일부 계산 못함)",
+    "activityReport": "활동 보고서",
+    "levelExp": "레벨 경험치",
+    "credit": "크레딧",
+    "calculating": "재화 계산 중..."
+  },
+  "growthStudentRow": {
+    "current": "현재",
+    "target": "목표",
+    "resources": "재화",
+    "relationshipRank": "인연 랭크",
+    "reload": "새로고침",
+    "retry": "다시 시도",
+    "notRecruited": "아직 모집하지 않은 학생이에요",
+    "enroll": "모집 학생으로 등록",
+    "setAllMax": "모두 최대",
+    "setAllMaxName": "{name} {side} 모두 최대",
+    "dragName": "{name} 순서 옮기기",
+    "moveUp": "{name} 위로",
+    "moveDown": "{name} 아래로",
+    "studentPage": "학생부",
+    "calculator": "인연 랭크 계산기",
+    "remove": "삭제",
+    "menuName": "{name} 메뉴",
+    "removeTitle": "정말로 성장 목표를 삭제할까요?",
+    "removeText": "삭제된 기록은 복구할 수 없어요.",
+    "cancel": "취소"
+  },
+  "growthViewSettingsPopover": {
+    "trigger": "정렬 및 화면 설정",
+    "sort": "정렬",
+    "needsTwo": "학생이 두 명 이상이면 정렬 기준을 선택할 수 있어요.",
+    "view": "화면 설정",
+    "shortcuts": "− / + / 최대 버튼 표시",
+    "plannerNewest": "플래너 등록 최신순",
+    "plannerOldest": "플래너 등록 과거순",
+    "studentNewest": "학생 최신순",
+    "studentOldest": "학생 과거순",
+    "name": "학생 이름순",
+    "manual": "수동 정렬"
+  },
+  "growthTable": {
+    "empty": "상단의 학생 추가 버튼으로 성장 목표를 관리할 학생을 등록해주세요.",
+    "addFailed": "학생을 추가하지 못했어요",
+    "groupTabs": "성장 상태 묶음",
+    "reorderHint": "위아래 방향키로 순서를 옮길 수 있어요.",
+    "table": "학생 성장 목표",
+    "student": "학생",
+    "setAll": "일괄 적용"
+  },
+  "students": {
+    "signInRequired": "로그인이 필요해요",
+    "unsupportedMethod": "지원하지 않는 요청 방식이에요",
+    "invalidSortOrder": "정렬 기준이 올바르지 않아요",
+    "invalidOrder": "학생 순서가 올바르지 않아요",
+    "invalidStateFormat": "저장 형식이 올바르지 않아요",
+    "studentRequired": "학생 정보가 필요해요",
+    "unknownStudent": "존재하지 않는 학생이에요",
+    "unreleasedStudent": "출시되지 않은 학생이에요",
+    "relationshipRequired": "현재 또는 목표 인연 랭크를 입력해주세요",
+    "invalidTier": "성급 범위가 올바르지 않아요",
+    "invalidNumber": "숫자 형식이 올바르지 않아요",
+    "reloadFailed": "학생 정보를 다시 불러오지 못했어요",
+    "orderConflict": "학생 목록이 바뀌어 순서를 저장하지 못했어요",
+    "saveFailed": "저장하지 못했어요",
+    "@rejectedInput": "The English screen's stand-in for a model's Korean validation text; the Korean screen shows that text.",
+    "rejectedInput": "입력한 값을 저장할 수 없어요"
+  }
+}

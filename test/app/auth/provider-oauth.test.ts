@@ -107,11 +107,11 @@ function asResponse(value: unknown): Response {
   return value;
 }
 
-async function start(provider: ProviderOAuthProvider, intent: ProviderOAuthIntent, cookie?: string) {
+async function start(provider: ProviderOAuthProvider, intent: ProviderOAuthIntent, cookie?: string, prefix = "") {
   const response = asResponse(
     await startProviderOAuth(
       env,
-      new Request(`https://mollulog.example/auth/${provider}/signin`, {
+      new Request(`https://mollulog.example${prefix}/auth/${provider}/signin`, {
         method: "POST",
         headers: cookie ? { Cookie: cookie } : {},
       }),
@@ -461,6 +461,43 @@ describe("account linking", () => {
     expect(mockLinkAuthIdentity).toHaveBeenCalledWith(env, 7, "github", "4242", { ctx: undefined });
     expect(mockResolveProviderAuthentication).not.toHaveBeenCalled();
     expect((await sessionOf(cookieValue(response.headers.get("Set-Cookie")))).get("user")).toEqual(sensei);
+  });
+
+  it("finishes a sign-in that started on an English page on the English site", async () => {
+    const registered = await start("github", "signin", undefined, "/en");
+    mockGitHubTokensAndUser();
+    const signedIn = await callback("github", "signin", `code=c&state=${registered.stored.state}`, registered.cookie);
+    expect(signedIn.headers.get("Location")).toBe("/en/register");
+
+    mockResolveProviderAuthentication.mockResolvedValueOnce({ kind: "registration", registration: { uid: "pending" } });
+    const unregistered = await start("github", "signin", undefined, "/en");
+    mockGitHubTokensAndUser();
+    const pending = await callback(
+      "github",
+      "signin",
+      `code=c&state=${unregistered.stored.state}`,
+      unregistered.cookie,
+    );
+    expect(pending.headers.get("Location")).toBe("/en/register");
+  });
+
+  it("returns to the English page the link started on", async () => {
+    const started = await start("github", "link", await cookieWith({ user: sensei }), "/en");
+    // The provider always answers at the registered address.
+    expect(started.location.searchParams.get("redirect_uri")).toBe(
+      "https://mollulog.example/auth/github/link/callback",
+    );
+    mockGitHubTokensAndUser(4242);
+    const linked = await callback("github", "link", `code=c&state=${started.stored.state}`, started.cookie);
+    expect(linked.headers.get("Location")).toBe("/en/edit?auth=linked");
+
+    const cancelled = await callback(
+      "github",
+      "link",
+      `error=access_denied&state=${started.stored.state}`,
+      started.cookie,
+    );
+    expect(cancelled.headers.get("Location")).toBe("/en/edit?auth_error=failed");
   });
 
   it("refuses an identity another Sensei already owns", async () => {

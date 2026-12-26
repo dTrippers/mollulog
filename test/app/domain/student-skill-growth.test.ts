@@ -109,6 +109,26 @@ describe("buildSkillStepMaterials", () => {
   });
 });
 
+describe("EX level 6", () => {
+  const ex6 = [item("3043", 4, 20), item("103", 4, 10), item("101", 2, 5)];
+
+  it("has a step when its three materials are complete", () => {
+    const steps = buildSkillStepMaterials({ ...skillCost, ex6 }, findMetadata);
+    const view = selectSkillMaterials({ status: "available", steps }, StudentSkillTypeEnum.Ex, 6, false);
+
+    expect(view).toMatchObject({ kind: "items", fromLevel: 5, toLevel: 6 });
+    expect(amounts(view)).toEqual([
+      ["3043", 20],
+      ["103", 10],
+      ["101", 5],
+    ]);
+  });
+
+  it("is not read when a material is missing", () => {
+    expect(buildSkillStepMaterials({ ...skillCost, ex6: ex6.slice(1) }, findMetadata).ex6).toBeUndefined();
+  });
+});
+
 describe("selectSkillMaterials", () => {
   it("takes only the level-up into the selected level, skill books first", () => {
     const view = selectSkillMaterials(materials, StudentSkillTypeEnum.Ex, 3, false);

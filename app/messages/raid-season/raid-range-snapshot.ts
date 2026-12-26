@@ -1,0 +1,41 @@
+// Written by scripts/build-messages.mjs from "raidRangeSnapshot" in messages/*/raid-season.json. Do not edit.
+import { defineMessages } from "~/lib/messages";
+
+export const messages = defineMessages({
+  ko: {
+    failed: "구간 통계를 불러오지 못했어요",
+    retry: "다시 시도",
+    noWholeStats: "전체 구간의 상세 통계가 없어요",
+    noRangeStats: "선택한 구간의 상세 통계가 없어요",
+    share: ({ share }: { share: string | number }) => `전체 기록의 ${share}`,
+    partyCount: "파티 수",
+    topStudents: "많이 쓴 학생",
+    topCombos: "많이 쓴 편성",
+    partyLabel: ({ combo, party }: { combo: string | number; party: string | number }) => `${combo}번째 편성 ${party}파티`,
+    students: "학생 메타 보기 →",
+    rangeStudents: "이 구간 학생 메타 보기 →",
+    ranks: "상위권 편성 탐색 →",
+    rangeRanks: "이 구간 편성 탐색 →",
+    wholeRange: "전체 구간",
+    selectedRange: "선택 구간",
+    clear: "구간 해제",
+  },
+  en: {
+    failed: "Couldn't load the stats for this range.",
+    retry: "Try again",
+    noWholeStats: "There are no detailed stats for this season.",
+    noRangeStats: "There are no detailed stats for the selected range.",
+    share: ({ share }: { share: string | number }) => `${share} of all records`,
+    partyCount: "Team Count",
+    topStudents: "Most Used Students",
+    topCombos: "Most Used Comps",
+    partyLabel: ({ combo, party }: { combo: string | number; party: string | number }) => `Comp ${combo}, team ${party}`,
+    students: "Student Meta →",
+    rangeStudents: "Student Meta for this range →",
+    ranks: "Top Teams →",
+    rangeRanks: "Top Teams for this range →",
+    wholeRange: "All Scores",
+    selectedRange: "Selected Range",
+    clear: "Clear range",
+  },
+});

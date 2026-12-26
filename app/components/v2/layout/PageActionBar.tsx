@@ -31,6 +31,7 @@ export const PageActionBar = forwardRef<HTMLDivElement, PageActionBarProps>(func
   return (
     <div
       ref={ref}
+      data-page-bottom-bar=""
       className={cn(
         "v2-floating-inverse z-20 flex flex-wrap items-center gap-x-3 gap-y-2 rounded-[14px] py-2 pr-2 shadow-lg backdrop-blur-md sm:gap-x-5",
         summary != null ? "pl-3.5 sm:pl-4.5" : "pl-2",

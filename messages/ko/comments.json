@@ -1,0 +1,83 @@
+{
+  "comment": {
+    "justNow": "방금",
+    "minutesAgo": "{minutes}분 전",
+    "hoursAgo": "{hours}시간 전",
+    "daysAgo": "{days}일 전",
+    "entries": {
+      "opinion": {
+        "confirmDelete": "의견을 삭제할까요?",
+        "edit": "의견 수정",
+        "editPlaceholder": "의견을 수정해주세요",
+        "delete": "의견 삭제",
+        "menu": "의견 메뉴"
+      },
+      "comment": {
+        "confirmDelete": "댓글을 삭제할까요?",
+        "edit": "댓글 수정",
+        "editPlaceholder": "댓글을 수정해주세요",
+        "delete": "댓글 삭제",
+        "menu": "댓글 메뉴"
+      }
+    },
+    "save": "저장",
+    "editReply": "답글 수정",
+    "editReplyPlaceholder": "답글을 수정해주세요",
+    "writeReply": "답글 작성",
+    "replyPlaceholder": "답글을 남겨보세요",
+    "postReply": "답글 등록",
+    "unpin": "고정 해제",
+    "pin": "고정",
+    "edit": "수정",
+    "delete": "삭제",
+    "cancelEdit": "수정 취소",
+    "cancelReply": "답글 취소",
+    "reply": "답글 달기",
+    "pinEntry": "의견 고정",
+    "profile": "@{username} 프로필",
+    "me": "나",
+    "onlyMe": "나만 보기",
+    "everyone": "전체 공개",
+    "makePublic": "전체 공개로 바꾸기",
+    "makePrivate": "나만 보기로 바꾸기",
+    "visibility": "공개 범위: {value}",
+    "pinned": "고정됨",
+    "livestreamTitle": "공식 방송 의견",
+    "eventTitle": "이벤트 의견",
+    "signInToWrite": "로그인하면 의견을 남길 수 있어요",
+    "signIn": "로그인",
+    "writeOpinion": "의견 작성",
+    "opinionPlaceholder": "의견을 남겨보세요",
+    "shortcutHint": "Enter로 등록, Shift+Enter 줄바꿈",
+    "post": "등록",
+    "opinionSuffix": "의견 {total}",
+    "loading": "의견을 불러오는 중",
+    "loadFailed": "의견을 불러오지 못했어요.",
+    "retry": "다시 시도",
+    "nothingToShow": "표시할 의견이 없어요.",
+    "nothingWritten": "작성된 의견이 없어요.",
+    "tutorialMessage": "모집 결과글을 숨길 수 있어요",
+    "tutorialAction": "설정 보기",
+    "tutorialClose": "모집 결과글 숨김 기능 안내 닫기",
+    "hideResults": "모집 결과 숨기기",
+    "hideResultsDescription": "모집 결과에 대한 의견글을 숨겨요.",
+    "saving": "저장 중...",
+    "saved": "설정이 저장됐어요.",
+    "saveFailed": "설정을 저장하지 못했어요."
+  },
+  "@opinionErrors": "The setting is saved from the page of either language, and the failure is shown on it.",
+  "opinionErrors": {
+    "signinRequired": "로그인이 필요해요.",
+    "badRequest": "잘못된 요청이에요.",
+    "invalidValue": "설정 값이 올바르지 않아요.",
+    "saveFailed": "설정을 저장하지 못했어요."
+  },
+  "@opinionInlineList": "The texts only this list has; the others are the comment features' own.",
+  "opinionInlineList": {
+    "loadFailed": "의견을 불러오지 못했어요",
+    "noOpinions": "아직 의견이 없어요. 첫 의견을 남겨 보세요.",
+    "earlier": "{total, plural, other {이전 의견 {count}개 더 보기}}",
+    "moreReplies": "{total, plural, other {답글 {count}개 더 보기}}",
+    "showMore": "더 보기"
+  }
+}

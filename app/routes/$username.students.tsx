@@ -29,6 +29,7 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { Switch } from "~/components/v2/primitives/Switch";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   MAX_RECRUITED_STUDENT_BATCH_SIZE,
   STUDENT_GROWTH_EDIT_FIELDS,
@@ -39,17 +40,19 @@ import {
 import {
   isStaleStudentStateRequestError,
   STUDENT_STATE_STALE_CODE,
-  STUDENT_STATE_STALE_MESSAGE,
+  staleStudentStateMessage,
 } from "~/domain/student-state-errors";
 import { isActionValidationError } from "~/lib/action-errors";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { useTrackGoogleAnalyticsSearch } from "~/lib/google-analytics-hooks";
-import { withDirectionParticle, withObjectParticle } from "~/lib/korean";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { hideOnGrowthViewOthersCannotOpen, type PageShareHandle } from "~/lib/page-share";
 import { normalizeRouteError } from "~/lib/route-error";
-import { socialMeta } from "~/lib/seo";
+import { metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { localizedPath, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
+import { messages as studentsMessages } from "~/messages/recruited-students/students";
 import {
   addRecruitedStudents,
   type RecruitedStudentBatchInput,
@@ -85,9 +88,7 @@ import {
   validateGrowthDraft,
 } from "./$username.students._components/growth-edit-state";
 import { ResultToast, type ResultToastState } from "./$username.students._components/ResultToast";
-import ShareStudentGrowthButton, {
-  SHARE_RESULT_MESSAGES,
-} from "./$username.students._components/ShareStudentGrowthButton";
+import ShareStudentGrowthButton from "./$username.students._components/ShareStudentGrowthButton";
 import { StudentGrowthTable } from "./$username.students._components/StudentGrowthTable";
 import { StudentsFilterBody } from "./$username.students._components/StudentsFilterPanel";
 import { type StudentActionFailure, StudentGrid } from "./$username.students._components/StudentsGrid";
@@ -100,7 +101,7 @@ import {
   type StudentsFilterState,
   writeStudentsFilterCookie,
 } from "./$username.students._components/students-filter";
-import { formatTierForMessage } from "./$username.students._components/TierMark";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 const BATCH_ADD_INTENT = "batch-add";
 const SAVE_GROWTH_INTENT = "save-growth";
@@ -116,6 +117,11 @@ const STUDENT_REMOVE_ERROR = "학생을 제외하지 못했어요. 잠시 후 �
 const SINGLE_TIER_INVALID_ERROR = "성급 범위가 올바르지 않아요";
 const METHOD_NOT_ALLOWED_ERROR = "지원하지 않는 요청 방식이에요";
 const GROWTH_PAYLOAD_ERROR = "저장할 값이 올바르지 않아요";
+// Shown on the student's row, unlike the errors above, which the screen replaces with its own words.
+const ROW_STUDENT_UNKNOWN: Record<SiteLanguage, string> = {
+  ko: "학생 정보를 확인하지 못해서 저장하지 못했어요.",
+  en: "Couldn't save because this student's data couldn't be checked.",
+};
 
 export const handle = { pageShare: hideOnGrowthViewOthersCannotOpen } satisfies PageShareHandle;
 
@@ -124,11 +130,16 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   const currentUser = await getActiveSensei(env, request, ctx);
 
   const sensei = await getRouteSensei(env, params, currentUser?.id, { ctx });
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const logger = getLogger(env, ctx, { route: "username.students" });
   const requestedView: UserStudentsViewMode =
     new URL(request.url).searchParams.get("view") === "growth" ? "growth" : "summary";
   const isOwner = currentUser?.id === sensei.id;
   const [userStudents, stateFormat] = await Promise.all([
-    getUserStudentsView(env, sensei, currentUser?.id, requestedView),
+    getUserStudentsView(env, sensei, currentUser?.id, requestedView, {
+      language,
+      onNameError: (error) => logger.error("Recruited students English names failed to load", error),
+    }),
     // The owner's bulk save tells the server which stored format the table was read in.
     isOwner && requestedView === "growth" ? getStudentStateWriteMode(env) : Promise.resolve(null),
   ]);
@@ -143,17 +154,20 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     username: sensei.username,
     students: userStudents.students,
     equipmentLimits: userStudents.equipmentLimits,
+    namesUnavailable: userStudents.namesUnavailable,
     stateFormat,
   };
 };
 
-export const meta: MetaFunction = ({ params, location }) => {
-  const title = `${params.username || ""} - 학생부 | 몰루로그`.trim();
-  const description = `${params.username} 선생님이 모집한 학생 목록을 확인해보세요`;
+export const meta: MetaFunction = ({ params, location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const t = studentsMessages[language];
+  const title = t.metaTitle({ username: params.username || "" });
+  const description = t.metaDescription({ username: params.username ?? "" });
   return [
     { title },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
   ];
 };
 
@@ -265,7 +279,14 @@ function reportStudentActionError(
   captureServerError(error, errorContext);
 }
 
-async function saveGrowth(env: Env, logger: ReturnType<typeof getLogger>, senseiId: number, formData: FormData) {
+async function saveGrowth(
+  env: Env,
+  logger: ReturnType<typeof getLogger>,
+  senseiId: number,
+  formData: FormData,
+  // The messages the table shows on a student's row are in the language of the page.
+  language: SiteLanguage,
+) {
   const payload = parseGrowthSavePayload(formData);
   if (!payload)
     return data<SaveGrowthResult>({ ok: false, code: "FAILED", error: GROWTH_PAYLOAD_ERROR }, { status: 400 });
@@ -289,7 +310,7 @@ async function saveGrowth(env: Env, logger: ReturnType<typeof getLogger>, sensei
           {
             ok: false,
             code: "INVALID",
-            errors: [{ studentUid, message: "학생 정보를 확인하지 못해서 저장하지 못했어요." }],
+            errors: [{ studentUid, message: ROW_STUDENT_UNKNOWN[language] }],
           },
           { status: 400 },
         );
@@ -298,10 +319,12 @@ async function saveGrowth(env: Env, logger: ReturnType<typeof getLogger>, sensei
         initialTier: student.initialTier,
         equipments: student.equipments,
         gearAvailable: growthVisual.gearAvailable,
+        exSkillMaxLevel: student.exSkillMaxLevel,
       });
     }
     await saveStudentBasicInfoBatch(env, senseiId, payload.entries, {
       requestMode: payload.requestMode,
+      language,
       students,
       equipmentLimits: equipmentCatalog.map(({ category, tier, maxLevel }) => ({ category, tier, maxLevel })),
     });
@@ -309,7 +332,7 @@ async function saveGrowth(env: Env, logger: ReturnType<typeof getLogger>, sensei
   } catch (error) {
     if (isStaleStudentStateRequestError(error)) {
       return data<SaveGrowthResult>(
-        { ok: false, code: STUDENT_STATE_STALE_CODE, error: STUDENT_STATE_STALE_MESSAGE },
+        { ok: false, code: STUDENT_STATE_STALE_CODE, error: staleStudentStateMessage(language) },
         { status: 409 },
       );
     }
@@ -350,7 +373,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   const formData = await request.formData();
   const intent = formData.get("intent");
   if (request.method === "POST" && intent === SAVE_GROWTH_INTENT) {
-    return saveGrowth(env, logger, sensei.id, formData);
+    return saveGrowth(env, logger, sensei.id, formData, parseSiteAddress(new URL(request.url).pathname).language);
   }
   if (request.method === "POST" && intent === BATCH_ADD_INTENT) {
     const batchPayload = parseBatchAddPayload(formData);
@@ -441,17 +464,8 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   return data({ success: true });
 };
 
-const SCANNER_LINK = {
-  title: "게임 화면 인식기",
-  description: "학생 기본 정보 스크린샷·녹화로 성장도 등록",
-  to: "/scanner/student",
-} as const;
-
-const DIRECTORY_LINK = {
-  title: "학생부",
-  description: "모든 학생의 프로필과 통계 확인",
-  to: "/students",
-} as const;
+const SCANNER_PATH = "/scanner/student";
+const DIRECTORY_PATH = "/students";
 
 const FILTER_PANEL_ID = "user-students-filter";
 
@@ -466,9 +480,11 @@ function isSuccess(value: ActionResult | undefined): boolean {
 }
 
 function displayName(student: UserStudent): string {
-  // The map name is "시로코*테러": main name and the variant in parentheses, as the rest of the screens show it.
+  // The map name is "시로코*테러": main name and the variant in parentheses, as the rest of the screens show it. An
+  // English name is written with a space before the bracket, as the other English screens write it.
   const [main, variant] = student.name.split("*");
-  return variant ? `${main}(${variant})` : (main ?? student.name);
+  if (!variant) return main ?? student.name;
+  return student.searchNames ? `${main} (${variant})` : `${main}(${variant})`;
 }
 
 // A save that stops on a student scrolls to that row, so the mark beside the name is in view.
@@ -479,16 +495,12 @@ function revealGrowthRow(uid: string | undefined) {
   });
 }
 
-const QUICK_FAILURE_MESSAGES = {
-  tier: "성급을 저장하지 못했어요. 다시 시도해주세요.",
-  remove: "모집한 학생에서 제외하지 못했어요. 다시 시도해주세요.",
-  add: "모집한 학생에 추가하지 못했어요. 다시 시도해주세요.",
-} as const;
-
 export default function UserPage() {
   const loaderData = useLoaderData<typeof loader>();
   const { me, noRecruited, students, view, canViewGrowth, growthVisibility, profileVisibility, username, stateFormat } =
     loaderData;
+  const language = useSiteLanguage();
+  const t = studentsMessages[language];
   const layout = useUserLayout();
   const { stacked } = useV2Page();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -504,7 +516,7 @@ export default function UserPage() {
   }, []);
   void initialFilterRef;
 
-  const filteredStudents = useMemo(() => applyStudentsFilter(students, filter), [students, filter]);
+  const filteredStudents = useMemo(() => applyStudentsFilter(students, filter, language), [students, filter, language]);
   useTrackGoogleAnalyticsSearch(filter.search, me ? "my_students" : "students", filteredStudents.length);
   const recruitedStudents = useMemo(() => filteredStudents.filter(({ tier }) => tier !== null), [filteredStudents]);
   const unrecruitedStudents = useMemo(() => filteredStudents.filter(({ tier }) => tier === null), [filteredStudents]);
@@ -550,19 +562,18 @@ export default function UserPage() {
       setOpenUid(null);
       trackGoogleAnalyticsEvent("student_state_saved", { source: "manual", scope: "single" });
       if (pending.kind === "tier") {
-        showToast(
-          "success",
-          `${withObjectParticle(displayName(pending.student))} ${withDirectionParticle(formatTierForMessage(pending.tier))} 저장했어요`,
-        );
+        const tierName = pending.tier <= 5 ? `★${pending.tier}` : t.weaponTierName({ level: pending.tier - 5 });
+        showToast("success", t.savedTier({ name: displayName(pending.student), tierName }));
       } else if (pending.kind === "remove") {
-        showToast("success", `${withObjectParticle(displayName(pending.student))} 모집한 학생에서 제외했어요`);
+        showToast("success", t.removed({ name: displayName(pending.student) }));
       } else {
-        showToast("success", `${withObjectParticle(displayName(pending.student))} 모집한 학생에 추가했어요`);
+        showToast("success", t.added({ name: displayName(pending.student) }));
       }
       return;
     }
-    setFailure({ uid: pending.student.uid, message: QUICK_FAILURE_MESSAGES[pending.kind] });
-  }, [quickFetcher.data, quickFetcher.state, showToast]);
+    const failureMessages = { tier: t.tierFailed, remove: t.removeFailed, add: t.addFailed };
+    setFailure({ uid: pending.student.uid, message: failureMessages[pending.kind] });
+  }, [quickFetcher.data, quickFetcher.state, showToast, t]);
 
   // ---- Batch registration ----
   const [batchMode, setBatchMode] = useState(false);
@@ -578,14 +589,14 @@ export default function UserPage() {
     if (batchFetcher.data === batchDataAtSubmitRef.current) return;
     batchSubmittingRef.current = false;
     if (isSuccess(batchFetcher.data)) {
-      showToast("success", `학생 ${batchUids.size}명을 모집한 학생으로 등록했어요`);
+      showToast("success", t.batchAdded({ count: batchUids.size }));
       setBatchUids(new Set());
       setBatchMode(false);
       trackGoogleAnalyticsEvent("student_state_saved", { source: "manual", scope: "bulk" });
       return;
     }
-    showToast("failure", "학생을 등록하지 못했어요. 다시 시도해주세요.");
-  }, [batchFetcher.data, batchFetcher.state, batchUids, showToast]);
+    showToast("failure", t.batchFailed);
+  }, [batchFetcher.data, batchFetcher.state, batchUids, showToast, t]);
 
   const submitBatch = () => {
     if (batchSubmittingRef.current || batchUids.size === 0) return;
@@ -641,8 +652,8 @@ export default function UserPage() {
   const saving = savingRef.current || saveFetcher.state !== "idle";
 
   const clientErrors = useMemo(
-    () => validateGrowthDraft(allRows, draft, baseline, loaderData.equipmentLimits),
-    [allRows, draft, baseline, loaderData.equipmentLimits],
+    () => validateGrowthDraft(allRows, draft, baseline, loaderData.equipmentLimits, language),
+    [allRows, draft, baseline, loaderData.equipmentLimits, language],
   );
   const errors = useMemo(() => {
     const merged: Record<string, GrowthRowErrors> = {};
@@ -724,11 +735,11 @@ export default function UserPage() {
     savingRef.current = false;
     const result = saveFetcher.data;
     if (!result) {
-      setSaveFailure("저장하지 못했어요.");
+      setSaveFailure(t.saveFailed);
       return;
     }
     if ("ok" in result && result.ok) {
-      showToast("success", `학생 ${result.saved}명의 성장 상태를 저장했어요`);
+      showToast("success", t.growthSaved({ count: result.saved }));
       trackGoogleAnalyticsEvent("student_state_saved", { source: "manual", scope: "bulk" });
       exitEditing();
       return;
@@ -756,8 +767,8 @@ export default function UserPage() {
       revealGrowthRow(Object.keys(next)[0]);
       return;
     }
-    setSaveFailure("code" in result && result.code === STUDENT_STATE_STALE_CODE ? result.error : "저장하지 못했어요.");
-  }, [saveFetcher.data, saveFetcher.state, exitEditing, showToast]);
+    setSaveFailure("code" in result && result.code === STUDENT_STATE_STALE_CODE ? result.error : t.saveFailed);
+  }, [saveFetcher.data, saveFetcher.state, exitEditing, showToast, t]);
 
   // Desktop edits the table at the full content width, so the Aside folds away while editing.
   const { setAsideCollapsed, setAsideContent, setMobileActions } = layout;
@@ -795,13 +806,13 @@ export default function UserPage() {
       <>
         <PanelSheet
           panelId={FILTER_PANEL_ID}
-          title="필터 및 정렬"
-          description={`${students.length}명 중 ${filteredStudents.length}명 표시 중`}
+          title={t.filterAndSort}
+          description={t.showing({ total: students.length, shown: filteredStudents.length })}
           Icon={FunnelIcon}
           headerAction={
             filtersActive ? (
               <PanelAction variant="danger" onClick={resetFilters}>
-                초기화
+                {t.reset}
               </PanelAction>
             ) : undefined
           }
@@ -810,36 +821,65 @@ export default function UserPage() {
         </PanelSheet>
         <AsideLinks
           items={[
-            { key: "students", Icon: IdentificationIcon, ...DIRECTORY_LINK, transition: "forward" },
-            ...(me ? [{ key: "scanner", Icon: VideoCameraIcon, ...SCANNER_LINK, transition: "forward" as const }] : []),
+            {
+              key: "students",
+              Icon: IdentificationIcon,
+              title: navigationMenuMessages[language].menus.students.name,
+              description: t.directoryDescription,
+              to: DIRECTORY_PATH,
+              transition: "forward",
+            },
+            ...(me
+              ? [
+                  {
+                    key: "scanner",
+                    Icon: VideoCameraIcon,
+                    title: t.scannerTitle,
+                    description: t.scannerDescription,
+                    to: SCANNER_PATH,
+                    transition: "forward" as const,
+                  },
+                ]
+              : []),
           ]}
         />
       </>,
     );
     return () => setAsideContent(null);
-  }, [setAsideContent, students.length, filteredStudents.length, filtersActive, resetFilters, filter, setFilter, me]);
+  }, [
+    setAsideContent,
+    students.length,
+    filteredStudents.length,
+    filtersActive,
+    resetFilters,
+    filter,
+    setFilter,
+    me,
+    t,
+    language,
+  ]);
 
   useEffect(() => {
     setMobileActions(
       hideMobileBar
         ? {}
         : {
-            panels: [{ panelId: FILTER_PANEL_ID, title: "필터", Icon: FunnelIcon }],
+            panels: [{ panelId: FILTER_PANEL_ID, title: t.filter, Icon: FunnelIcon }],
             links: [
               {
                 key: "students",
-                title: DIRECTORY_LINK.title,
+                title: navigationMenuMessages[language].menus.students.name,
                 Icon: IdentificationIcon,
-                to: DIRECTORY_LINK.to,
+                to: DIRECTORY_PATH,
                 transition: "forward",
               },
               ...(me
                 ? [
                     {
                       key: "scanner",
-                      title: SCANNER_LINK.title,
+                      title: t.scannerTitle,
                       Icon: VideoCameraIcon,
-                      to: SCANNER_LINK.to,
+                      to: SCANNER_PATH,
                       transition: "forward" as const,
                     },
                   ]
@@ -848,7 +888,7 @@ export default function UserPage() {
           },
     );
     return () => setMobileActions(null);
-  }, [setMobileActions, hideMobileBar, me]);
+  }, [setMobileActions, hideMobileBar, me, t, language]);
 
   // ---- View ----
   const changeView = (nextView: UserStudentsViewMode) => {
@@ -858,13 +898,13 @@ export default function UserPage() {
   const shareUrl = useMemo(() => {
     if (typeof window === "undefined") return "";
     const url = new URL(window.location.origin);
-    url.pathname = `/@${username}/students`;
+    url.pathname = localizedPath(`/@${username}/students`, language);
     url.searchParams.set("view", "growth");
     return url.toString();
-  }, [username]);
+  }, [language, username]);
   const loadingView =
     navigation.state === "loading" &&
-    navigation.location.pathname === `/@${username}/students` &&
+    parseSiteAddress(navigation.location.pathname).sitePath === `/@${username}/students` &&
     navigation.location.search !== (searchParams.size > 0 ? `?${searchParams.toString()}` : "");
 
   const quickActions = {
@@ -880,7 +920,7 @@ export default function UserPage() {
   const noMatches = filteredStudents.length === 0 && students.length > 0;
   const barClass = editBarFixed ? undefined : "mt-v2-group-gap";
 
-  const dirtyMessage = `바꾼 값 ${changes.values}개가 아직 저장되지 않았어요. 나가면 입력한 값이 사라져요.`;
+  const dirtyMessage = t.leaveMessage({ values: changes.values });
 
   return (
     <div className={cn("min-w-0 space-y-v2-group-gap", (editing || batchBarShown) && stacked && "pb-24")}>
@@ -892,7 +932,7 @@ export default function UserPage() {
         <div className="flex flex-wrap items-center gap-2">
           <span className="inline-flex min-h-7 items-center gap-1 rounded-md bg-v2-inset px-2 text-xs font-medium text-v2-fg-secondary">
             <PencilSquareIcon className="size-3.5" aria-hidden="true" />
-            편집 중
+            {t.editing}
           </span>
           {!stacked ? (
             <>
@@ -904,18 +944,19 @@ export default function UserPage() {
                 onClick={() => setFilterPopoverOpen((open) => !open)}
               >
                 <FunnelIcon className="size-3.5" aria-hidden="true" />
-                필터 및 정렬
+                {t.filterAndSort}
               </Button>
               <Popover
                 open={filterPopoverOpen}
-                label="필터 및 정렬"
+                label={t.filterAndSort}
+                lang={language}
                 onClose={() => setFilterPopoverOpen(false)}
                 returnFocusRef={filterTriggerRef}
                 className="max-h-[min(70dvh,var(--v2-popover-room,100dvh))] w-80 overflow-y-auto"
               >
                 <StudentsFilterBody state={filter} onChange={setFilter} />
               </Popover>
-              <span className="text-xs text-v2-fg-tertiary">화살표 키로 입력칸 사이를 이동할 수 있어요.</span>
+              <span className="text-xs text-v2-fg-tertiary">{t.arrowKeys}</span>
             </>
           ) : null}
         </div>
@@ -924,9 +965,7 @@ export default function UserPage() {
           <div className="flex min-w-0 flex-wrap items-center gap-3">
             <ViewSwitch view={view} canViewGrowth={canViewGrowth} onChange={changeView} />
             {!canViewGrowth && !me ? (
-              <span className="inline-flex items-center gap-1 text-xs text-v2-fg-tertiary">
-                이 선생님은 학생 성장도를 공개하지 않았어요
-              </span>
+              <span className="inline-flex items-center gap-1 text-xs text-v2-fg-tertiary">{t.growthPrivate}</span>
             ) : null}
           </div>
           {me && growthView && visibleRows.length > 0 ? (
@@ -936,32 +975,39 @@ export default function UserPage() {
                 blockedBy={
                   profileVisibility === "private" ? "profile_private" : growthVisibility ? null : "growth_private"
                 }
-                onResult={(result) =>
-                  showToast(result === "error" ? "failure" : "success", SHARE_RESULT_MESSAGES[result])
-                }
+                onResult={(result) => {
+                  const shareMessages = {
+                    shared: t.shared,
+                    copied: t.copied,
+                    cancelled: t.shareCancelled,
+                    error: t.shareFailed,
+                  };
+                  showToast(result === "error" ? "failure" : "success", shareMessages[result]);
+                }}
               />
               <Button variant="primary" onClick={() => setEditing(true)} disabled={stateFormat === null}>
                 <PencilSquareIcon className="size-4" aria-hidden="true" />
-                편집
+                {t.edit}
               </Button>
             </div>
           ) : null}
         </div>
       )}
 
+      {loaderData.namesUnavailable ? <NamesUnavailableNotice /> : null}
+
       {loadingView ? (
         <StudentsLoadingState />
       ) : growthView ? (
         noRecruited ? (
-          <EmptySection title="아직 모집한 학생이 없어요" />
+          <EmptySection title={t.noRecruitedYet} />
         ) : noMatches || visibleRows.length === 0 ? (
           <NoMatchesState onReset={resetFilters} />
         ) : (
           <>
             {!editing ? (
               <p className="text-xs text-v2-fg-tertiary">
-                <span aria-hidden="true">–</span> 미입력 · 미장착: 장비를 장착하지 않음 · 빈칸: 해당 없음 · MAX: 최대
-                레벨
+                <span aria-hidden="true">–</span> {t.legend}
               </p>
             ) : null}
             <StudentGrowthTable
@@ -985,19 +1031,12 @@ export default function UserPage() {
           <section aria-labelledby="recruited-heading" className="space-y-3">
             <div>
               <h2 id="recruited-heading" className="text-lg font-semibold text-v2-fg">
-                모집한 학생{" "}
+                {t.recruited}{" "}
                 <span className="font-normal text-v2-fg-tertiary tabular-nums">{recruitedStudents.length}</span>
               </h2>
             </div>
             {noRecruited ? (
-              <EmptySection
-                title="아직 모집한 학생이 없어요"
-                description={
-                  me
-                    ? '아래 미모집 학생에서 "모집한 학생 일괄 등록"을 켜면 여러 명을 한 번에 등록할 수 있어요.'
-                    : undefined
-                }
-              />
+              <EmptySection title={t.noRecruitedYet} description={me ? t.batchHint : undefined} />
             ) : recruitedStudents.length === 0 ? (
               <NoMatchesState onReset={resetFilters} />
             ) : (
@@ -1017,14 +1056,14 @@ export default function UserPage() {
           <section aria-labelledby="unrecruited-heading" className="space-y-3">
             <div className="flex flex-wrap items-center justify-between gap-2">
               <h2 id="unrecruited-heading" className="text-lg font-semibold text-v2-fg">
-                미모집 학생{" "}
+                {t.notRecruited}{" "}
                 <span className="font-normal text-v2-fg-tertiary tabular-nums">{unrecruitedStudents.length}</span>
               </h2>
               {me && unrecruitedStudents.length > 0 ? (
                 <Switch
                   id="user-students-batch-register"
                   layout="inline"
-                  label="모집한 학생 일괄 등록"
+                  label={t.batchSwitch}
                   checked={batchMode}
                   disabled={batchSubmitting}
                   onCheckedChange={(checked) => {
@@ -1039,7 +1078,7 @@ export default function UserPage() {
               filtersActive ? (
                 <NoMatchesState onReset={resetFilters} />
               ) : (
-                <EmptySection title={students.length > 0 ? "모든 학생을 모집했어요" : "학생이 없어요"} plain />
+                <EmptySection title={students.length > 0 ? t.allRecruited : t.noStudents} plain />
               )
             ) : (
               <StudentGrid
@@ -1060,21 +1099,17 @@ export default function UserPage() {
                 placement={editBarFixed ? "fixed" : "sticky"}
                 expandActions={editBarFixed}
                 className={barClass}
-                summary={`${batchUids.size}명 선택됨`}
-                note={
-                  batchOverLimit
-                    ? `한 번에 최대 ${MAX_RECRUITED_STUDENT_BATCH_SIZE}명까지 등록할 수 있어요.`
-                    : "학생마다 초기 성급으로 등록돼요."
-                }
+                summary={t.selected({ count: batchUids.size })}
+                note={batchOverLimit ? t.batchLimit({ limit: MAX_RECRUITED_STUDENT_BATCH_SIZE }) : t.initialTierNote}
               >
                 <Button
                   disabled={batchSubmitting || unrecruitedStudents.length === 0}
                   onClick={() => setBatchUids(new Set(unrecruitedStudents.map((student) => student.uid)))}
                 >
-                  모두 선택
+                  {t.selectAll}
                 </Button>
                 <Button disabled={batchSubmitting || batchUids.size === 0} onClick={() => setBatchUids(new Set())}>
-                  모두 해제
+                  {t.clearAll}
                 </Button>
                 <Button
                   variant="primary"
@@ -1084,10 +1119,10 @@ export default function UserPage() {
                   {batchSubmitting ? (
                     <>
                       <ArrowPathIcon className="size-4 animate-spin motion-reduce:animate-none" aria-hidden="true" />
-                      등록 중…
+                      {t.registering}
                     </>
                   ) : (
-                    "선택한 학생 등록"
+                    t.registerSelected
                   )}
                 </Button>
               </PageActionBar>
@@ -1101,19 +1136,19 @@ export default function UserPage() {
           placement={editBarFixed ? "fixed" : "sticky"}
           expandActions={editBarFixed}
           className={barClass}
-          summary={`학생 ${changes.students}명 · 바꾼 값 ${changes.values}개`}
+          summary={t.changeSummary({ students: changes.students, values: changes.values })}
           note={
             saving ? (
               <StatusNotice tone="neutral" Icon={ArrowPathIcon} className="text-xs font-medium">
-                저장하는 중이에요…
+                {t.savingNote}
               </StatusNotice>
             ) : conflictCount > 0 ? (
               <StatusNotice tone="warning" className="text-xs font-medium">
-                편집하는 사이 다른 곳에서 바뀐 값이 {conflictCount}개 있어요.
+                {t.conflicts({ count: conflictCount })}
               </StatusNotice>
             ) : errorCount > 0 ? (
               <StatusNotice tone="danger" className="text-xs font-medium">
-                확인할 입력값이 {errorCount}개 있어요.
+                {t.errors({ count: errorCount })}
               </StatusNotice>
             ) : saveFailure ? (
               <StatusNotice tone="danger" className="text-xs font-medium">
@@ -1129,11 +1164,11 @@ export default function UserPage() {
               else exitEditing();
             }}
           >
-            취소
+            {t.cancel}
           </Button>
           {conflictCount > 0 ? (
             <Button variant="primary" disabled={saving} onClick={saveOverConflicts}>
-              입력한 값으로 저장
+              {t.saveOver}
             </Button>
           ) : (
             <Button
@@ -1141,7 +1176,7 @@ export default function UserPage() {
               disabled={saving || changes.values === 0 || errorCount > 0}
               onClick={() => submitSave(baseline, draft)}
             >
-              {saving ? "저장 중…" : saveFailure ? "다시 시도" : "저장"}
+              {saving ? t.saving : saveFailure ? t.retry : t.save}
             </Button>
           )}
         </PageActionBar>
@@ -1153,7 +1188,7 @@ export default function UserPage() {
           if (blocker.state === "blocked") blocker.reset();
           setConfirmCancel(false);
         }}
-        title="저장하지 않고 나갈까요?"
+        title={t.leaveTitle}
         size="sm"
       >
         <p className="text-sm text-v2-fg-secondary">{dirtyMessage}</p>
@@ -1164,7 +1199,7 @@ export default function UserPage() {
               setConfirmCancel(false);
             }}
           >
-            계속 편집
+            {t.keepEditing}
           </Button>
           <Button
             variant="danger"
@@ -1178,7 +1213,7 @@ export default function UserPage() {
               setConfirmCancel(false);
             }}
           >
-            저장하지 않고 나가기
+            {t.leave}
           </Button>
         </div>
       </Dialog>
@@ -1195,17 +1230,18 @@ function ViewSwitch({
   canViewGrowth: boolean;
   onChange: (view: UserStudentsViewMode) => void;
 }) {
+  const t = studentsMessages[useSiteLanguage()];
   const options = [
-    { key: "summary" as const, label: "간략히", Icon: Squares2X2Icon, disabled: false },
+    { key: "summary" as const, label: t.viewSummary, Icon: Squares2X2Icon, disabled: false },
     {
       key: "growth" as const,
-      label: "자세히",
+      label: t.viewGrowth,
       Icon: canViewGrowth ? Bars3BottomLeftIcon : LockClosedIcon,
       disabled: !canViewGrowth,
     },
   ];
   return (
-    <fieldset className="m-0 inline-flex gap-1 rounded-lg bg-v2-inset p-1" aria-label="학생부 보기 방식">
+    <fieldset className="m-0 inline-flex gap-1 rounded-lg bg-v2-inset p-1" aria-label={t.viewMode}>
       {options.map(({ key, label, Icon, disabled }) => (
         <button
           key={key}
@@ -1240,21 +1276,23 @@ function EmptySection({ title, description, plain = false }: { title: string; de
 }
 
 function NoMatchesState({ onReset }: { onReset: () => void }) {
+  const t = studentsMessages[useSiteLanguage()];
   return (
     <div className="rounded-lg bg-v2-surface px-4 py-10 text-center">
-      <p className="text-sm font-semibold text-v2-fg">조건에 맞는 학생이 없어요</p>
+      <p className="text-sm font-semibold text-v2-fg">{t.noMatches}</p>
       <Button variant="danger-subtle" size="sm" className="mt-3" onClick={onReset}>
-        필터 초기화
+        {t.resetFilters}
       </Button>
     </div>
   );
 }
 
 function StudentsLoadingState() {
+  const t = studentsMessages[useSiteLanguage()];
   return (
     <div
       role="status"
-      aria-label="학생 목록을 불러오는 중이에요"
+      aria-label={t.loading}
       className="grid grid-cols-[repeat(auto-fill,minmax(3.5rem,1fr))] gap-3 sm:grid-cols-[repeat(auto-fill,minmax(5rem,1fr))]"
     >
       {Array.from({ length: 24 }, (_, index) => (
@@ -1268,6 +1306,7 @@ function StudentsLoadingState() {
 export function ErrorBoundary() {
   const error = useRouteError();
   const revalidator = useRevalidator();
-  normalizeRouteError(error);
-  return <LoadFailureState title="학생 목록을 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />;
+  const language = useSiteLanguage();
+  normalizeRouteError(error, language);
+  return <LoadFailureState title={studentsMessages[language].loadFailed} onRetry={() => revalidator.revalidate()} />;
 }

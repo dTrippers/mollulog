@@ -1,9 +1,10 @@
 import type { Dayjs } from "dayjs";
 import type { TimelineSourceType } from "~/domain/pyroxene-planner";
 import type { PyroxeneScheduleItem } from "~/domain/pyroxene-schedule";
-import { PYROXENE_SOURCE_DEFINITIONS } from "~/domain/pyroxene-sources";
+import { pyroxeneDescriptionText, pyroxenePackageNameText, pyroxeneSourceLabelText } from "~/domain/pyroxene-text";
 import type { PickupResources, Timeline, TimelineEntry } from "~/domain/pyroxene-timeline";
 import dayjs from "~/lib/dayjs";
+import type { SiteLanguage } from "~/lib/site-language";
 
 export type PyroxeneEventStatus = "enough" | "caution" | "short";
 
@@ -41,10 +42,8 @@ export function numberTargetEvents(timeline: Timeline): Map<string, number> {
   return numbers;
 }
 
-const SOURCE_LABELS = new Map<string, string>(PYROXENE_SOURCE_DEFINITIONS.map(({ type, label }) => [type, label]));
-
-export function pyroxeneSourceLabel(type: TimelineSourceType): string {
-  return SOURCE_LABELS.get(type) ?? type;
+export function pyroxeneSourceLabel(type: TimelineSourceType, language: SiteLanguage = "ko"): string {
+  return pyroxeneSourceLabelText(type, language);
 }
 
 export type PlannerIncomeRow = {
@@ -77,6 +76,7 @@ export type PlannerTimelineRowOptions = {
   // Rewards a collected source gave, shown instead of its zero delta.
   collectedSourceResources: ReadonlyMap<string, PickupResources>;
   markers: ReadonlyMap<string, number>;
+  language?: SiteLanguage;
 };
 
 const DELETABLE_SOURCE_TYPES = new Set<TimelineSourceType>([
@@ -115,6 +115,7 @@ function isEventShown(entry: TimelineEntry, options: PlannerTimelineRowOptions):
 export function buildPlannerTimelineRows(timeline: Timeline, options: PlannerTimelineRowOptions): PlannerTimelineRow[] {
   const rows: PlannerTimelineRow[] = [];
   const display = new Set(options.display);
+  const language = options.language ?? "ko";
   let year: number | null = null;
   let pending: TimelineEntry[] = [];
 
@@ -160,7 +161,9 @@ export function buildPlannerTimelineRows(timeline: Timeline, options: PlannerTim
         row: {
           key: `${source.uid ?? source.description ?? source.type}-${entry.date.valueOf()}-${index}`,
           date: entry.date,
-          label: source.description || pyroxeneSourceLabel(source.type),
+          label: source.description
+            ? pyroxeneDescriptionText(source.type, source.description, language)
+            : pyroxeneSourceLabel(source.type, language),
           type: source.type,
           delta:
             collected && collectedSourceKey
@@ -188,7 +191,7 @@ export function buildPlannerTimelineRows(timeline: Timeline, options: PlannerTim
         row: {
           key: `aggregate-${repeated.first.date.valueOf()}`,
           date: repeated.last.date,
-          label: "숨긴 항목 합계",
+          label: language === "en" ? "Hidden Items Total" : "숨긴 항목 합계",
           type: "aggregate",
           delta: repeated.delta,
           balance: repeated.last.accumulatedResources.pyroxene,
@@ -196,7 +199,7 @@ export function buildPlannerTimelineRows(timeline: Timeline, options: PlannerTim
           collected: false,
           breakdown: [...repeated.byType]
             .filter(([, delta]) => hasChange(delta))
-            .map(([type, delta]) => ({ type, label: pyroxeneSourceLabel(type), delta })),
+            .map(([type, delta]) => ({ type, label: pyroxeneSourceLabel(type, language), delta })),
         },
       });
     }
@@ -235,7 +238,11 @@ const FIRST_PURCHASE_SUFFIX = " (초회)";
 const ACTIVE_PACKAGE_SOURCE_TYPES = new Set<TimelineSourceType>(["package_onetime", "package_ap"]);
 
 /** Packages whose effect is running now: bought within 30 days (AP packages: 14), counting automatic repurchases. */
-export function getActivePyroxenePackages(scheduleItems: PyroxeneScheduleItem[], now: Date): ActivePyroxenePackage[] {
+export function getActivePyroxenePackages(
+  scheduleItems: PyroxeneScheduleItem[],
+  now: Date,
+  language: SiteLanguage = "ko",
+): ActivePyroxenePackage[] {
   const current = dayjs(now);
   return scheduleItems
     .flatMap((item) => {
@@ -257,12 +264,15 @@ export function getActivePyroxenePackages(scheduleItems: PyroxeneScheduleItem[],
           uid: gain.uid,
           date: start.toDate(),
           source: gain.source as ActivePyroxenePackage["source"],
-          name: gain.description.endsWith(FIRST_PURCHASE_SUFFIX)
-            ? gain.description.slice(0, -FIRST_PURCHASE_SUFFIX.length)
-            : gain.description,
+          name: pyroxenePackageNameText(
+            gain.description.endsWith(FIRST_PURCHASE_SUFFIX)
+              ? gain.description.slice(0, -FIRST_PURCHASE_SUFFIX.length)
+              : gain.description,
+            language,
+          ),
           activeDays,
         },
       ];
     })
-    .sort((a, b) => a.date.getTime() - b.date.getTime() || a.name.localeCompare(b.name, "ko"));
+    .sort((a, b) => a.date.getTime() - b.date.getTime() || a.name.localeCompare(b.name, language));
 }

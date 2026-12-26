@@ -1,0 +1,299 @@
+{
+  "navigationMenu": {
+    "badges": {
+      "ongoing": "Ongoing",
+      "comingSoon": "Coming soon"
+    },
+    "groups": {
+      "game": {
+        "name": "Game Info",
+        "shortName": "Game Info"
+      },
+      "planner": {
+        "name": "Planners & Calculators",
+        "shortName": "Planners"
+      },
+      "ai": {
+        "name": "Arona Intelligence",
+        "shortName": "Arona"
+      },
+      "community": {
+        "name": "Community",
+        "shortName": "Community"
+      },
+      "personal": {
+        "name": "My Data",
+        "shortName": "My Data"
+      },
+      "news": {
+        "name": "News & Help",
+        "shortName": "News"
+      },
+      "settings": {
+        "name": "Account",
+        "shortName": "Account"
+      }
+    },
+    "menus": {
+      "home": {
+        "name": "Home"
+      },
+      "guide": {
+        "name": "Guide"
+      },
+      "recruitmentGuide": {
+        "name": "Recruitment Guide"
+      },
+      "recruitRecommendation": {
+        "name": "Recruitment Advice (β)",
+        "mobileName": "Recruit (β)"
+      },
+      "aiQuestion": {
+        "name": "AI Chatbot"
+      },
+      "communityFeed": {
+        "name": "Feed",
+        "mobileName": "Feed"
+      },
+      "futures": {
+        "name": "Content Forecast",
+        "mobileName": "Forecast"
+      },
+      "events": {
+        "name": "Events",
+        "mobileName": "Events"
+      },
+      "raids": {
+        "name": "Total / Grand Assault",
+        "mobileName": "Assaults"
+      },
+      "students": {
+        "name": "Students",
+        "mobileName": "Students"
+      },
+      "mainStory": {
+        "name": "Story",
+        "mobileName": "Story"
+      },
+      "furnitureCatalog": {
+        "name": "Furniture",
+        "mobileName": "Furniture"
+      },
+      "products": {
+        "name": "Packages"
+      },
+      "coupons": {
+        "name": "Coupons"
+      },
+      "integratedPlanner": {
+        "name": "Full Planner",
+        "mobileName": "Planner"
+      },
+      "pyroxenePlanner": {
+        "name": "Pyroxene Planner",
+        "mobileName": "Pyroxenes"
+      },
+      "apPlanner": {
+        "name": "AP Planner"
+      },
+      "studentGrowthPlanner": {
+        "name": "Student Growth Planner",
+        "mobileName": "Growth"
+      },
+      "resourcePlanner": {
+        "name": "Resource Planner",
+        "mobileName": "Resources"
+      },
+      "farmingCalculator": {
+        "name": "Farming Calc",
+        "mobileName": "Farming"
+      },
+      "eventShopCalculator": {
+        "name": "Event Shop Calculator",
+        "mobileName": "Event Shop"
+      },
+      "relationshipCalculator": {
+        "name": "Relationship Rank Calculator",
+        "mobileName": "Relationship"
+      },
+      "raidScoreCalculator": {
+        "name": "Score Calc",
+        "mobileName": "Score Calc"
+      },
+      "profile": {
+        "name": "Profile"
+      },
+      "myStudents": {
+        "name": "Recruited Students"
+      },
+      "pickupHistory": {
+        "name": "Recruitment History"
+      },
+      "raidRecords": {
+        "name": "Total / Grand Assault Records"
+      },
+      "screenScanner": {
+        "name": "Screen Scan & Data Sync"
+      },
+      "mollulogApi": {
+        "name": "Developer Center"
+      },
+      "communityTimelines": {
+        "name": "Strategies & Videos",
+        "mobileName": "Strategy"
+      },
+      "news": {
+        "name": "Update News"
+      },
+      "contact": {
+        "name": "Feedback & Contact"
+      },
+      "viewProfile": {
+        "name": "View My Profile"
+      },
+      "editProfile": {
+        "name": "Edit Profile"
+      },
+      "notifications": {
+        "name": "Notification Settings"
+      },
+      "signOut": {
+        "name": "Sign Out"
+      },
+      "more": {
+        "name": "More"
+      }
+    }
+  },
+  "errorPage": {
+    "unknownError": "Something went wrong",
+    "home": "Go to home",
+    "reload": "Reload"
+  },
+  "footer": {
+    "logo": {
+      "bold": "Mollu",
+      "rest": "Log"
+    },
+    "rights": "All rights to the assets and content of Blue Archive belong to Nexon, Nexon Games and Yostar.",
+    "unofficial": "MolluLog is an unofficial Blue Archive fan site and does not use the content commercially.",
+    "terms": "Terms of Service",
+    "privacy": "Privacy Policy"
+  },
+  "page": {
+    "screens": "Screens"
+  },
+  "serverErrorPage": {
+    "home": "Go to home",
+    "reload": "Reload",
+    "contact": {
+      "before": "Tell us what happened through our ",
+      "link": "contact page",
+      "after": " and we'll look into it."
+    }
+  },
+  "asideLinks": {
+    "newWindow": " (opens in a new window)",
+    "unavailable": "{title} is unavailable"
+  },
+  "mobileActionBar": {
+    "newWindow": " (opens in a new window)"
+  },
+  "pageAside": {
+    "label": "Page tools"
+  },
+  "screenNavigationItem": {
+    "unavailable": "{title} is unavailable"
+  },
+  "screenNavigation": {
+    "label": "Screen navigation"
+  },
+  "guide": {
+    "description": "Learn how the game works and go straight to the MolluLog tools you need."
+  },
+  "navigationAccountPopover": {
+    "signIn": "Sign in",
+    "account": "Account",
+    "accountOf": "Account: {username}",
+    "accountMenu": "Account menu"
+  },
+  "mobilePageShareButton": {
+    "share": "Share",
+    "copyResult": {
+      "copied": "Link copied",
+      "copy_failed": "Couldn't copy the link"
+    }
+  },
+  "navigationDot": {
+    "attention": "something new",
+    "account": "something to check in your account"
+  },
+  "navigationMenuRow": {
+    "addFavorite": "Add to favorites",
+    "removeFavorite": "Remove from favorites",
+    "addMenuFavorite": "Add {menu} to favorites",
+    "removeMenuFavorite": "Remove {menu} from favorites"
+  },
+  "navigationNowCard": {
+    "failed": "Couldn't load the schedule",
+    "event": "Event",
+    "raid": "Total Assault / Grand Assault"
+  },
+  "navigationRail": {
+    "goHome": "Go to MolluLog home",
+    "logo": "MolluLog",
+    "openSearch": "Open search",
+    "openBanner": "Open site banner",
+    "mainMenu": "Main menu",
+    "favorites": "Favorites"
+  },
+  "navigationSettingsPopover": {
+    "settings": "Settings",
+    "darkMode": "Dark mode",
+    "haloMode": "Halo mode",
+    "haloDescription": "Hides student and event thumbnails",
+    "language": "Language"
+  },
+  "notificationHistoryPopover": {
+    "title": "Notifications",
+    "settings": "Notification Settings",
+    "loadFailed": "Couldn't load notifications",
+    "readFailed": "Couldn't mark notifications as read",
+    "openLabel": "Open notifications ({unreadCount} unread)",
+    "closeLabel": "Close notifications ({unreadCount} unread)",
+    "retry": "Try again",
+    "empty": "No notifications yet",
+    "list": "Recent notifications",
+    "loadedCount": "{count, plural, one {Loaded 1 notification} other {Loaded {count} notifications}}",
+    "loading": "Loading notifications",
+    "unread": "Unread"
+  },
+  "siteBanner": {
+    "close": "Close banner"
+  },
+  "navigationBar": {
+    "favoritesEmpty": "Select ☆ to add a favorite",
+    "favorites": "Favorites",
+    "search": "Search",
+    "siteSearch": "Search the site",
+    "openSearch": "Open search",
+    "closeSearch": "Close search",
+    "searchFailed": "Search failed",
+    "searchEmpty": "No results",
+    "searching": "Searching",
+    "nameUnavailable": "Name unavailable",
+    "siteBanner": "Site banner",
+    "toggleMenu": "Collapse or expand menu",
+    "expandMenu": "Expand menu",
+    "collapseMenu": "Collapse menu",
+    "goHome": "Go to MolluLog home",
+    "logo": "MolluLog logo",
+    "desktopMenu": "Desktop main menu",
+    "mainMenu": "Main menu",
+    "tabTip": {
+      "message": "You can change the bottom tabs to the menus you use most",
+      "action": "Change",
+      "close": "Close tab settings tip"
+    }
+  }
+}

@@ -45,7 +45,9 @@ describe("student growth sharing", () => {
     >;
     share.mockResolvedValue(undefined);
 
-    await expect(shareStudentGrowthUrl("https://mollulog.test/@teacher/students?view=growth")).resolves.toBe("shared");
+    await expect(
+      shareStudentGrowthUrl("https://mollulog.test/@teacher/students?view=growth", "학생 성장 상태"),
+    ).resolves.toBe("shared");
     expect(share).toHaveBeenCalledWith({
       title: "학생 성장 상태",
       url: "https://mollulog.test/@teacher/students?view=growth",
@@ -57,7 +59,7 @@ describe("student growth sharing", () => {
     const clipboard = { writeText: jest.fn<(text: string) => Promise<void>>().mockResolvedValue(undefined) };
     setNavigator({ clipboard });
 
-    await expect(shareStudentGrowthUrl("https://mollulog.test/growth")).resolves.toBe("copied");
+    await expect(shareStudentGrowthUrl("https://mollulog.test/growth", "학생 성장 상태")).resolves.toBe("copied");
     expect(clipboard.writeText).toHaveBeenCalledWith("https://mollulog.test/growth");
   });
 
@@ -67,7 +69,7 @@ describe("student growth sharing", () => {
     >;
     share.mockRejectedValue(Object.assign(new Error("cancelled"), { name: "AbortError" }));
 
-    await expect(shareStudentGrowthUrl("https://mollulog.test/growth")).resolves.toBe("cancelled");
+    await expect(shareStudentGrowthUrl("https://mollulog.test/growth", "학생 성장 상태")).resolves.toBe("cancelled");
     expect((navigator as unknown as TestNavigator).clipboard?.writeText).not.toHaveBeenCalled();
   });
 
@@ -89,7 +91,9 @@ describe("student growth sharing", () => {
       execCommand,
     });
 
-    await expect(shareStudentGrowthUrl("https://mollulog.test/growth")).rejects.toThrow("clipboard unavailable");
+    await expect(shareStudentGrowthUrl("https://mollulog.test/growth", "학생 성장 상태")).rejects.toThrow(
+      "clipboard unavailable",
+    );
     expect(share).toHaveBeenCalledTimes(1);
     expect(writeText).toHaveBeenCalledWith("https://mollulog.test/growth");
     expect(execCommand).toHaveBeenCalledWith("copy");
@@ -129,8 +133,8 @@ const growthStudent: UserStudent = {
   },
 };
 
-function renderTable(mode: "view" | "edit", stacked = false) {
-  const row = toGrowthRow(growthStudent);
+function renderTable(mode: "view" | "edit", stacked = false, student = growthStudent) {
+  const row = toGrowthRow(student);
   if (!row) throw new Error("fixture has no growth row");
   return renderToStaticMarkup(
     createElement(
@@ -155,6 +159,17 @@ function renderTable(mode: "view" | "edit", stacked = false) {
 }
 
 describe("student growth table", () => {
+  it.each([5, 6])("marks GL MAX while showing a manually entered EX 6 as a number (EX %i)", (skillEx) => {
+    if (!growthStudent.growth) throw new Error("fixture has no growth");
+    const markup = renderTable("view", false, {
+      ...growthStudent,
+      exSkillMaxLevel: 6,
+      growth: { ...growthStudent.growth, skillEx, skillNormal: 9 },
+    });
+    expect(markup.includes(">MAX<")).toBe(skillEx === 5);
+    if (skillEx === 6) expect(markup).toContain(">6<");
+  });
+
   it("renders the read-only table with a link to the student's basic info", () => {
     const markup = renderTable("view");
 

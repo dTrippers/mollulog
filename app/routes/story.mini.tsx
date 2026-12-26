@@ -1,14 +1,18 @@
 import { Suspense, use } from "react";
 import type { ClientLoaderFunctionArgs, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { useLoaderData, useRevalidator } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatEpisodeCount } from "~/domain/story";
 import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages as storyMessages } from "~/messages/story/story";
 import { getMiniStoryList, type MiniStoryListItem } from "~/views/stories.server";
 import {
   StoryDateCell,
   StoryEmptyState,
+  StoryGameName,
   StoryListBlock,
   StoryListReveal,
   StoryLoadFailure,
@@ -18,17 +22,18 @@ import {
 } from "./story._components/StoryParts";
 import { storyScreenMeta } from "./story._components/story-screens";
 
-export const meta: MetaFunction = () => storyScreenMeta("mini");
+export const meta: MetaFunction = (args) => storyScreenMeta("mini", args);
 
 export type MiniStoryLoaderData =
   | { status: "loaded"; stories: MiniStoryListItem[]; now: UtcIsoString }
   | { status: "failed"; now: UtcIsoString };
 
-export const loader = async ({ context }: LoaderFunctionArgs): Promise<MiniStoryLoaderData> => {
+export const loader = async ({ context, request }: LoaderFunctionArgs): Promise<MiniStoryLoaderData> => {
   const { env, ctx } = context.cloudflare;
   const now = nowUtcIso();
   try {
-    const stories = await getMiniStoryList(env, { ctx });
+    const { language } = parseSiteAddress(new URL(request.url).pathname);
+    const stories = await getMiniStoryList(env, { ctx, language });
     return { status: "loaded", stories, now };
   } catch (error) {
     const errorContext = { route: "story.mini.loader", operation: "mini_stories" };
@@ -63,21 +68,23 @@ export default function MiniStoryScreen() {
 }
 
 function MiniStoryResolved({ data }: { data: MiniStoryRouteData }) {
+  const language = useSiteLanguage();
   const resolved = "pending" in data ? use(data.pending) : data;
   const revalidator = useRevalidator();
+  const t = storyMessages[useSiteLanguage()];
   if (resolved.status === "failed") {
-    return <StoryLoadFailure title="미니 스토리를 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />;
+    return <StoryLoadFailure title={t.mini.failed} onRetry={() => revalidator.revalidate()} />;
   }
   if (resolved.stories.length === 0) {
-    return <StoryEmptyState>등록된 미니 스토리가 없어요</StoryEmptyState>;
+    return <StoryEmptyState>{t.mini.empty}</StoryEmptyState>;
   }
   return (
     <StoryListBlock>
       {resolved.stories.map((story) => (
         <div key={story.uid} className={storyRowClassName}>
           <StoryName
-            name={<span className="text-v2-fg">{story.title}</span>}
-            episodes={formatEpisodeCount(story.episodeCount)}
+            name={<StoryGameName name={story.title} className="text-v2-fg" />}
+            episodes={formatEpisodeCount(story.episodeCount, language)}
           />
           <StoryDateCell releasedAt={story.releasedAt} now={resolved.now} />
         </div>

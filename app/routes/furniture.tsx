@@ -2,7 +2,11 @@ import type { ActionFunctionArgs, LoaderFunctionArgs, MetaFunction, ShouldRevali
 import { useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getLogger } from "~/lib/observability.server";
-import { socialMeta } from "~/lib/seo";
+import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages as furnitureMessages } from "~/messages/furniture/furniture";
+import { messages as serverMessages } from "~/messages/furniture/server";
+import { messages } from "~/messages/furniture/page";
 import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import {
   parseUserFurnitureInventoryQuantity,
@@ -13,13 +17,18 @@ import { getFurnitureCatalogView } from "~/views/furniture-catalog";
 import type { FurnitureInventoryActionResult } from "./furniture._components/action-data";
 import FurnitureCatalogScreen from "./furniture._components/FurnitureCatalogScreen";
 
-export const meta: MetaFunction = ({ location }) => {
-  const title = "가구 도감 | 몰루로그";
-  const description = "테마별 가구 구성과 보유 현황을 확인해보세요.";
+// Only the loader and the action read these, so the server-only module behind the quantity message stays out of the
+// client bundle.
+
+export const meta: MetaFunction = ({ location, matches }) => {
+  const language = metaSiteLanguage(matches);
+  const title = messages[language].documentTitle;
+  const description = furnitureMessages[language].pageDescription;
   return [
     { title },
     { name: "description", content: description },
-    ...socialMeta({ title, description, pathname: location.pathname }),
+    ...socialMeta({ title, description, pathname: location.pathname, language }),
+    ...localizedPageLinks(location.pathname, language),
   ];
 };
 
@@ -77,16 +86,17 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
   const logger = getLogger(env, ctx, { route: "furniture.loader" });
   const currentUser = await getActiveSensei(env, request, ctx);
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
 
   try {
-    const view = await getFurnitureCatalogView(env, currentUser?.id ?? null);
+    const view = await getFurnitureCatalogView(env, currentUser?.id ?? null, false, language);
     return { view, signedIn: currentUser !== null, loadError: null };
   } catch (error) {
     logger.error("Furniture catalog load failed", error);
     return {
       view: null,
       signedIn: currentUser !== null,
-      loadError: "가구 도감을 불러오지 못했어요.",
+      loadError: serverMessages[language].loadError,
     };
   }
 }
@@ -94,19 +104,21 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
 export async function action({ context, request }: ActionFunctionArgs): Promise<Response> {
   const { env, ctx } = context.cloudflare;
   const logger = getLogger(env, ctx, { route: "furniture.action" });
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const t = serverMessages[language];
   const submitted = await request.json<unknown>().catch(() => null);
-  if (!isRecord(submitted)) return actionResponse({ ok: false, requestId: "", error: "요청을 확인할 수 없어요." }, 400);
+  if (!isRecord(submitted)) return actionResponse({ ok: false, requestId: "", error: t.invalidRequest }, 400);
 
   const requestId = typeof submitted.requestId === "string" ? submitted.requestId : "";
-  if (!requestId) return actionResponse({ ok: false, requestId, error: "요청을 확인할 수 없어요." }, 400);
+  if (!requestId) return actionResponse({ ok: false, requestId, error: t.invalidRequest }, 400);
 
   const currentUser = await getActiveSensei(env, request, ctx);
   if (!currentUser) {
-    return actionResponse({ ok: false, requestId, error: "보유 수량을 저장하려면 로그인해 주세요." }, 401);
+    return actionResponse({ ok: false, requestId, error: t.signInToSave }, 401);
   }
 
   if (submitted.operation !== "set") {
-    return actionResponse({ ok: false, requestId, error: "저장 요청을 확인할 수 없어요." }, 400);
+    return actionResponse({ ok: false, requestId, error: t.invalidSaveRequest }, 400);
   }
 
   try {
@@ -115,24 +127,31 @@ export async function action({ context, request }: ActionFunctionArgs): Promise<
 
     const furnitureUid = typeof submitted.furnitureUid === "string" ? submitted.furnitureUid.trim() : "";
     if (!furnitureUid || !validUids.has(furnitureUid)) {
-      return actionResponse({ ok: false, requestId, error: "도감에서 가구를 찾을 수 없어요." }, 400);
+      return actionResponse({ ok: false, requestId, error: t.furnitureNotFound }, 400);
     }
 
     let quantity: number;
     try {
       quantity = parseUserFurnitureInventoryQuantity(submitted.quantity);
     } catch {
-      return actionResponse({ ok: false, requestId, error: USER_FURNITURE_INVENTORY_QUANTITY_ERROR }, 400);
+      return actionResponse(
+        {
+          ok: false,
+          requestId,
+          error:
+            language === "en"
+              ? "Enter a whole number from 0 to 2,147,483,647."
+              : USER_FURNITURE_INVENTORY_QUANTITY_ERROR,
+        },
+        400,
+      );
     }
 
     await saveUserFurnitureInventory(env, currentUser.id, { furnitureUid, quantity });
     return actionResponse({ ok: true, requestId, quantities: { [furnitureUid]: quantity } });
   } catch (error) {
     logger.error("Furniture inventory save failed", error);
-    return actionResponse(
-      { ok: false, requestId, error: "가구 보유량을 저장하지 못했어요. 잠시 후 다시 시도해 주세요." },
-      500,
-    );
+    return actionResponse({ ok: false, requestId, error: t.saveFailed }, 500);
   }
 }
 

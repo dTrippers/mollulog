@@ -74,6 +74,10 @@ describe("chat screen state", () => {
       false,
     );
     expect(canApplyChatResponse(true, "conversation-a", { pathname: "/chat", search: "?c=conversation-a" })).toBe(true);
+    // A pending navigation of an English page keeps the language prefix.
+    expect(canApplyChatResponse(true, "conversation-a", { pathname: "/en/chat", search: "?c=conversation-a" })).toBe(
+      true,
+    );
     expect(canApplyChatResponse(true, null)).toBe(true);
   });
 

@@ -4,11 +4,10 @@ import {
   type PyroxeneApChargeException,
   type PyroxenePlannerOptions,
 } from "~/domain/pyroxene-planner";
-import {
-  calculateDailyApChargePyroxene,
-  PYROXENE_AP_PACKAGE_CONFIG,
-} from "~/domain/pyroxene-sources";
+import { calculateDailyApChargePyroxene, PYROXENE_AP_PACKAGE_CONFIG } from "~/domain/pyroxene-sources";
 import dayjs from "~/lib/dayjs";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/ap-planner/ap-planner";
 
 export const AP_PER_REFILL = 120;
 export const AP_PER_NATURAL_REGEN_MINUTES = 1;
@@ -35,10 +34,7 @@ export type ApPlannerState = {
   [key: string]: unknown;
 };
 
-export type ApPlannerConditions = Pick<
-  ApPlannerState,
-  "accountLevel" | "cafeRank" | "comfort" | "tacticalApShopCount"
->;
+export type ApPlannerConditions = Pick<ApPlannerState, "accountLevel" | "cafeRank" | "comfort" | "tacticalApShopCount">;
 
 export type ApShopBreakdown = {
   firstClearAp: number;
@@ -395,14 +391,22 @@ function apPackageForGameDate(gameDateKey: string, records: readonly ApPackagePu
     : 0;
 }
 
-export function apPackagePanelSummary(records: readonly ApPackagePurchaseRecord[], now: string): string {
-  if (records.length === 0) return "구매 기록 없음";
-  if (records.some((record) => record.autoRepurchase)) return "자동 재구매 중";
+export function apPackagePanelSummary(
+  records: readonly ApPackagePurchaseRecord[],
+  now: string,
+  language: SiteLanguage = "ko",
+): string {
+  const t = messages[language];
+  if (records.length === 0) return t.noPurchases;
+  if (records.some((record) => record.autoRepurchase)) return t.autoRepurchasing;
   const currentGameDate = packageGameDate(now);
-  const lastPurchaseDate = records.map((record) => packageGameDate(record.eventAt)).sort().at(-1) as string;
+  const lastPurchaseDate = records
+    .map((record) => packageGameDate(record.eventAt))
+    .sort()
+    .at(-1) as string;
   const lastCoveredDate = apPackageRuns(records, lastPurchaseDate).at(-1)?.end ?? null;
-  if (!lastCoveredDate || lastCoveredDate < currentGameDate) return "진행 중인 패키지 없음";
-  return `${dayjs.tz(`${lastCoveredDate}T12:00:00`, KST).format("M/D")}까지`;
+  if (!lastCoveredDate || lastCoveredDate < currentGameDate) return t.noActivePackage;
+  return t.until({ date: dayjs.tz(`${lastCoveredDate}T12:00:00`, KST).format("M/D") });
 }
 
 function durationHours(from: string, until: string): number {
@@ -640,7 +644,10 @@ function refillSuggestions(
             storedCafeAp,
             tacticalApShopCount,
             packageRecords,
-            { ...options.consumption, apChargeExceptions: [...options.consumption.apChargeExceptions, projectionRange] },
+            {
+              ...options.consumption,
+              apChargeExceptions: [...options.consumption.apChargeExceptions, projectionRange],
+            },
           ),
         );
         const projectedAdditionalAp = Math.max(0, projectedStockpile - stockpileContributionAp);
@@ -688,10 +695,14 @@ function receiveOverflowingAp(heldAp: number, receivedAp: number): { heldAp: num
   return { heldAp: heldAp + accepted, overflowAp: receivedAp - accepted };
 }
 
-function mailboxOverflowLabel(overflowAp: number, receivedAt: dayjs.Dayjs): string {
+function mailboxOverflowLabel(overflowAp: number, receivedAt: dayjs.Dayjs, language: SiteLanguage): string {
   if (overflowAp <= 0) return "";
   const expiresAt = receivedAt.add(MAILBOX_VALID_HOURS, "hour").toISOString();
-  return ` (${AP_REFILL_HOLD_LIMIT} AP를 넘는 ${overflowAp.toLocaleString()} AP는 우편함으로 · ${formatApShortDate(expiresAt)}까지 받기)`;
+  return messages[language].mailboxOverflow({
+    limit: AP_REFILL_HOLD_LIMIT,
+    overflow: overflowAp.toLocaleString(NUMBER_LOCALES[language]),
+    until: formatApShortDate(expiresAt, language),
+  });
 }
 
 function emptyStockpilePlan(): StockpilePlan {
@@ -718,7 +729,10 @@ function buildStockpileSteps(
   tacticalApShopCount: number,
   packageRecords: readonly ApPackagePurchaseRecord[],
   consumption: PyroxenePlannerOptions["consumption"],
+  language: SiteLanguage = "ko",
 ): StockpilePlan {
+  const t = messages[language];
+  const numberLocale = NUMBER_LOCALES[language];
   const start = dayjs(stockpileStartsAt);
   const access = dayjs(accessAt);
   const accessGameDate = packageGameDate(accessAt);
@@ -730,14 +744,14 @@ function buildStockpileSteps(
   if (hasFullPreparationDay) {
     steps.push({
       at: start.toISOString(),
-      label: "카페 AP를 받고 AP를 모두 사용하기 · 이후 접속할 시각까지 게임에 접속하지 않기",
+      label: t.drainBeforeStockpile,
       ap: 0,
       kind: "drain",
     });
   } else if (overlapEventName) {
     steps.push({
       at: start.toISOString(),
-      label: "AP 모으기 시작 · 이후 접속할 시각까지 게임에 접속하지 않기",
+      label: t.startStockpile,
       ap: 0,
       kind: "drain",
     });
@@ -769,7 +783,7 @@ function buildStockpileSteps(
     if (naturalFullAt.isBefore(access)) {
       steps.push({
         at: naturalFullAt.toISOString(),
-        label: `자연 회복이 최대 AP ${maxAp}에 도달하면 멈춰요`,
+        label: t.naturalFull({ maxAp }),
         ap: currentAp,
         kind: "natural",
       });
@@ -779,7 +793,7 @@ function buildStockpileSteps(
     if (naturalAt.isBefore(access)) {
       steps.push({
         at: naturalAt.toISOString(),
-        label: `자연 회복으로 약 ${currentAp.toLocaleString()} AP 모아요`,
+        label: t.natural({ ap: currentAp.toLocaleString(numberLocale) }),
         ap: currentAp,
         kind: "natural",
       });
@@ -793,7 +807,10 @@ function buildStockpileSteps(
     mailboxAp += received.overflowAp;
     steps.push({
       at: access.toISOString(),
-      label: `접속하면 2주 AP 패키지 +${packageAp.toLocaleString()} AP 자동 수령${mailboxOverflowLabel(received.overflowAp, access)}`,
+      label: t.apPackage({
+        ap: packageAp.toLocaleString(numberLocale),
+        overflow: mailboxOverflowLabel(received.overflowAp, access, language),
+      }),
       ap: currentAp,
       mailboxAp,
       kind: "ap-package",
@@ -803,16 +820,20 @@ function buildStockpileSteps(
 
   const stockpileAp = currentAp + mailboxAp + storedCafeAp;
   // Cafe AP can be collected only below the hold limit; the part above it goes to the mailbox.
-  let accessLabel = "접속할 시각";
+  let accessLabel: string = t.accessTime;
   let unclaimedCafeAp = 0;
   if (storedCafeAp > 0 && currentAp < AP_REFILL_HOLD_LIMIT) {
     const received = receiveOverflowingAp(currentAp, storedCafeAp);
     currentAp = received.heldAp;
     mailboxAp += received.overflowAp;
-    accessLabel = `${packageAp > 0 ? "" : "접속해서 "}카페 AP ${storedCafeAp.toLocaleString()} 받기${mailboxOverflowLabel(received.overflowAp, access)}`;
+    accessLabel = t.claimCafe({
+      ap: storedCafeAp.toLocaleString(numberLocale),
+      alreadyLoggedIn: packageAp > 0,
+      overflow: mailboxOverflowLabel(received.overflowAp, access, language),
+    });
   } else if (storedCafeAp > 0) {
     unclaimedCafeAp = storedCafeAp;
-    accessLabel = `보유 AP가 ${AP_REFILL_HOLD_LIMIT}라 카페 AP ${storedCafeAp.toLocaleString()}는 AP를 쓴 뒤 받기`;
+    accessLabel = t.claimCafeLater({ limit: AP_REFILL_HOLD_LIMIT, ap: storedCafeAp.toLocaleString(numberLocale) });
   }
   steps.push({
     at: access.toISOString(),
@@ -827,12 +848,15 @@ function buildStockpileSteps(
   const carryOverChargeAp = carryOverChargeCount * AP_PER_REFILL;
   if (carryOverChargeAp + carryOverTacticalAp > 0) {
     const actions = [
-      carryOverChargeCount > 0 ? `AP 충전 ${carryOverChargeCount}회` : null,
-      carryOverTacticalAp > 0 ? `전술 대회 AP ${carryOverTacticalAp.toLocaleString()} 구매` : null,
+      carryOverChargeCount > 0 ? t.refills({ count: carryOverChargeCount }) : null,
+      carryOverTacticalAp > 0 ? t.tacticalPurchase({ ap: carryOverTacticalAp.toLocaleString(numberLocale) }) : null,
     ].filter(Boolean);
     steps.push({
       at: access.toISOString(),
-      label: `AP를 쓰면서 ${actions.join(" · ")} (${formatApShortDate(getNextDailyReset(accessAt))} 전까지)`,
+      label: t.afterAccess({
+        actions: actions.join(" · "),
+        until: formatApShortDate(getNextDailyReset(accessAt), language),
+      }),
       ap: currentAp,
       kind: "after-access",
       receivedAp: carryOverChargeAp + carryOverTacticalAp,
@@ -841,9 +865,11 @@ function buildStockpileSteps(
   if (mailboxAp > 0) {
     steps.push({
       at: access.toISOString(),
-      label: `AP를 쓴 뒤 우편함 AP ${mailboxAp.toLocaleString()} 받기 (받은 뒤 ${AP_REFILL_HOLD_LIMIT} AP를 넘지 않을 때만 · ${formatApShortDate(
-        access.add(MAILBOX_VALID_HOURS, "hour").toISOString(),
-      )}까지)`,
+      label: t.mailbox({
+        ap: mailboxAp.toLocaleString(numberLocale),
+        limit: AP_REFILL_HOLD_LIMIT,
+        until: formatApShortDate(access.add(MAILBOX_VALID_HOURS, "hour").toISOString(), language),
+      }),
       ap: currentAp,
       mailboxAp,
       kind: "mailbox",
@@ -860,6 +886,8 @@ export function calculateApPlannerEvent(input: {
   options: PyroxenePlannerOptions;
   packageRecords?: readonly ApPackagePurchaseRecord[];
   previousPlannedEvents?: readonly ApPlannerPreviousEvent[];
+  /** The language of the step labels. */
+  language?: SiteLanguage;
 }): ApPlannerCalculation {
   const { event, conditions, plan, currentAt, options } = input;
   const packageRecords = input.packageRecords ?? [];
@@ -966,7 +994,8 @@ export function calculateApPlannerEvent(input: {
       : from;
   // When the earlier event lasts past the access time, nothing can be stockpiled for this event.
   const hasStockpile = !isOngoing && !previousEndsAfterAccess;
-  const resultStockpileStartsAt = overlaps && previousEnd ? previousEnd.toISOString() : candidateStockpileStart.toISOString();
+  const resultStockpileStartsAt =
+    overlaps && previousEnd ? previousEnd.toISOString() : candidateStockpileStart.toISOString();
   const overlapEventName = overlaps ? (previous?.name ?? null) : null;
   const storedCafeAp = hasStockpile ? cafeStoredSupplyDuring(resultStockpileStartsAt, from, production) : 0;
   const stockpilePlan = hasStockpile
@@ -979,6 +1008,7 @@ export function calculateApPlannerEvent(input: {
         condition.tacticalApShopCount,
         packageRecords,
         options.consumption,
+        input.language,
       )
     : emptyStockpilePlan();
   const stockpile = stockpilePlan.stockpileAp;
@@ -998,8 +1028,7 @@ export function calculateApPlannerEvent(input: {
   // An ongoing event counts today's refills and tactical items as not bought yet, unless an earlier event lasted
   // past today's reset and already owns them.
   const earlierEventOwnsToday = Boolean(previousEnd && !previousEnd.isBefore(firstGameDayStart));
-  const currentGameDay =
-    isOngoing && supplyFrom === from && !earlierEventOwnsToday ? packageGameDate(from) : null;
+  const currentGameDay = isOngoing && supplyFrom === from && !earlierEventOwnsToday ? packageGameDate(from) : null;
   const resetDates = dailyChargeDays(`${firstChargeDate}T00:00:00+09:00`, validEvent.endAt).filter((date) => {
     const resetAt = dayjs.tz(`${date}T${String(GAME_RESET_HOUR).padStart(2, "0")}:00:00`, KST);
     return resetAt.isAfter(dayjs(supplyFrom)) && !resetAt.isAfter(dayjs(validEvent.endAt));
@@ -1078,10 +1107,12 @@ export function addApChargeException(
   };
 }
 
-export function formatApShortDate(instant: string): string {
-  return dayjs(instant).tz(KST).format("M/D(dd) HH:mm");
+export function formatApShortDate(instant: string, language: SiteLanguage = "ko"): string {
+  const date = dayjs(instant).tz(KST);
+  return language === "en" ? date.locale("en").format("M/D (ddd) HH:mm") : date.format("M/D(dd) HH:mm");
 }
 
-export function formatApDate(instant: string): string {
-  return dayjs(instant).tz(KST).format("M/D(ddd)");
+export function formatApDate(instant: string, language: SiteLanguage = "ko"): string {
+  const date = dayjs(instant).tz(KST);
+  return language === "en" ? date.locale("en").format("M/D (ddd)") : date.format("M/D(ddd)");
 }

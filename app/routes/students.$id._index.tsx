@@ -7,10 +7,17 @@ import { StudentStatisticsState } from "~/components/v2/features/raids/StudentSt
 import { RecruitmentHistoryList } from "~/components/v2/features/students/RecruitmentHistoryList";
 import { StudentPreparingState } from "~/components/v2/features/students/StudentPreparingState";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getPostgresConfirmedRecruitmentGroupRowsListingStudent } from "~/db/postgres/timeline-content-recruitment-groups";
+import { type ContentNameSegments, NAME_UNAVAILABLE } from "~/domain/english-content-name";
 import { validateStudentEquipmentLevels } from "~/domain/student-calculator";
-import { buildStudentRelationshipStories } from "~/domain/student-relationship-stories";
-import type { StudentSkillStepMaterials } from "~/domain/student-skill-growth";
+import { localizeStudentDetail } from "~/domain/student-english-texts";
+import {
+  buildEnglishStudentRelationshipStories,
+  buildStudentRelationshipStories,
+} from "~/domain/student-relationship-stories";
+import { getExSkillLevelError, getStudentExSkillMaxLevel } from "~/domain/student-skill-configuration";
+import { nameSkillStepMaterials, type StudentSkillStepMaterials } from "~/domain/student-skill-growth";
 import {
   isStaleStudentStateRequestError,
   STUDENT_STATE_STALE_CODE,
@@ -22,18 +29,26 @@ import { toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { fetchRaidStatisticsByStudent, type RaidStatistics } from "~/lib/ranks/stats";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/student-detail/overview";
+import { createEnglishNameReader } from "~/models/english-content-namer";
 import { getStudentSkillStepMaterials } from "~/models/growth-resource";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
 import { getRecruitedStudents, type RecruitedStudentCurrentStateInput } from "~/models/recruited-student";
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
 import { getStudentDetailData, getStudentRelationshipStoryRows } from "~/models/student";
+import { getEnglishStudentDetailTexts, getEnglishStudentRelationshipStoryRows } from "~/models/student-english.server";
 import { saveStudentBasicInfo } from "~/models/student-basic-info";
 import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.server";
 import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
 import { readStudentRecruitmentPages } from "~/models/recruitment-pages.server";
 import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { applyTimelineDateRule } from "~/models/timeline-dates.server";
+import { loadCrawlerStudentStatistics } from "~/views/crawler-statistics";
+import { loadEnglishResourceNaming } from "~/views/planner-names";
+import { loadRaidBossNamingOrUnavailable } from "~/views/raid-names";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
 import { getStudentRelevantTimelineContents } from "./students.$id";
 import StudentAiSummaryCard from "./students.$id._components/StudentAiSummaryCard";
@@ -42,6 +57,17 @@ import { StudentRelationshipStorySection } from "./students.$id._components/Stud
 import StudentGradingChart from "./students.$id._components/StudentGradingChart";
 import { StudentKnowledgePopoverProvider } from "./students.$id._components/StudentKnowledgeAnnotations";
 import StudentRaidUsageChart from "./students.$id._components/StudentRaidUsageChart";
+
+/** The save errors of the English site, by what the visitor can do about them. */
+const ENGLISH_SAVE_ERRORS = {
+  request: "The request was invalid. Reload the page and try again.",
+  signIn: "Sign in to save to your profile.",
+  missingStudent: "This student doesn't exist.",
+  unreleased: "This student isn't released on the Korean server yet.",
+  loadFailed: "Couldn't check the student info. Try again in a moment.",
+  input: "Couldn't save these values. Reload the page and check your growth values.",
+  saveFailed: "Couldn't save your growth to your profile.",
+};
 
 const currentStateFieldKeys = [
   "level",
@@ -122,9 +148,20 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     route: "students.$id._index.loader",
     studentUid: uid,
   });
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
   const currentUserPromise = getActiveSensei(env, request);
   const allRaidsPromise = getNumberedKoreanRaidSchedules(env);
-  const relationshipStoryRowsPromise = getStudentRelationshipStoryRows(uid);
+  // Read beside the Korean texts, only on the English site.
+  const englishTextsPromise = language === "en" ? getEnglishStudentDetailTexts(env, uid) : Promise.resolve(null);
+  const relationshipStoryRowsPromise =
+    language === "en" ? getEnglishStudentRelationshipStoryRows(uid) : getStudentRelationshipStoryRows(uid);
+  // A failed read of the boss or recruitment names leaves only the names out, and the page says so.
+  let namesUnavailable = false;
+  const raidBossNamingPromise = loadRaidBossNamingOrUnavailable(env, language, (error) => {
+    logger.error("Failed to load English raid boss names", error);
+    namesUnavailable = true;
+  });
+  englishTextsPromise.catch(() => {});
   currentUserPromise.catch(() => {});
   allRaidsPromise.catch(() => {});
   relationshipStoryRowsPromise.catch(() => {});
@@ -157,7 +194,10 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       // StudentDetail returned the student, so a missing student here is an inconsistent BAQL read, not absent data.
       if (!rows) throw new Error("relationship story read returned no student");
       return {
-        relationshipStories: buildStudentRelationshipStories(rows),
+        relationshipStories:
+          language === "en"
+            ? buildEnglishStudentRelationshipStories(rows as Parameters<typeof buildEnglishStudentRelationshipStories>[0])
+            : buildStudentRelationshipStories(rows as Parameters<typeof buildStudentRelationshipStories>[0]),
         relationshipStoriesStatus: "available" as const,
       };
     })
@@ -168,12 +208,24 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 
   const studentDetailContentPromise = getStudentDetailContent(publicReadEnv, uid, { ctx });
   // The skill rows' level-up materials. A failed read fails only the materials, never the page.
-  const skillStepMaterialsPromise: Promise<StudentSkillStepMaterials> = getStudentSkillStepMaterials(publicReadEnv, uid)
+  const skillStepMaterialsPromise: Promise<StudentSkillStepMaterials> = getStudentSkillStepMaterials(
+    publicReadEnv,
+    uid,
+    getStudentExSkillMaxLevel(student.skills),
+  )
     .then((steps) => ({ status: "available" as const, steps }))
     .catch((error: unknown) => {
       logger.error("Failed to load student skill materials", error);
       return { status: "failed" as const };
     });
+  const resourceNamingPromise =
+    language === "en"
+      ? loadEnglishResourceNaming(env, (error) => {
+          namesUnavailable = true;
+          logger.error("Failed to load English item names", error);
+        })
+      : Promise.resolve(null);
+  const crawlerStatisticsPromise = loadCrawlerStudentStatistics({ env, ctx, request }, uid);
 
   const currentUser = await currentUserPromise;
   const writeModePromise = currentUser ? getStudentStateWriteMode(env) : Promise.resolve("legacy" as const);
@@ -230,6 +282,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     writeMode,
     { relationshipStories, relationshipStoriesStatus },
     skillStepMaterials,
+    crawlerStatistics,
   ] = await Promise.all([
     nonPickupRowsPromise,
     extraPagesPromise,
@@ -243,6 +296,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     writeModePromise,
     relationshipStoriesResultPromise,
     skillStepMaterialsPromise,
+    crawlerStatisticsPromise,
   ]);
 
   if (studentDetailContent.publishedSummaryError) {
@@ -265,15 +319,47 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
+  let englishTexts: Awaited<typeof englishTextsPromise>;
+  try {
+    englishTexts = await englishTextsPromise;
+  } catch (error) {
+    logger.error("Failed to load English student texts", error);
+    throw routeError(500, "student.load_failed", "학생 정보를 불러오지 못했어요");
+  }
+  const shown = englishTexts
+    ? localizeStudentDetail(student, studentDetailData.studentCatalog, englishTexts)
+    : { student, studentCatalog: studentDetailData.studentCatalog };
+
+  const recruitmentPages = getStudentRelevantTimelineContents(
+    timelineContents,
+    recruitmentGroupUids,
+    primaryStudent.uid,
+    [...nonPickupRows.map((row) => ({ timelineContentUid: row.timelineContentUid, pickup: false })), ...extraPages],
+  );
+  let recruitmentTitle: ((content: (typeof recruitmentPages)[number]["content"]) => { nameSegments?: ContentNameSegments }) =
+    () => ({});
+  if (language === "en" && recruitmentPages.length > 0) {
+    try {
+      const nameOf = await createEnglishNameReader(env).namer(recruitmentPages.map(({ content }) => content));
+      recruitmentTitle = (content) => ({ nameSegments: nameOf(content) });
+    } catch (error) {
+      logger.error("Failed to load English recruitment names", error);
+      namesUnavailable = true;
+      recruitmentTitle = () => ({ nameSegments: [NAME_UNAVAILABLE] });
+    }
+  }
+  const nameRaidBoss = await raidBossNamingPromise;
+  const nameResource = await resourceNamingPromise;
+
   return {
     student: {
-      ...student,
+      ...shown.student,
       releaseAt: student.releaseAt ? toUtcIso(student.releaseAt) : null,
     },
-    studentCatalog: studentDetailData.studentCatalog,
+    studentCatalog: shown.studentCatalog,
     relationshipStories,
     relationshipStoriesStatus,
-    skillStepMaterials,
+    skillStepMaterials: nameResource ? nameSkillStepMaterials(skillStepMaterials, nameResource) : skillStepMaterials,
     myStudentState,
     myRelationshipLevels: Object.fromEntries(
       (relationshipLevels ?? []).map((relationshipLevel) => [
@@ -281,14 +367,10 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
         relationshipLevel.currentLevel,
       ]),
     ),
-    recruitments: getStudentRelevantTimelineContents(
-      timelineContents,
-      recruitmentGroupUids,
-      primaryStudent.uid,
-      [...nonPickupRows.map((row) => ({ timelineContentUid: row.timelineContentUid, pickup: false })), ...extraPages],
-    ).map(({ content, pickup }) => ({
+    recruitments: recruitmentPages.map(({ content, pickup }) => ({
       uid: content.uid,
       name: content.name,
+      ...recruitmentTitle(content),
       since: content.startAt,
       until: content.endAt,
       // An endless content's endAt is when it leaves the timeline, not when its recruitment ends.
@@ -300,39 +382,54 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     tagCounts,
     allGradings: sortedGradings.map((grading) => ({
       ...grading,
-      student: { uid: student.uid, name: student.name },
+      student: { uid: student.uid, name: shown.student.name },
     })),
     publishedSummary: studentDetailContent.publishedSummary,
     knowledgeEntries: studentDetailContent.knowledgeEntries,
     knowledgeLookupStatus: studentDetailContent.knowledgeLookupStatus,
     currentUser,
     initialWriteMode: writeMode,
-    allRaids,
+    allRaids: allRaids.map(nameRaidBoss),
+    namesUnavailable,
+    crawlerStatistics,
   };
 };
 
 export const action = async ({ params, context, request }: ActionFunctionArgs) => {
+  const english = parseSiteAddress(new URL(request.url).pathname).language === "en";
+  /** The Korean message, or the English one for the same case on the English site. */
+  const message = (korean: string, key: keyof typeof ENGLISH_SAVE_ERRORS) =>
+    english ? ENGLISH_SAVE_ERRORS[key] : korean;
   if (request.method !== "POST") {
-    return data<StudentBasicInfoActionData>({ ok: false, error: "지원하지 않는 요청 방식이에요" }, { status: 405 });
+    return data<StudentBasicInfoActionData>(
+      { ok: false, error: message("지원하지 않는 요청 방식이에요", "request") },
+      { status: 405 },
+    );
   }
 
   const studentUid = params.id;
   if (!studentUid) {
-    return data<StudentBasicInfoActionData>({ ok: false, error: "학생 정보가 필요해요" }, { status: 400 });
+    return data<StudentBasicInfoActionData>(
+      { ok: false, error: message("학생 정보가 필요해요", "request") },
+      { status: 400 },
+    );
   }
 
   const { env, ctx } = context.cloudflare;
   const logger = getLogger(env, ctx, { route: "students.$id._index.action" });
   const currentUser = await getActiveSensei(env, request);
   if (!currentUser) {
-    return data<StudentBasicInfoActionData>({ ok: false, error: "로그인이 필요해요" }, { status: 401 });
+    return data<StudentBasicInfoActionData>({ ok: false, error: message("로그인이 필요해요", "signIn") }, { status: 401 });
   }
 
   let payload: Record<string, unknown>;
   try {
     payload = await request.json<Record<string, unknown>>();
   } catch {
-    return data<StudentBasicInfoActionData>({ ok: false, error: "요청 형식이 올바르지 않아요" }, { status: 400 });
+    return data<StudentBasicInfoActionData>(
+      { ok: false, error: message("요청 형식이 올바르지 않아요", "request") },
+      { status: 400 },
+    );
   }
 
   let studentDetailData: Awaited<ReturnType<typeof getStudentDetailData>>;
@@ -340,20 +437,29 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
     studentDetailData = await getStudentDetailData(env, studentUid);
   } catch (error) {
     if (isStudentNotFoundError(error)) {
-      return data<StudentBasicInfoActionData>({ ok: false, error: "존재하지 않는 학생이에요" }, { status: 400 });
+      return data<StudentBasicInfoActionData>(
+        { ok: false, error: message("존재하지 않는 학생이에요", "missingStudent") },
+        { status: 400 },
+      );
     }
     logger.error("Failed to load student detail for save", error, { studentUid, userId: currentUser.id });
     return data<StudentBasicInfoActionData>(
-      { ok: false, error: "학생 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요" },
+      { ok: false, error: message("학생 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요", "loadFailed") },
       { status: 500 },
     );
   }
   const student = studentDetailData?.student;
   if (!student) {
-    return data<StudentBasicInfoActionData>({ ok: false, error: "존재하지 않는 학생이에요" }, { status: 400 });
+    return data<StudentBasicInfoActionData>(
+      { ok: false, error: message("존재하지 않는 학생이에요", "missingStudent") },
+      { status: 400 },
+    );
   }
   if (!student.released) {
-    return data<StudentBasicInfoActionData>({ ok: false, error: "출시되지 않은 학생이에요" }, { status: 400 });
+    return data<StudentBasicInfoActionData>(
+      { ok: false, error: message("출시되지 않은 학생이에요", "unreleased") },
+      { status: 400 },
+    );
   }
 
   let tier: number | undefined;
@@ -371,6 +477,11 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
       throw new Error(`성급은 최초 성급인 ${student.initialTier}성보다 낮게 설정할 수 없어요`);
     }
     currentState = toStudentBasicInfoCurrentStateInput(payload);
+    // The student list cache can still have the previous cap after a catalog update.
+    if (currentState.skillEx != null) {
+      const error = getExSkillLevelError(currentState.skillEx, getStudentExSkillMaxLevel(student.skills));
+      if (error) throw new Error(error);
+    }
     if (requestMode === "legacy") {
       validateStudentEquipmentLevels(student, studentDetailData?.studentCatalog, {
         equip1: currentState.equip1 ?? 1,
@@ -398,7 +509,7 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
     }
   } catch (error) {
     return data<StudentBasicInfoActionData>(
-      { ok: false, error: error instanceof Error ? error.message : "입력값을 확인해주세요" },
+      { ok: false, error: message(error instanceof Error ? error.message : "입력값을 확인해주세요", "input") },
       { status: 400 },
     );
   }
@@ -426,7 +537,7 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
       );
     }
     if (isActionValidationError(error)) {
-      return data<StudentBasicInfoActionData>({ ok: false, error: error.message }, { status: 400 });
+      return data<StudentBasicInfoActionData>({ ok: false, error: message(error.message, "input") }, { status: 400 });
     }
     logger.error("Student basic info save failed", error, {
       studentUid: stateStudentUid,
@@ -434,7 +545,7 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
       operation: "save",
     });
     return data<StudentBasicInfoActionData>(
-      { ok: false, error: "육성 상태를 프로필에 반영하지 못했어요.", retryable: true },
+      { ok: false, error: message("육성 상태를 프로필에 반영하지 못했어요.", "saveFailed"), retryable: true },
       { status: 500 },
     );
   }
@@ -454,14 +565,17 @@ export default function StudentDetail() {
     relationshipStories,
     relationshipStoriesStatus,
     skillStepMaterials,
+    namesUnavailable,
     initialWriteMode,
     publishedSummary,
     knowledgeEntries,
     knowledgeLookupStatus,
+    crawlerStatistics,
   } = useLoaderData<typeof loader>();
+  const t = messages[useSiteLanguage()];
   const [writeMode] = useState(initialWriteMode);
-  const [statisticsLoading, setStatisticsLoading] = useState(true);
-  const [rawStatistics, setRawStatistics] = useState<RaidStatistics[]>([]);
+  const [statisticsLoading, setStatisticsLoading] = useState(crawlerStatistics === null);
+  const [rawStatistics, setRawStatistics] = useState<RaidStatistics[]>(crawlerStatistics ?? []);
   const [statisticsFailed, setStatisticsFailed] = useState(false);
   const [statisticsAttempt, setStatisticsAttempt] = useState(0);
   // biome-ignore lint/correctness/useExhaustiveDependencies: the attempt counter is the explicit retry trigger for this request.
@@ -538,6 +652,7 @@ export default function StudentDetail() {
   return (
     <div className="v2-main-columns">
       <div className={studentInfoReady ? "min-w-0" : "min-w-0 space-y-6"}>
+        {namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
         <StudentKnowledgePopoverProvider>
           {studentInfoReady && studentCatalog && student.catalog ? (
             <StudentBasicInfo
@@ -578,12 +693,12 @@ export default function StudentDetail() {
               <StudentPreparingState />
               <section>
                 <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
-                  <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">학생 평가 요약</h2>
+                  <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">{t.reviewSummary}</h2>
                   <Link
                     to={`/students/${student.uid}/gradings`}
                     className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover v2-interaction-transition"
                   >
-                    전체 평가 보기
+                    {t.allReviews}
                     <ArrowRightIcon className="size-3.5" aria-hidden="true" />
                   </Link>
                 </div>
@@ -605,13 +720,13 @@ export default function StudentDetail() {
       <div className="flex min-w-0 flex-col gap-6">
         <div>
           <div className="mb-2 flex items-center justify-between gap-2">
-            <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">역대 편성 통계</h2>
+            <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">{t.history}</h2>
             <Link
               to={`/students/${student.uid}/statistics`}
               {...getV2LinkTransitionProps("crossfade")}
               className="inline-flex min-h-7 shrink-0 items-center gap-1 rounded-md px-2 text-xs font-medium text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg active:bg-v2-filled-hover v2-interaction-transition"
             >
-              상세 통계 보기
+              {t.details}
               <ArrowRightIcon className="size-3.5" aria-hidden="true" />
             </Link>
           </div>

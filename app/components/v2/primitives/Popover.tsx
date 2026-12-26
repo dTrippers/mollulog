@@ -6,6 +6,8 @@ import { getPopoverMaxHeight, getPopoverPosition, type PopoverPosition } from ".
 export type PopoverProps = {
   open: boolean;
   label: string;
+  // The language of the panel when it is not the page's. The panel renders on the body, so it inherits none.
+  lang?: string;
   onClose: () => void;
   // The trigger. Focus returns here on Escape and after the popover closes from its own action.
   returnFocusRef: RefObject<HTMLElement | null>;
@@ -61,6 +63,7 @@ const hiddenPanelMotion =
 export function Popover({
   open,
   label,
+  lang,
   onClose,
   returnFocusRef,
   anchorRef,
@@ -188,6 +191,7 @@ export function Popover({
           ref={setPanelElement}
           role="dialog"
           aria-label={label}
+          lang={lang}
           tabIndex={-1}
           data-placement={placement}
           onPointerEnter={onPanelPointerEnter}

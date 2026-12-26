@@ -2,7 +2,9 @@ import { normalizeBossUid, scoreToDifficultyAndTime } from "~/domain/raid-score"
 import { compareInstantDesc, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { ClearTimeDifficultyBand } from "~/lib/ranks/clear-time-distribution";
 import type { RaidCutline } from "~/lib/ranks/overview";
-import { difficultyLocale } from "~/locales/ko";
+import type { SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/raid-season/raid-season-detail";
 
 // Known difficulties from the lowest to the highest. A difficulty the game adds later is not in this list; it sorts
 // above every known one and shows its key as the label until the locale names it.
@@ -22,8 +24,8 @@ export function difficultyRank(difficulty: string): number {
   return index < 0 ? KNOWN_DIFFICULTY_ORDER.length : index;
 }
 
-export function difficultyLabel(difficulty: string): string {
-  return difficultyLocale[difficulty] ?? difficulty;
+export function difficultyLabel(difficulty: string, language: SiteLanguage = "ko"): string {
+  return gameTerms[language].difficulty[difficulty] ?? difficulty;
 }
 
 // The difficulties that appear in the data, highest first. Bands order by their scores when the order is known from
@@ -84,10 +86,12 @@ export function buildDisplayCutlines({
   cutlines,
   bands,
   includePlatinumCut = true,
+  language = "ko",
 }: {
   cutlines: RaidCutline[];
   bands: ClearTimeDifficultyBand[];
   includePlatinumCut?: boolean;
+  language?: SiteLanguage;
 }): DisplayCutline[] {
   const rows = cutlines.length > 0 ? cutlines : deriveCutlinesFromBands(bands, { includePlatinumCut });
   const byRank = new Map<number, RaidCutline>();
@@ -104,19 +108,20 @@ export function buildDisplayCutlines({
       rank: cutline.rank,
       score: cutline.score,
       difficulty: cutline.difficulty,
-      label: cutlineLabel(cutline),
+      label: cutlineLabel(cutline, language),
     }))
     .sort((left, right) => right.score - left.score || left.rank - right.rank);
 }
 
-function cutlineLabel(cutline: RaidCutline): string {
+function cutlineLabel(cutline: RaidCutline, language: SiteLanguage): string {
+  const t = messages[language];
   if (cutline.kind === "platinum_cut") {
-    return "플래티넘 컷";
+    return t.platinumCutline;
   }
   if (cutline.kind === "difficulty_boundary") {
-    return `${difficultyLabel(cutline.difficulty)} 컷`;
+    return t.difficultyCutline({ difficulty: difficultyLabel(cutline.difficulty, language) });
   }
-  return `${cutline.rank.toLocaleString()}위`;
+  return t.rank({ rank: cutline.rank });
 }
 
 export function deriveCutlinesFromBands(
@@ -199,20 +204,22 @@ export type PartyCountBar = { key: string; label: string; entryCount: number };
 export function groupPartyCountTail(
   buckets: { partyCount: number; entryCount: number }[],
   from: number = PARTY_COUNT_TAIL_FROM,
+  language: SiteLanguage = "ko",
 ): PartyCountBar[] {
+  const t = messages[language];
   const sorted = [...buckets].sort((a, b) => a.partyCount - b.partyCount);
   const bars: PartyCountBar[] = sorted
     .filter((bucket) => bucket.partyCount < from)
     .map((bucket) => ({
       key: `${bucket.partyCount}`,
-      label: `${bucket.partyCount}파티`,
+      label: t.parties({ count: bucket.partyCount }),
       entryCount: bucket.entryCount,
     }));
   const tail = sorted.filter((bucket) => bucket.partyCount >= from);
   if (tail.length > 0) {
     bars.push({
       key: `${from}+`,
-      label: `${from}파티+`,
+      label: t.partiesFrom({ count: from }),
       entryCount: tail.reduce((sum, bucket) => sum + bucket.entryCount, 0),
     });
   }
@@ -220,10 +227,10 @@ export function groupPartyCountTail(
 }
 
 // The party counts a season has: 전체 plus every count that has entries, labeled by its number alone.
-export function buildPartyCountOptions(counts: Iterable<number>): PartyCountOption[] {
+export function buildPartyCountOptions(counts: Iterable<number>, language: SiteLanguage = "ko"): PartyCountOption[] {
   const sorted = [...new Set(counts)].filter((count) => Number.isInteger(count) && count > 0).sort((a, b) => a - b);
   return [
-    { key: "all", label: "전체", filter: null },
+    { key: "all", label: messages[language].allParties, filter: null },
     ...sorted.map((count) => ({ key: `eq:${count}`, label: `${count}`, filter: { eq: count } })),
   ];
 }
@@ -340,38 +347,39 @@ export function studentImpactState(
 
 // ── Formatting ────────────────────────────────────────────────────────────────────────────────────────────────────────
 
-/** A share as a percentage with one decimal under 10%, such as "4.2%" or "38%". */
-export function formatShare(ratio: number): string {
-  if (!Number.isFinite(ratio) || ratio <= 0) return "0%";
-  if (ratio < 0.0005) return "<0.1%";
-  const percent = ratio * 100;
-  if (percent < 10) return `${percent.toFixed(1)}%`;
-  return `${Math.round(percent)}%`;
-}
+// In its own module: the copy text of an AL-1S answer needs it, and `api/`, which bundles that, cannot load this one.
+export { formatShare } from "~/domain/format-share";
 
 /** The selected score range for a filter chip: both ends, or the one end the range has. */
-export function formatScoreRangeLabel(scoreGte: number | null | undefined, scoreLt: number | null | undefined): string {
+export function formatScoreRangeLabel(
+  scoreGte: number | null | undefined,
+  scoreLt: number | null | undefined,
+  language: SiteLanguage = "ko",
+): string {
+  const t = messages[language];
   const hasGte = typeof scoreGte === "number" && Number.isFinite(scoreGte);
   const hasLt = typeof scoreLt === "number" && Number.isFinite(scoreLt);
-  if (hasGte && hasLt) return `${scoreGte.toLocaleString()}점 ~ ${scoreLt.toLocaleString()}점`;
-  if (hasGte) return `${scoreGte.toLocaleString()}점 이상`;
-  if (hasLt) return `${scoreLt.toLocaleString()}점 미만`;
+  if (hasGte && hasLt) return t.scoreBetween({ from: scoreGte, to: scoreLt });
+  if (hasGte) return t.scoreFrom({ from: scoreGte });
+  if (hasLt) return t.scoreUnder({ to: scoreLt });
   return "";
 }
 
 /** A change between two shares in percentage points with its sign, such as "+3.2%p" or "−1.0%p". */
-export function formatPercentPointDelta(delta: number): string {
+export function formatPercentPointDelta(delta: number, language: SiteLanguage = "ko"): string {
+  const unit = language === "ko" ? "%p" : "pp";
   const points = delta * 100;
-  if (!Number.isFinite(points) || Math.abs(points) < 0.05) return "0%p";
+  if (!Number.isFinite(points) || Math.abs(points) < 0.05) return `0${unit}`;
   const sign = points > 0 ? "+" : "−";
-  return `${sign}${Math.abs(points).toFixed(1)}%p`;
+  return `${sign}${Math.abs(points).toFixed(1)}${unit}`;
 }
 
 /** A clear time difference in seconds with one decimal and its sign: faster (negative) reads "−1.2초". */
-export function formatSecondsDelta(seconds: number): string {
-  if (!Number.isFinite(seconds) || Math.abs(seconds) < 0.05) return "0초";
+export function formatSecondsDelta(seconds: number, language: SiteLanguage = "ko"): string {
+  const t = messages[language];
+  if (!Number.isFinite(seconds) || Math.abs(seconds) < 0.05) return t.seconds({ seconds: "0" });
   const sign = seconds > 0 ? "+" : "−";
-  return `${sign}${Math.abs(seconds).toFixed(1)}초`;
+  return `${sign}${t.seconds({ seconds: Math.abs(seconds).toFixed(1) })}`;
 }
 
 /** A difference in the average party count with two decimals and its sign, such as "+0.05" or "−0.20". */
@@ -382,26 +390,28 @@ export function formatPartyCountDelta(diff: number): string {
 }
 
 /** Human-readable Korean clear-time difference for a student (with vs without): e.g. "5분 32초 빠름", "12.4초 느림". */
-export function formatClearTimeImpact(seconds: number): string {
-  if (!Number.isFinite(seconds) || Math.abs(seconds) < 0.05) return "시간 비슷";
+export function formatClearTimeImpact(seconds: number, language: SiteLanguage = "ko"): string {
+  const t = messages[language];
+  if (!Number.isFinite(seconds) || Math.abs(seconds) < 0.05) return t.similarTime;
   const abs = Math.abs(seconds);
   let amount: string;
   if (abs >= 60) {
     const rounded = Math.round(abs);
     const mins = Math.floor(rounded / 60);
     const secs = rounded % 60;
-    amount = secs > 0 ? `${mins}분 ${secs}초` : `${mins}분`;
+    amount = secs > 0 ? t.minutesSeconds({ minutes: mins, seconds: secs }) : t.minutes({ minutes: mins });
   } else {
-    amount = `${abs.toFixed(1)}초`;
+    amount = t.seconds({ seconds: abs.toFixed(1) });
   }
-  return seconds < 0 ? `${amount} 빠름` : `${amount} 느림`;
+  return seconds < 0 ? t.faster({ amount }) : t.slower({ amount });
 }
 
 /** Human-readable Korean party-count difference for a student (with vs without): e.g. "평균 1.98파티 적음". */
-export function formatPartyCountImpact(diff: number): string {
-  if (!Number.isFinite(diff) || Math.abs(diff) < 0.005) return "파티 수 비슷";
+export function formatPartyCountImpact(diff: number, language: SiteLanguage = "ko"): string {
+  const t = messages[language];
+  if (!Number.isFinite(diff) || Math.abs(diff) < 0.005) return t.similarPartyCount;
   const amount = Math.abs(diff).toFixed(2);
-  return diff < 0 ? `평균 ${amount}파티 적음` : `평균 ${amount}파티 많음`;
+  return diff < 0 ? t.fewerParties({ amount }) : t.moreParties({ amount });
 }
 
 /** Totals of a student's usage across a range: entries that fielded the student, by its own copy or by a helper. */
@@ -461,9 +471,8 @@ type BossComparableRaid = ComparableRaid & {
 };
 
 /**
- * Every other hosting of the same boss with the same defense type and JP-server statistics, newest first. Unlike
- * `getSameOccurrenceRaids` it spans both 총력전 and 대결전 and every terrain, so a season can be compared with the
- * other content's hosting of the fight.
+ * Every other hosting of the same boss with the same defense type and JP-server statistics, newest first. It spans
+ * both 총력전 and 대결전 and every terrain, so a season can be compared with the other content's hosting of the fight.
  */
 export function getSameBossComparableRaids<T extends BossComparableRaid>(
   allRaids: T[],
@@ -534,14 +543,25 @@ export function cutlineMatchKey(cutline: Pick<RaidCutline, "kind" | "rank" | "di
  * The cutlines both seasons report, matched by what they name: a rank by its rank, 플래티넘 컷 by itself, and a
  * difficulty's lowest clear by its difficulty. Rows only one season has are left out. Highest current score first.
  */
-export function compareCutlines(current: RaidCutline[], previous: RaidCutline[]): CutlineChange[] {
+export function compareCutlines(
+  current: RaidCutline[],
+  previous: RaidCutline[],
+  language: SiteLanguage = "ko",
+): CutlineChange[] {
   const keyOf = cutlineMatchKey;
   const previousByKey = new Map(previous.map((cutline) => [keyOf(cutline), cutline]));
   return current
     .flatMap((cutline) => {
       const matched = previousByKey.get(keyOf(cutline));
       return matched
-        ? [{ key: keyOf(cutline), label: cutlineLabel(cutline), previous: matched.score, current: cutline.score }]
+        ? [
+            {
+              key: keyOf(cutline),
+              label: cutlineLabel(cutline, language),
+              previous: matched.score,
+              current: cutline.score,
+            },
+          ]
         : [];
     })
     .sort((left, right) => right.current - left.current);

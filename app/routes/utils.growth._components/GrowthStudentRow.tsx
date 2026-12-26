@@ -7,7 +7,10 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
 import { Dialog } from "~/components/v2/primitives/Dialog";
 import type { NumberInputFlowNavigationInputProps } from "~/components/v2/primitives/use-number-input-flow-navigation";
-import { STUDENT_STATE_STALE_MESSAGE } from "~/domain/student-state-errors";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { getCurrentExSkillMaxLevel } from "~/domain/student-skill-configuration";
+import { staleStudentStateMessage } from "~/domain/student-state-errors";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import {
   GrowthResourceList,
@@ -18,11 +21,14 @@ import {
 } from "./GrowthResourceRequirements";
 import { GrowthRowMenu, type GrowthRowMenuItem } from "./GrowthRowMenu";
 import { GrowthValueInput } from "~/components/v2/features/students/GrowthValueInput";
+import { messages } from "~/messages/growth-planner/growth-student-row";
 import {
   cellKey,
   cellLabel,
   cellName,
   GROWTH_GROUPS,
+  groupLabel,
+  fieldName,
   type GrowthCell,
   type GrowthGroup,
   type GrowthTab,
@@ -38,6 +44,12 @@ import type { GrowthStudent } from "./types";
 import { type GrowthRowState, useGrowthRow } from "./use-growth-row";
 
 export type GrowthRowSide = "current" | "target";
+
+// The side as an accessible name says it, such as "Aru current EX Skill".
+function sideName(side: GrowthRowSide, language: SiteLanguage): string {
+  if (language === "ko") return messages.ko[side];
+  return side === "current" ? "current" : "target";
+}
 
 // The manual order controls of one row, shown only while the sort is 수동 정렬.
 export type GrowthReorderControls = {
@@ -68,8 +80,9 @@ export function getGroupWidthRem(group: GrowthGroup, showSteps: boolean): number
   return group.cells.reduce((sum, cell) => sum + getCellWidthRem(cell, showSteps), 0);
 }
 
-// "니코", or "아리스(무장)" with the variant, as an accessible name.
-export function fullStudentName(rawName: string): string {
+// "니코", or "아리스(무장)" with the variant, as an accessible name. An English name is already written as it is read.
+export function fullStudentName(rawName: string, language: SiteLanguage = "ko"): string {
+  if (language !== "ko") return rawName;
   const { name, variant } = splitVisibleStudentName(rawName);
   return variant ? `${name}(${variant})` : name;
 }
@@ -90,13 +103,14 @@ function DisabledSegment() {
 
 function CellInput({ cell, side, context }: { cell: GrowthCell; side: GrowthRowSide; context: RowContext }) {
   const { student, row, name, showSteps, flowProps } = context;
-  const sideName = side === "current" ? "현재" : "목표";
+  const language = useSiteLanguage();
+  const sideText = sideName(side, language);
   const tier = side === "current" ? row.tierDraft : (row.targetTierDraft ?? row.tierDraft);
 
   if (cell.kind === "tier") {
     return (
       <TierInput
-        label={`${name} ${sideName}`}
+        label={`${name} ${sideText}`}
         value={side === "current" ? row.tierDraft : (row.targetTierDraft ?? row.tierDraft)}
         // The picker shows every tier from ★1, as the profile edit table does. Tiers below the student's initial tier
         // (현재) or below the current tier (목표) show but cannot be picked.
@@ -115,7 +129,7 @@ function CellInput({ cell, side, context }: { cell: GrowthCell; side: GrowthRowS
     const key = side === "current" ? "relationshipCurrentLevel" : "relationshipTargetLevel";
     return (
       <GrowthValueInput
-        label={`${name} ${sideName} 인연 랭크`}
+        label={`${name} ${sideText} ${messages[language].relationshipRank}`}
         value={row.draftRelationshipValues[key]}
         min={RELATIONSHIP_MIN}
         max={RELATIONSHIP_MAX}
@@ -131,18 +145,20 @@ function CellInput({ cell, side, context }: { cell: GrowthCell; side: GrowthRowS
   const key = side === "current" ? definition.key : definition.targetKey;
   if (!student.hasGear && isGearField(key)) return <DisabledSegment />;
   const value = row.draftValues[key];
+  const max = getFieldMax(key, definition.max, tier, student.exSkillMaxLevel);
+  if (max == null) return <span className="flex h-7 items-center justify-center tabular-nums">{value ?? "–"}</span>;
   // A stored value that the tier no longer allows stays editable, so it can be corrected here.
   if (isFieldDisabledByTier(key, tier) && (value ?? 0) <= 0) return <DisabledSegment />;
   return (
     <GrowthValueInput
-      label={`${name} ${sideName} ${definition.name}`}
+      label={`${name} ${sideText} ${fieldName(definition, language)}`}
       value={value}
       min={definition.min}
-      max={Math.max(definition.min, getFieldMax(key, definition.max, tier))}
+      max={Math.max(definition.min, max)}
+      maxShortcut={key === "skillEx" ? getCurrentExSkillMaxLevel(max) : undefined}
       showSteps={showSteps}
       flowProps={flowProps()}
       onChange={(next) => row.handleFieldChange(key, next)}
-      // A skill at its highest level reads "MAX", as the profile's growth table shows it.
       maxText={SKILL_FIELD_KEYS.has(definition.key) ? "MAX" : undefined}
     />
   );
@@ -160,9 +176,10 @@ function FieldBox({
   context: RowContext;
   className?: string;
 }) {
+  const language = useSiteLanguage();
   return (
     <fieldset
-      aria-label={`${context.name} ${side === "current" ? "현재" : "목표"} ${group.label}`}
+      aria-label={`${context.name} ${sideName(side, language)} ${groupLabel(group, language)}`}
       className={cn(
         "m-0 grid min-w-0 divide-x divide-v2-control-border overflow-hidden rounded-md border border-v2-control-border bg-v2-surface p-0",
         className,
@@ -187,8 +204,9 @@ function EquipmentPartNames({
   showSteps: boolean;
   className?: string;
 }) {
+  const language = useSiteLanguage();
   const group = getGrowthGroup("equipment");
-  const labels = getEquipmentLabels(student);
+  const labels = getEquipmentLabels(student, language);
   return (
     <div
       aria-hidden="true"
@@ -196,8 +214,9 @@ function EquipmentPartNames({
       style={columnsStyle(group.cells, showSteps)}
     >
       {labels.map((label, index) => (
+        // "Wristwatch" is a little wider than its box, so an English name reaches into the space beside it.
         // biome-ignore lint/suspicious/noArrayIndexKey: the three equipment slots are fixed
-        <span key={index} className="truncate">
+        <span key={index} className={language === "en" ? "flex justify-center text-[0.625rem]" : "truncate"}>
           {label}
         </span>
       ))}
@@ -206,12 +225,14 @@ function EquipmentPartNames({
 }
 
 function RowIssues({ row }: { row: GrowthRowState }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   if (row.staleWriteBlocked) {
     return (
       <div role="alert" className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <IssueText>{STUDENT_STATE_STALE_MESSAGE}</IssueText>
+        <IssueText>{staleStudentStateMessage(language)}</IssueText>
         <Button size="sm" onClick={() => window.location.reload()}>
-          새로고침
+          {t.reload}
         </Button>
       </div>
     );
@@ -224,7 +245,7 @@ function RowIssues({ row }: { row: GrowthRowState }) {
           <IssueText>{error}</IssueText>
           {row.retryAvailable[kind] ? (
             <Button size="sm" onClick={() => row.handleRetry(kind)}>
-              다시 시도
+              {t.retry}
             </Button>
           ) : null}
         </div>
@@ -247,12 +268,13 @@ function hasRowIssues(row: GrowthRowState): boolean {
 }
 
 function EnrollPrompt({ student, row }: { student: GrowthStudent; row: GrowthRowState }) {
+  const t = messages[useSiteLanguage()];
   if (!student.released) {
-    return <span className="text-xs break-keep text-v2-fg-secondary">아직 모집하지 않은 학생이에요</span>;
+    return <span className="text-xs break-keep text-v2-fg-secondary">{t.notRecruited}</span>;
   }
   return (
     <Button size="sm" onClick={row.enroll} disabled={row.staleWriteBlocked}>
-      모집 학생으로 등록
+      {t.enroll}
     </Button>
   );
 }
@@ -268,14 +290,16 @@ function SetAllMaxButton({
   name: string;
   fill?: boolean;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   return (
     <Button
       size="sm"
-      aria-label={`${name} ${side === "current" ? "현재" : "목표"} 모두 최대`}
+      aria-label={t.setAllMaxName({ name, side: sideName(side, language) })}
       onClick={side === "current" ? row.handleSetAllMaxCurrent : row.handleSetAllMaxTargets}
       className={fill ? "w-full" : "w-[4.75rem]"}
     >
-      모두 최대
+      {t.setAllMax}
     </Button>
   );
 }
@@ -295,6 +319,7 @@ function GripIcon() {
 }
 
 function DragHandle({ name, reorder }: { name: string; reorder: GrowthReorderControls }) {
+  const t = messages[useSiteLanguage()];
   const handleKeyDown = (event: KeyboardEvent<HTMLButtonElement>) => {
     if (event.key === "ArrowUp" && reorder.canMoveUp) {
       event.preventDefault();
@@ -307,7 +332,7 @@ function DragHandle({ name, reorder }: { name: string; reorder: GrowthReorderCon
   return (
     <button
       type="button"
-      aria-label={`${name} 순서 옮기기`}
+      aria-label={t.dragName({ name })}
       aria-describedby="growth-reorder-hint"
       onPointerDown={reorder.onHandlePointerDown}
       onKeyDown={handleKeyDown}
@@ -332,9 +357,10 @@ function MoveButton({
   reorder: GrowthReorderControls;
   className?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   const Icon = direction === -1 ? ArrowUpIcon : ArrowDownIcon;
   const enabled = direction === -1 ? reorder.canMoveUp : reorder.canMoveDown;
-  const label = `${name} ${direction === -1 ? "위로" : "아래로"}`;
+  const label = direction === -1 ? t.moveUp({ name }) : t.moveDown({ name });
   return (
     <button
       type="button"
@@ -362,6 +388,7 @@ function StudentThumbnail({ student, size }: { student: GrowthStudent; size: "ta
           studentUid={student.uid}
           name={name}
           variant={variant}
+          nameLanguage={student.nameLanguage}
           fluid
           showCaption={false}
           showRecruitmentLabel={false}
@@ -375,6 +402,7 @@ function StudentThumbnail({ student, size }: { student: GrowthStudent; size: "ta
         studentUid={student.uid}
         name={name}
         variant={variant}
+        nameLanguage={student.nameLanguage}
         fluid
         captionPlacement="overlay"
         showRecruitmentLabel={false}
@@ -411,7 +439,9 @@ export function GrowthStudentRow({
 }: GrowthStudentRowProps) {
   const row = useGrowthRow({ student, writeMode, onStudentUpdate });
   const [confirmingRemove, setConfirmingRemove] = useState(false);
-  const name = fullStudentName(student.name);
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const name = fullStudentName(student.name, language);
   const context: RowContext = { student, row, name, showSteps, flowProps };
 
   useEffect(() => {
@@ -420,31 +450,26 @@ export function GrowthStudentRow({
   useEffect(() => () => onSavingChange(student.uid, false), [onSavingChange, student.uid]);
 
   const menuItems: GrowthRowMenuItem[] = [
-    { key: "student", label: "학생부", to: `/students/${encodeURIComponent(student.uid)}` },
+    { key: "student", label: t.studentPage, to: `/students/${encodeURIComponent(student.uid)}` },
     ...(student.relationshipCurrentLevel != null || student.relationshipTargetLevel != null
       ? [
           {
             key: "relationship",
-            label: "인연 랭크 계산기",
+            label: t.calculator,
             to: `/utils/relationship?studentUid=${encodeURIComponent(student.uid)}`,
           },
         ]
       : []),
-    { key: "remove", label: "삭제", danger: true, onSelect: () => setConfirmingRemove(true) },
+    { key: "remove", label: t.remove, danger: true, onSelect: () => setConfirmingRemove(true) },
   ];
   const menu = (
-    <GrowthRowMenu label={`${name} 메뉴`} items={menuItems} disabled={row.staleWriteBlocked || row.isRemoving} />
+    <GrowthRowMenu label={t.menuName({ name })} items={menuItems} disabled={row.staleWriteBlocked || row.isRemoving} />
   );
   const removeDialog = (
-    <Dialog
-      open={confirmingRemove}
-      onClose={() => setConfirmingRemove(false)}
-      title="정말로 성장 목표를 삭제할까요?"
-      size="sm"
-    >
-      <p className="text-sm text-v2-fg-secondary">삭제된 기록은 복구할 수 없어요.</p>
+    <Dialog open={confirmingRemove} onClose={() => setConfirmingRemove(false)} title={t.removeTitle} size="sm">
+      <p className="text-sm text-v2-fg-secondary">{t.removeText}</p>
       <div className="flex justify-end gap-2">
-        <Button onClick={() => setConfirmingRemove(false)}>취소</Button>
+        <Button onClick={() => setConfirmingRemove(false)}>{t.cancel}</Button>
         <Button
           variant="danger"
           onClick={() => {
@@ -452,7 +477,7 @@ export function GrowthStudentRow({
             row.remove();
           }}
         >
-          삭제
+          {t.remove}
         </Button>
       </div>
     </Dialog>
@@ -493,6 +518,7 @@ function TableStudentRows({
   removeDialog: ReactNode;
 }) {
   const { student, row, name, showSteps } = context;
+  const t = messages[useSiteLanguage()];
   const studentColumnRem = reorder ? TABLE_STUDENT_COLUMN_REM.manual : TABLE_STUDENT_COLUMN_REM.default;
   const stickyLabelStyle: CSSProperties = { left: `${studentColumnRem}rem`, width: `${TABLE_LABEL_COLUMN_REM}rem` };
   const highlight = reorder?.dragging ? "bg-v2-hover" : "bg-v2-surface";
@@ -549,7 +575,7 @@ function TableStudentRows({
           </div>
         </th>
         <RowLabel style={stickyLabelStyle} highlight={highlight}>
-          현재
+          {t.current}
         </RowLabel>
         <td className={cn(cellBase, "px-1.5 py-1.5")}>
           {student.isRecruited ? <SetAllMaxButton side="current" row={row} name={name} /> : null}
@@ -571,7 +597,7 @@ function TableStudentRows({
       </tr>
       <tr {...dataAttributes}>
         <RowLabel style={stickyLabelStyle} highlight={highlight} className="pb-0.5">
-          목표
+          {t.target}
         </RowLabel>
         <td className={cn(cellBase, "px-1.5 pt-1.5 pb-0.5")}>
           <SetAllMaxButton side="target" row={row} name={name} />
@@ -589,7 +615,7 @@ function TableStudentRows({
           highlight={highlight}
           className={cn("py-0 pb-2 leading-6", divider("resources"))}
         >
-          재화
+          {t.resources}
         </RowLabel>
         <td colSpan={1 + equipmentIndex} className={cn(cellBase, "px-1.5 pb-2", divider("resources"))}>
           <div className="sticky w-fit" style={spanContentStyle}>
@@ -673,6 +699,7 @@ function StackedStudentCard({
   removeDialog: ReactNode;
 }) {
   const { student, row, name, showSteps } = context;
+  const t = messages[useSiteLanguage()];
   const { name: mainName, variant } = splitVisibleStudentName(student.name);
   const groups = tab.groups.map(getGrowthGroup);
   const showEquipmentNames = tab.key === "equipment";
@@ -686,7 +713,7 @@ function StackedStudentCard({
       <div className="flex min-h-8 items-center gap-2">
         {reorder ? <DragHandle name={name} reorder={reorder} /> : null}
         <StudentThumbnail student={student} size="stacked" />
-        <span className="min-w-0 flex-1 truncate text-sm font-semibold text-v2-fg">
+        <span lang={student.nameLanguage} className="min-w-0 flex-1 truncate text-sm font-semibold text-v2-fg">
           {mainName}
           {variant ? <span className="ml-1 text-xs font-normal text-v2-fg-tertiary">{variant}</span> : null}
         </span>
@@ -753,7 +780,7 @@ function StackedStudentCard({
           className="shrink-0 text-xs leading-6 text-v2-fg-secondary"
           style={{ width: `${STACKED_LABEL_COLUMN_REM}rem` }}
         >
-          재화
+          {t.resources}
         </span>
         <div className="min-w-0 flex-1">
           <GrowthResourceRequirements
@@ -771,8 +798,10 @@ function StackedStudentCard({
 // side by side.
 function TransposedValues({ context, groups }: { context: RowContext; groups: GrowthGroup[] }) {
   const { student, row, name } = context;
+  const language = useSiteLanguage();
+  const t = messages[language];
   const cells = groups.flatMap((group) => group.cells);
-  const equipmentLabels = getEquipmentLabels(student);
+  const equipmentLabels = getEquipmentLabels(student, language);
   const columns = `${STACKED_LABEL_COLUMN_REM + 1}rem minmax(0, 1fr) minmax(0, 1fr)`;
   return (
     <div className="mt-2">
@@ -782,8 +811,8 @@ function TransposedValues({ context, groups }: { context: RowContext; groups: Gr
         style={{ gridTemplateColumns: columns }}
       >
         <span />
-        <span>현재</span>
-        <span>목표</span>
+        <span>{t.current}</span>
+        <span>{t.target}</span>
       </div>
       <div className="flex flex-col gap-1.5">
         {cells.map((cell) => {
@@ -794,7 +823,7 @@ function TransposedValues({ context, groups }: { context: RowContext; groups: Gr
           return (
             <div key={cellKey(cell)} className="grid items-center gap-x-2" style={{ gridTemplateColumns: columns }}>
               <span className="min-w-0 truncate text-xs text-v2-fg-secondary">
-                {cellLabel(cell)}
+                {cellLabel(cell, language)}
                 {slot !== null && equipmentLabels[slot] ? (
                   <span className="ml-1 text-[0.6875rem] text-v2-fg-tertiary">{equipmentLabels[slot]}</span>
                 ) : null}
@@ -806,7 +835,7 @@ function TransposedValues({ context, groups }: { context: RowContext; groups: Gr
                 ) : (
                   <fieldset
                     key={side}
-                    aria-label={`${name} ${side === "current" ? "현재" : "목표"} ${cellName(cell)}`}
+                    aria-label={`${name} ${sideName(side, language)} ${cellName(cell, language)}`}
                     className="m-0 min-w-0 overflow-hidden rounded-md border border-v2-control-border bg-v2-surface p-0"
                   >
                     <CellInput cell={cell} side={side} context={context} />
@@ -833,12 +862,13 @@ function TransposedValues({ context, groups }: { context: RowContext; groups: Gr
 }
 
 function StackedSideLabel({ side }: { side: "current" | "target" }) {
+  const t = messages[useSiteLanguage()];
   return (
     <span
       className="shrink-0 text-xs leading-7 text-v2-fg-secondary"
       style={{ width: `${STACKED_LABEL_COLUMN_REM}rem` }}
     >
-      {side === "current" ? "현재" : "목표"}
+      {t[side]}
     </span>
   );
 }

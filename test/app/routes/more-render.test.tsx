@@ -16,6 +16,8 @@ jest.mock("~/views/more", () => ({ getMoreViewData: jest.fn() }));
 import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { MemoryRouter, useLoaderData, useOutletContext, useSubmit } from "react-router";
+import { SiteLanguageProvider } from "~/contexts/SiteLanguageContext";
+import type { SiteLanguage } from "~/lib/site-language";
 import type { NavigationBarContents } from "~/views/navigation";
 import type { MoreAccount, MoreSummary } from "~/views/more";
 import MoreIndexPage from "~/routes/more._index";
@@ -32,6 +34,7 @@ const navigationBarContents: NavigationBarContents = {
   hasUnconsumedCoupons: false,
   hasUnreadFeedbackReplies: false,
   unreadNotificationCount: 0,
+  canUseChat: false,
   menuBadgeOverrides: {},
   nowCard: { now: "2026-12-22T03:00:00.000Z", event: { status: "success", data: null }, raid: { status: "success", data: null } },
 };
@@ -51,20 +54,20 @@ function createSummary(): MoreSummary {
 function renderMore(
   data: { account: MoreAccount | null; summary: MoreSummary | null },
   contents: Partial<NavigationBarContents> = {},
+  language: SiteLanguage = "ko",
 ): string {
   mockUseLoaderData.mockReturnValue(data);
   mockUseOutletContext.mockReturnValue({
     currentUsername: data.account?.username ?? null,
     isAdmin: false,
-    darkMode: false,
-    setDarkMode: jest.fn(),
     mobileNavigationIds: ["feed", "students"],
     setMobileNavigationIds: jest.fn(),
     navigationBarContents: { ...navigationBarContents, ...contents },
   });
   mockUseSubmit.mockReturnValue(jest.fn());
 
-  return renderToStaticMarkup(createElement(MemoryRouter, null, createElement(MoreIndexPage)));
+  const page = createElement(SiteLanguageProvider, { value: language }, createElement(MoreIndexPage));
+  return renderToStaticMarkup(createElement(MemoryRouter, null, page));
 }
 
 // The first link whose opening tag has every given attribute fragment, in any order. It fails the test when none does,
@@ -104,6 +107,9 @@ describe("MoreIndexPage SSR rendering", () => {
     const markup = renderMore(data);
 
     expect(markup).toContain("모든 메뉴");
+    // The display modes live in the navigation's settings popover.
+    expect(markup).not.toContain("다크 모드");
+    expect(markup).not.toContain("헤일로 모드");
     expect(markup).toContain("게임 정보");
     expect(markup).toContain('id="mobile-navigation-settings"');
     expect(markup.indexOf("플래너·계산기")).toBeLessThan(markup.indexOf("게임 정보"));
@@ -111,10 +117,12 @@ describe("MoreIndexPage SSR rendering", () => {
       expect(markup).toContain("모집한 학생");
       expect(markup).toContain('href="/@sensei"');
       expect(markup).toContain('href="/signout"');
+      expect(markup).toMatch(/<h2 id="more-account"[^>]*>계정<\/h2>/);
       expect(markup.indexOf("커뮤니티")).toBeLessThan(markup.indexOf("나의 데이터"));
     } else {
       expect(markup).toContain("로그인 후 이용해 보세요");
       expect(markup).not.toContain('href="/signout"');
+      expect(markup).not.toContain("more-account");
       expect(markup).not.toContain("내 계획");
     }
   });
@@ -126,8 +134,9 @@ describe("MoreIndexPage SSR rendering", () => {
     const markup = renderMore(data);
     const guide = findLink(markup, 'href="/guide"');
 
-    expect(guide).toContain("몰루로그 활용 가이드");
-    expect(guide).toContain("게임 컨텐츠와 플레이 방식에 맞춰 몰루로그를 활용하는 방법을 확인해보세요");
+    expect(guide).toContain(">가이드<");
+    expect(guide).not.toContain("활용 가이드");
+    expect(guide).toContain("게임 시스템을 이해하고, 필요한 몰루로그 기능을 바로 이용해 보세요");
     expect(markup.indexOf(above)).toBeLessThan(markup.indexOf('href="/guide"'));
     expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("모든 메뉴"));
     if (data.account) expect(markup.indexOf('href="/guide"')).toBeLessThan(markup.indexOf("내 계획"));
@@ -191,6 +200,29 @@ describe("MoreIndexPage SSR rendering", () => {
     expect(renderMore({ account, summary })).toContain(text);
   });
 
+  it.each([
+    ["ko", "D-3", "D-3"],
+    ["ko", "D-1", "D-1"],
+    ["ko", "D-0", "D-0"],
+    ["en", "D-3", "In 3 days"],
+    ["en", "D-1", "Within 24 hours"],
+    ["en", "D-0", "Today"],
+  ] as const)("labels the %s schedule badge of %s as %s", (language, nextTimelineLabel, text) => {
+    const summary = createSummary();
+    summary.pyroxene = {
+      pyroxene: 12340,
+      oneTimeTicket: 0,
+      tenTimeTicket: 0,
+      favoritedRecruitmentCount: 0,
+      nextStudents: [],
+      nextTimelineLabel,
+      expectedPyroxene: null,
+      expectedTicketTrialCount: null,
+    };
+
+    expect(renderMore({ account, summary }, {}, language)).toContain(`>${text}<`);
+  });
+
   it("shows a pickup student who is not in the catalog yet with the unlisted image and its name", () => {
     const summary = createSummary();
     summary.pyroxene = {
@@ -249,7 +281,7 @@ describe("MoreIndexPage SSR rendering", () => {
     );
     const guideCard = findLink(markup, 'href="/guide"');
 
-    expect(guideCard).toContain("몰루로그 활용 가이드");
+    expect(guideCard).toContain(">가이드<");
     expect(guideCard).toContain("NEW");
     expect(guideCard).toContain('data-navigation-dot="attention"');
     expect(guideCard).toContain('<span class="sr-only">, 새 항목 있음</span>');

@@ -1,7 +1,8 @@
 import type { ElementType } from "react";
 import { Link } from "react-router";
-import { withObjectParticle } from "~/lib/korean";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/layout/screen-navigation-item";
 import { HintChip } from "../primitives/HintChip";
 import { getV2LinkTransitionProps, runV2StateTransition } from "./screen-transition";
 import { v2FocusRing } from "./styles";
@@ -39,6 +40,7 @@ export function ScreenNavigationItemRenderer({
   responsiveNavigation = false,
   compact = false,
 }: ScreenNavigationItemRendererProps) {
+  const t = messages[useSiteLanguage()];
   const { Icon } = item;
   const className =
     orientation === "horizontal"
@@ -74,7 +76,7 @@ export function ScreenNavigationItemRenderer({
           aria-hidden="true"
         />
       )}
-      <span className={orientation === "vertical" ? "min-w-0 flex-1 truncate" : undefined}>{item.text}</span>
+      <span className={orientation === "vertical" ? "line-clamp-2 min-w-0 flex-1" : undefined}>{item.text}</span>
       {item.label ? <span className="text-xs tabular-nums text-v2-fg-tertiary">{item.label}</span> : null}
     </>
   );
@@ -88,11 +90,7 @@ export function ScreenNavigationItemRenderer({
         data-v2-screen-navigation-item={responsiveNavigation ? item.key : undefined}
       >
         {content}
-        <HintChip
-          variant="info"
-          label={`${withObjectParticle(item.text)} 쓸 수 없어요`}
-          description={item.disabledReason}
-        />
+        <HintChip variant="info" label={t.unavailable({ title: item.text })} description={item.disabledReason} />
       </span>
     );
   }

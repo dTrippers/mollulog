@@ -18,6 +18,7 @@ import {
   getRaidRankConfirmAt,
   InvalidRaidRecordError,
   isRaidRecordDefenseType,
+  RAID_RECORD_SNAPSHOT_FIELDS,
   type RaidRecord,
   type RaidRecordDefenseType,
   type RaidRecordParty,
@@ -27,7 +28,6 @@ import {
   type RaidRecordServer,
   type RaidRecordSnapshot,
   type RaidRecordStudentInfo,
-  RAID_RECORD_SNAPSHOT_FIELDS,
   raidRecordServerRegion,
 } from "~/domain/raid-record";
 import { compareInstantDesc, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
@@ -36,11 +36,11 @@ import { getKoreanGlRaidSchedules, getNumberedKoreanRaidSchedules } from "~/mode
 import { getRecruitedStudents, type RecruitedStudent } from "~/models/recruited-student";
 import { getAllStudents, getStudentGrowthVisualsBatch, getStudentWeaponAvailability } from "~/models/student";
 
+export type { RaidRecordSeasonKey } from "~/db/postgres/raid-records";
 export {
   RaidRecordBatchStaleError,
   RaidRecordSeasonConflictError,
 } from "~/db/postgres/raid-records";
-export type { RaidRecordSeasonKey } from "~/db/postgres/raid-records";
 
 // One season a record can belong to, on one server.
 export type RaidRecordSeason = {
@@ -256,7 +256,7 @@ export async function saveRaidRecordTable(
         scores: row.scores,
         totalScore: row.totalScore,
         rank: row.rank,
-        rankRecordedAt: rankChanged ? now : row.current?.rankRecordedAt ?? now,
+        rankRecordedAt: rankChanged ? now : (row.current?.rankRecordedAt ?? now),
       },
     };
   });
@@ -272,7 +272,10 @@ export async function applyRaidRecordChartScore(
   options?: PostgresRaidRecordOptions,
 ): Promise<RaidRecordChartScoreResult> {
   if (!season.scoreDefenseTypes.some((entry) => entry.defenseType === defenseType)) {
-    throw new InvalidRaidRecordError("이 시즌에 없는 방어 타입의 점수예요.");
+    throw new InvalidRaidRecordError(
+      "이 시즌에 없는 방어 타입의 점수예요.",
+      "There is a score for a defense type this season doesn't have.",
+    );
   }
   const key = { server: season.server, raidType: season.raidType, seasonIndex: season.seasonIndex };
   if (score === null) {
@@ -324,6 +327,7 @@ export async function getRaidRecordStudentInfo(
       const info: RaidRecordStudentInfo = {
         role: student.role === "special" ? "special" : "striker",
         equipmentSlots: student.equipments.length,
+        exSkillMaxLevel: student.exSkillMaxLevel,
       };
       if (gear.includes(student.uid)) {
         const visuals = growthVisuals.get(student.uid);

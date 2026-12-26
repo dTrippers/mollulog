@@ -102,6 +102,94 @@ describe("growth table autosave", () => {
     jest.useRealTimers();
   });
 
+  function renderExPlanner(exSkillMaxLevel: number, skillEx: number) {
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/utils/growth/students",
+          action: () => ({ error: "test" }),
+          element: (
+            <V2Page width="full">
+              <GrowthTable
+                students={[{ ...student, exSkillMaxLevel, skillEx }]}
+                availableStudents={[]}
+                onStudentUpdate={() => {}}
+                writeMode="nullable"
+                stacked={false}
+                sortOrder="planner-newest"
+                sortOrderStored
+                onPositionsChange={() => {}}
+              />
+            </V2Page>
+          ),
+        },
+      ],
+      { initialEntries: ["/utils/growth/students"] },
+    );
+    const submissions: unknown[] = [];
+    router.subscribe(({ fetchers }) => {
+      for (const fetcher of fetchers.values()) {
+        if (fetcher.state === "submitting") submissions.push(fetcher.json);
+      }
+    });
+    render(<RouterProvider router={router} />);
+    return submissions;
+  }
+
+  it.each([5, 6])("fills GL current and catalog target EX for a student capped at %i", async (exSkillMaxLevel) => {
+    const submissions = renderExPlanner(exSkillMaxLevel, 3);
+    for (const side of ["현재", "목표"]) {
+      const input = screen.getByRole("textbox", { name: `테스트 학생 ${side} EX 스킬` }) as HTMLInputElement;
+      fireEvent.click(screen.getByRole("button", { name: `테스트 학생 ${side} 모두 최대` }));
+      expect(input.value).toBe("MAX");
+      fireEvent.focus(input);
+      expect(input.value).toBe(side === "현재" ? "5" : String(exSkillMaxLevel));
+      fireEvent.blur(input);
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(500);
+      });
+    }
+    expect(submissions[0]).toMatchObject({ skillEx: 5 });
+    expect(submissions.at(-1)).toMatchObject({ targetSkillEx: exSkillMaxLevel });
+  });
+
+  it("keeps a manually entered EX 6 when filling current values", async () => {
+    const submissions = renderExPlanner(6, 5);
+    const input = screen.getByRole("textbox", { name: "테스트 학생 현재 EX 스킬" }) as HTMLInputElement;
+    expect(input.value).toBe("MAX");
+    fireEvent.focus(input);
+    fireEvent.change(input, { target: { value: "6" } });
+    fireEvent.blur(input);
+    expect(input.value).toBe("6");
+    fireEvent.click(screen.getByRole("button", { name: "테스트 학생 현재 모두 최대" }));
+    await act(async () => {
+      await jest.advanceTimersByTimeAsync(500);
+    });
+    expect(submissions[0]).toMatchObject({ skillEx: 6 });
+  });
+
+  it("uses GL for the current EX shortcut and allows an explicit increment to 6", async () => {
+    localStorage.setItem("mollulog::growth::view-settings", JSON.stringify({ showNumberInputShortcuts: true }));
+    try {
+      const submissions = renderExPlanner(6, 4);
+      const max = screen.getByRole("button", { name: "테스트 학생 현재 EX 스킬 최대" }) as HTMLButtonElement;
+      const input = screen.getByRole("textbox", { name: "테스트 학생 현재 EX 스킬" }) as HTMLInputElement;
+      fireEvent.click(max);
+      expect(input.value).toBe("MAX");
+      expect(max.disabled).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "테스트 학생 현재 EX 스킬 증가" }));
+      expect(input.value).toBe("6");
+      expect(max.disabled).toBe(true);
+      fireEvent.click(screen.getByRole("button", { name: "테스트 학생 목표 EX 스킬 최대" }));
+      await act(async () => {
+        await jest.advanceTimersByTimeAsync(500);
+      });
+      expect(submissions[0]).toMatchObject({ skillEx: 6, targetSkillEx: 6 });
+    } finally {
+      localStorage.removeItem("mollulog::growth::view-settings");
+    }
+  });
+
   it("posts a save scheduled before leaving the page to the growth planner action", async () => {
     const actionPaths: string[] = [];
     const recordAction = ({ request }: { request: Request }) => {

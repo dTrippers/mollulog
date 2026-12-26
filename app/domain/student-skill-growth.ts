@@ -3,7 +3,9 @@ import {
   type GrowthResourceItem,
   type SkillCostStudent,
 } from "~/domain/growth-resource";
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import type { ResourceTypeEnum, StudentSkillTypeEnum } from "~/graphql/graphql";
+import type { GameTextLanguage } from "~/lib/game-text";
 
 /** The skill slot a unique weapon stage enhances, and the weapon star (stage) that enhances it. */
 export type WeaponSkillEnhancement = { slot: StudentSkillTypeEnum; stage: number };
@@ -29,9 +31,11 @@ export type SkillStepMaterial = {
   subCategory: string | null;
   amount: number;
   name: string;
+  /** Set on the English site when the name is not in English. */
+  nameLanguage?: GameTextLanguage;
 };
 
-/** A level-up's key: `ex2`–`ex5` for the EX skill, `normal2`–`normal10` for the other skills, which share one table. */
+/** A level-up's key: `ex2`–`ex6` for the EX skill, `normal2`–`normal10` for the other skills, which share one table. */
 export type SkillStepKey = `${"ex" | "normal"}${number}`;
 
 /**
@@ -47,7 +51,7 @@ export type SkillMaterialsView =
   | { kind: "items"; fromLevel: number; toLevel: number; items: SkillStepMaterial[] }
   | { kind: "failed"; fromLevel: number; toLevel: number };
 
-const EX_STEP_LEVELS = [2, 3, 4, 5] as const;
+const EX_STEP_LEVELS = [2, 3, 4, 5, EX_SKILL_MAX_LEVEL] as const;
 const NORMAL_STEP_LEVELS = [2, 3, 4, 5, 6, 7, 8, 9, 10] as const;
 
 /** BAQL `Item.subCategory` of the skill books: 전술 교육 BD, and 기술 노트 with the 비의서. */
@@ -126,4 +130,20 @@ export function buildSkillStepMaterials(
     if (named.length === items.length) steps[`${prefix}${level}`] = named;
   }
   return steps;
+}
+
+/** Puts the names `nameOf` gives on the materials, for the English site. */
+export function nameSkillStepMaterials(
+  materials: StudentSkillStepMaterials,
+  nameOf: (material: SkillStepMaterial) => { name: string; nameLanguage?: GameTextLanguage },
+): StudentSkillStepMaterials {
+  if (materials.status === "failed") return materials;
+  const steps = Object.entries(materials.steps).map(([key, items]) => [
+    key,
+    items?.map((item) => {
+      const { name, nameLanguage } = nameOf(item);
+      return { ...item, name, ...(nameLanguage ? { nameLanguage } : {}) };
+    }),
+  ]);
+  return { status: "available", steps: Object.fromEntries(steps) };
 }

@@ -1,0 +1,229 @@
+{
+  "quickPanel": {
+    "fullName": "{name} ({variant})",
+    "panelLabel": "Quick view of {name}",
+    "profile": "Student profile (ratings, statistics)",
+    "removeFavorite": "Remove from favorite students",
+    "addFavorite": "Add to favorite students",
+    "deleteRecord": "Delete recruitment record",
+    "markRecruited": "Mark as recruited",
+    "preparing": "Information is being prepared",
+    "aiTitle": "AI Recruitment Advice",
+    "aiDescription": "See the details in Recruitment Advice",
+    "signInNote": "Sign in to see more",
+    "favoritedCount": "{count} {people, plural, one {Sensei} other {Senseis}}",
+    "enterResult": "Enter recruitment result details"
+  },
+  "studentDirectory": {
+    "unknown": "Unknown",
+    "none": "None",
+    "display": {
+      "none": "None",
+      "sortValue": "Sort Value",
+      "school": "School",
+      "attackType": "Attack Type",
+      "defenseType": "Defense Type",
+      "role": "Class",
+      "tacticRole": "Role",
+      "position": "Position",
+      "equipment1": "Equipment 1",
+      "equipment2": "Equipment 2",
+      "equipment3": "Equipment 3",
+      "initialTier": "Initial Star Level",
+      "age": "Age",
+      "schoolYear": "School Year",
+      "height": "Height",
+      "street": "Urban Adaptation",
+      "outdoor": "Field Adaptation",
+      "indoor": "Indoor Adaptation"
+    },
+    "group": {
+      "none": "No Groups",
+      "school": "School",
+      "attackType": "Attack Type",
+      "defenseType": "Defense Type",
+      "role": "Class",
+      "position": "Position"
+    },
+    "sort": {
+      "release": "Release",
+      "name": "Name",
+      "initialTier": "Initial Star Level",
+      "street": "Urban Adaptation",
+      "outdoor": "Field Adaptation",
+      "indoor": "Indoor Adaptation",
+      "school": "School",
+      "club": "Club",
+      "myTier": "My Star Level",
+      "myLevel": "My Level",
+      "myBond": "My Relationship Rank"
+    },
+    "direction": {
+      "latest": "Newest",
+      "oldest": "Oldest",
+      "nameAscending": "Ascending",
+      "nameDescending": "Descending",
+      "highest": "Highest",
+      "lowest": "Lowest"
+    },
+    "skillEffect": {
+      "debuff": "Debuff",
+      "crowd_control": "Crowd Control",
+      "heal": "Heal",
+      "shield": "Barrier",
+      "cleanse": "Debuff Removal",
+      "knockback": "Knockback",
+      "self_reposition": "Reposition",
+      "summon": "Summon",
+      "obstacle": "Obstacle"
+    },
+    "acquisition": {
+      "regular": "Regular",
+      "limited": "Limited",
+      "festival": "Fest",
+      "event_reward": "Event",
+      "archive": "Archive"
+    },
+    "recruitment": {
+      "recruited": "Recruited",
+      "unrecruited": "Not Recruited"
+    },
+    "cover": {
+      "usable": "Uses Cover",
+      "unusable": "Doesn't Use Cover"
+    },
+    "baseCostume": {
+      "label": "Original",
+      "accessibleLabel": "Original variant"
+    },
+    "upcoming": "Upcoming",
+    "upcomingRelease": "Releases {date}",
+    "notEntered": "Not entered",
+    "exclusiveWeapon": "Exclusive Weapon {stage}★",
+    "myTier": "My Star Level {tier}",
+    "initialTier": "Initial Star Level {tier}",
+    "tierChip": "{tier}★",
+    "terrainRank": "{terrain} Adaptation {rank}",
+    "terrainUnknown": "{terrain} Adaptation unknown",
+    "equipmentChip": "Equipment {slot}: {equipment}"
+  },
+  "studentThumb": {
+    "fullName": "{name} ({variant})",
+    "details": "details",
+    "selected": "selected",
+    "notSelected": "not selected",
+    "aiRecommended": "AI recommended"
+  },
+  "growthValueInput": {
+    "decrease": "Decrease {label}",
+    "increase": "Increase {label}",
+    "maximize": "Set {label} to max",
+    "max": "Max"
+  },
+  "tierStarPicker": {
+    "picker": "Choose star level"
+  },
+  "tierInput": {
+    "unselected": "not selected",
+    "picker": "Choose {label}"
+  },
+  "loadFailureState": {
+    "studentListFailed": "Couldn't load the student list",
+    "retry": "Try again"
+  },
+  "studentSelect": {
+    "searchPlaceholder": "Search by student name",
+    "dialog": "Select a student",
+    "search": "Search by student name",
+    "list": "Students",
+    "noResults": "No results."
+  },
+  "recruitmentStudentCard": {
+    "profile": "Profile",
+    "favorite": "Favorite",
+    "favoriteCount": "{count, plural, one {Favorited by 1 Sensei} other {Favorited by {count} Senseis}}"
+  },
+  "starTierLabel": {
+    "starUnit": "{tier, plural, one { star} other { stars}}"
+  },
+  "directoryFilterPanel": {
+    "recruitment": "Recruited",
+    "unaffiliated": "No Club",
+    "costume": "Variant",
+    "terrain": "Terrain Adaptation",
+    "weaponType": "Weapon Type",
+    "cover": "Cover",
+    "skillEffect": "Skill Effects",
+    "acquisition": "Availability",
+    "equipment": "Equipment",
+    "signIn": "Sign in to use",
+    "signInDescription": "Sign in to use: sort and filter by your own records"
+  },
+  "directoryViewerFailureNotice": {
+    "failed": "Couldn't load your records",
+    "retry": "Try again"
+  },
+  "studentFormSwitch": {
+    "switcher": "Forms",
+    "form": "{name}, form {number}"
+  },
+  "studentStandingBackdrop": {
+    "expand": "View full illustration",
+    "dialogTitle": "{name} illustration",
+    "imageAlt": "{name} standing illustration"
+  },
+  "studentProfileFacts": {
+    "profile": "Profile",
+    "club": "Club",
+    "age": "Age",
+    "height": "Height",
+    "hobby": "Hobby",
+    "unknown": "Unknown",
+    "outfits": "Variants",
+    "furniture": "Interactive Furniture",
+    "@furnitureCompact": "Beside the illustration of the compact panel, the full name would run over the picture.",
+    "furnitureCompact": "Furniture",
+    "showName": "Show the name of {name}"
+  },
+  "terrainRanks": {
+    "adaptation": "Adaptation {rank}"
+  },
+  "studentPreparingState": {
+    "preparing": "Basic student info isn't ready yet."
+  },
+  "recruitmentHistoryList": {
+    "title": "Recruitments (Korean Server)",
+    "pickup": "Pick-Up"
+  },
+  "page": {
+    "title": "Students",
+    "documentTitle": "Students | MolluLog",
+    "description": "Browse Blue Archive students: profiles, skills, stats at every growth stage, and Total Assault and Grand Assault statistics.",
+    "recruitedStudents": "Recruited Students",
+    "filter": "Filter",
+    "resultCount": "{count, plural, one {1 student} other {{count} students}}",
+    "display": "Display Settings",
+    "displayShort": "Display",
+    "displayField": "Show on Cards",
+    "displayFieldLabel": "What to show on student cards",
+    "group": "Group By",
+    "groupLabel": "Group students by",
+    "reviews": "Student Reviews",
+    "reviewsShort": "Reviews"
+  },
+  "directoryCardLabel": {
+    "nameUnavailable": "Name unavailable"
+  },
+  "directoryGroupHeader": {
+    "countUnit": "{count, plural, one { student} other { students}}"
+  },
+  "resultSummary": {
+    "countUnit": "{count, plural, one { student} other { students}}",
+    "remove": "Remove {filter}",
+    "reset": "Reset"
+  },
+  "directory": {
+    "empty": "No students match these filters",
+    "list": "Student list"
+  }
+}
