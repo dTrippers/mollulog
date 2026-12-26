@@ -205,7 +205,7 @@ export function RelationshipStudentScreen({
 
   return (
     <div className="min-w-0 space-y-v2-block-gap">
-      <header className="flex min-w-0 flex-wrap items-center gap-3">
+      <header className="flex min-w-0 items-center gap-3">
         <RoundStudentImage
           studentUid={student.uid}
           alt={student.name}
@@ -213,13 +213,10 @@ export function RelationshipStudentScreen({
           size={10}
           className="size-11"
         />
-        <h2
-          className={`flex-1 text-lg font-semibold text-v2-fg ${language === "en" ? "min-w-min text-balance" : "min-w-0 truncate"}`}
-          lang={student.nameLanguage}
-        >
+        <h2 className="min-w-0 flex-1 text-lg font-semibold text-v2-fg max-sm:[&:lang(en)]:text-sm [&:lang(en)]:line-clamp-3 [&:not(:lang(en))]:truncate" lang={student.nameLanguage}>
           {student.name}
         </h2>
-        <Button onClick={onChooseAnotherStudent} className="v2-stacked-only ml-auto shrink-0">
+        <Button onClick={onChooseAnotherStudent} className="v2-stacked-only shrink-0">
           {t.anotherStudent}
         </Button>
       </header>

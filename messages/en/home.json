@@ -8,6 +8,15 @@
     "treasure-hunt": "Treasure Hunt",
     "road-puzzle": "Railroad Puzzle"
   },
+  "entryPointShortLabels": {
+    "shop": "Shop",
+    "simulator": "Simulator",
+    "card-flip": "Card Shop",
+    "card-game": "Card Game",
+    "janken": "World Crab Martial Arts Tournament",
+    "treasure-hunt": "Treasure Hunt",
+    "road-puzzle": "Railroad Puzzle"
+  },
   "recruitmentKindLabels": {
     "recollect": "Recollection Recruitment",
     "encore": "Encore Recruitment",

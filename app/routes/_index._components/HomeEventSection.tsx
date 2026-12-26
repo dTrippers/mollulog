@@ -19,6 +19,7 @@ import { getHomeEntryPoints, getHomeOngoingChip, getHomeUpcomingChip, type HomeE
 import type { UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages as entryPointShortLabels } from "~/messages/home/entry-point-short-labels";
 import { messages } from "~/messages/home/home-event-section";
 import { uploadedImageProps } from "~/models/assets";
 import type { HomeEventsSource, HomeSourceResult, HomeTimelineContent } from "~/views/home";
@@ -75,16 +76,18 @@ function EventKindLine({ content, minigameType }: { content: HomeTimelineContent
 const entryColumns: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 
 // From md up the entry buttons are v2 secondary buttons at the banner's bottom right, at their content width.
+// They carry the short names, so the event name keeps its room.
 function EntryPoints({ points }: { points: HomeEntryPoint[] }) {
+  const shortLabels = entryPointShortLabels[useSiteLanguage()];
   return (
     <ul className="flex gap-1.5">
       {points.map((point) => {
         const Icon = entryIcon[point.key];
         return (
           <li key={point.key} className="flex min-w-0">
-            <Link to={point.href} className={v2ButtonClassName({ className: "min-w-0" })}>
+            <Link to={point.href} aria-label={point.label} className={v2ButtonClassName({ className: "min-w-0" })}>
               <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="truncate">{point.label}</span>
+              <span className="max-w-40 truncate">{shortLabels[point.key]}</span>
             </Link>
           </li>
         );
@@ -136,7 +139,7 @@ function EventHero({
   const points = getHomeEntryPoints(content, minigameType, simulatorAvailable, useSiteLanguage());
   const hasImage = Boolean(content.imageUrl);
   const text = (
-    <div className="flex min-w-0 flex-1 flex-col gap-1 md:[&:lang(en)]:basis-auto">
+    <div className="flex min-w-0 flex-1 flex-col gap-1">
       <p className={cn("text-xs md:text-sm", hasImage ? "text-v2-on-media/85" : "text-v2-fg-tertiary")}>
         <EventKindLine content={content} minigameType={minigameType} />
       </p>
@@ -184,14 +187,14 @@ function EventHero({
         {hasImage ? (
           <div
             aria-hidden="true"
-            className="absolute inset-0 bg-linear-to-t from-v2-scrim via-v2-scrim/[43%] via-38% to-transparent to-62% md:@max-[45rem]/home-main:[&:lang(en)]:to-85%"
+            className="absolute inset-0 bg-linear-to-t from-v2-scrim via-v2-scrim/[43%] via-38% to-transparent to-62%"
           />
         ) : null}
         {content.imageUrl && haloMode ? <HaloModeNotice placement="top-start" /> : null}
         <div className="absolute top-2.5 right-2.5 flex md:top-3 md:right-3">
           <HomeTimeChip chip={chip} onMedia={hasImage} />
         </div>
-        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3.5 py-3 md:p-4 md:pl-5 [&:lang(en)]:flex-wrap [&:lang(en)]:justify-end">
+        <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 px-3.5 py-3 md:p-4 md:pl-5">
           {text}
           {points.length > 0 ? (
             <div className="hidden shrink-0 md:block">

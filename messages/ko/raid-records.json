@@ -31,6 +31,7 @@
     "expand": "{title} 펼치기",
     "studentCount": "{count}명",
     "refill": "모집한 학생 정보로 다시 채우기",
+    "refillShort": "다시 채우기",
     "remove": "{title} 삭제",
     "assist": "조력자",
     "empty": "비어 있음",

@@ -135,7 +135,7 @@ export function DataTable({
 
 export function TableHeader({ columns }: { columns: readonly string[] }) {
   return (
-    <thead className="text-xs font-semibold text-v2-fg-tertiary">
+    <thead className="text-xs font-semibold text-v2-fg-tertiary @max-[24.5rem]/table:[&:lang(en)]:text-[0.625rem] @max-[24.5rem]/table:[&:lang(en)]:tracking-tight">
       <tr>
         {columns.map((column, index) => (
           <th
@@ -341,7 +341,7 @@ const fieldColumnWidths: Record<FieldTableKind, string[]> = {
     "w-[27%] @max-[24.5rem]/table:w-34",
     "w-[9%] @max-[24.5rem]/table:w-12",
     "w-[15%] @max-[24.5rem]/table:w-26",
-    "w-[11%] @max-[24.5rem]/table:w-12 @max-[24.5rem]/table:[&:lang(en)]:w-18",
+    "w-[11%] @max-[24.5rem]/table:w-12",
     "@max-[24.5rem]/table:w-[calc(100cqw-8.5rem)]",
   ],
   response: [
@@ -447,7 +447,7 @@ function RequiredCell({ required }: { required: boolean }) {
   const text = useApiDocsText();
   return (
     <td
-      className={cn(cellClassName, "whitespace-nowrap", required ? "font-semibold text-v2-fg" : "text-v2-fg-secondary")}
+      className={cn(cellClassName, "whitespace-nowrap @max-[24.5rem]/table:[&:lang(en)]:text-[0.625rem] @max-[24.5rem]/table:[&:lang(en)]:tracking-tight", required ? "font-semibold text-v2-fg" : "text-v2-fg-secondary")}
     >
       {required ? text.parameterTable.required : text.parameterTable.optional}
     </td>

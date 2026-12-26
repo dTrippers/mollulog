@@ -42,7 +42,7 @@ import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { HintChip } from "../../primitives/HintChip";
-import { hasVariantName, recruitmentSlotWidth, StudentSlot } from "../students/StudentSlot";
+import { hasVariantName, StudentSlot } from "../students/StudentSlot";
 import { StudentThumbList } from "../students/StudentThumbList";
 import { ContentMedia } from "./ContentMedia";
 import { ContentName, ContentNameWithIcon } from "./ContentName";
@@ -571,7 +571,7 @@ function StudentBlock({
           {showPickupUnavailableNotice ? <HintChip {...getPickupUnavailableNotice(language)} /> : null}
         </div>
       ) : null}
-      <StudentThumbList className={recruitmentSlotWidth(entries)}>
+      <StudentThumbList>
         {entries.map((entry) => (
           <li key={entry.entryKey} className="shrink-0">
             <StudentSlot

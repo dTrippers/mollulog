@@ -208,6 +208,7 @@
     "weaponStars": "{stars}-star",
     "weaponLocked": "Locked",
     "level": "Level",
+    "levelShort": "Lv.",
     "equipment": "Equipment",
     "equipmentLocked": "Requires Lv. {level}",
     "tier": "Tier",
@@ -281,6 +282,6 @@
     "reviewSummary": "Review Summary",
     "allReviews": "View all reviews",
     "history": "Usage History (JP Server)",
-    "details": "View detailed stats"
+    "details": "Details"
   }
 }

@@ -73,7 +73,7 @@ export const messages = defineMessages({
     undecided: "TBD",
     stackGuide: "See how free pulls and the Unique Recruitment Charge work",
     openGuide: "View guide",
-    analysisHint: "Check the statistics in Students before deciding whether to recruit",
+    analysisHint: "Check usage statistics before you recruit",
     pendingHint: "You can also favorite students whose data is still being prepared",
     check: "Take a look",
     close: "Close",

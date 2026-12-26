@@ -120,7 +120,7 @@ export function StudentRaidRecordList({
 
   return (
     <section className="mt-6" aria-labelledby="student-raid-records-title">
-      <div className="mb-2 flex min-h-7 flex-wrap items-center justify-between gap-2">
+      <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
         <h2 id="student-raid-records-title" className="text-base leading-[1.4] font-semibold text-v2-fg">{t.title}</h2>
         <SortControl mode="direction" direction={sortDirection} onDirectionChange={onSortDirectionChange} />
       </div>

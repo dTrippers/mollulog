@@ -734,7 +734,7 @@ export default function StudentDetail() {
 
       <div className="flex min-w-0 flex-col gap-6">
         <div>
-          <div className="mb-2 flex flex-wrap items-center justify-between gap-2">
+          <div className="mb-2 flex items-center justify-between gap-2">
             <h2 className="text-base leading-[1.4] font-semibold text-v2-fg">{t.history}</h2>
             <Link
               to={`/students/${student.uid}/statistics`}

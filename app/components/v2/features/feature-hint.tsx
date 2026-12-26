@@ -3,7 +3,7 @@ import type { RefObject } from "react";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../layout/styles";
 
-// Compact hint with one action and an optional dismiss control. It has no box and stays compact on every pointer type. The
+// One-line hint with one action and an optional dismiss control. It has no box and stays compact on every pointer type. The
 // timeline banner and the sheet tutorial both use it, and a hint without onClose has no dismiss control. The sheet's version is
 // full width, so its text takes the free space.
 export function FeatureHint({
@@ -29,14 +29,12 @@ export function FeatureHint({
     <div
       className={cn(
         "flex items-center gap-1.5 text-xs leading-4 text-v2-fg-secondary",
-        fullWidth ? "w-full" : "w-fit max-w-[40rem] [&:lang(en)]:flex-wrap",
+        fullWidth ? "w-full" : "w-fit max-w-[40rem]",
       )}
     >
       <Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-      <p className={cn("min-w-0", fullWidth ? "flex-1" : "[&:lang(en)]:flex-[1_1_10rem] [&:lang(en)]:text-pretty")}>
-        {message}
-      </p>
-      <div className={cn("ml-0.5 flex shrink-0 items-center gap-1", !fullWidth && "[&:lang(en)]:ml-auto")}>
+      <p className={cn("min-w-0", fullWidth && "flex-1")}>{message}</p>
+      <div className="ml-0.5 flex shrink-0 items-center gap-1">
         <button
           type="button"
           onClick={onAction}

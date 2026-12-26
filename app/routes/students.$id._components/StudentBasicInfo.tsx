@@ -467,7 +467,7 @@ export default function StudentBasicInfo({
         </div>
       </section>
 
-      <div className="mt-6 grid items-start gap-y-6 md:grid-cols-[repeat(auto-fit,minmax(min(100%,20.5rem),1fr))] md:gap-x-4">
+      <div className="mt-6 grid items-start gap-y-6 md:grid-cols-2 md:gap-x-4">
         <section className="flex min-w-0 flex-col">
           <SectionHeading title={t.weapon} />
           <div className="flex items-center rounded-lg bg-v2-surface px-v2-block-p py-3">
@@ -481,9 +481,9 @@ export default function StudentBasicInfo({
                 </span>
               </div>
               <div className="min-w-0">
-                <strong lang={student.catalog?.weapon.nameLang} className={`mb-1 block ${language === "en" ? "break-words" : "truncate"} text-sm leading-[1.43] font-semibold text-v2-fg`}>{student.catalog?.weapon.name}</strong>
+                <strong lang={student.catalog?.weapon.nameLang} className={`mb-1 block ${language === "en" ? "break-words hyphens-auto md:max-xl:text-xs" : "truncate"} text-sm leading-[1.43] font-semibold text-v2-fg`}>{student.catalog?.weapon.name}</strong>
                 <div className="w-[129px] max-w-full [&>label]:!gap-0 [&_label_span]:!leading-[1.43]">
-                  <RangeSlider className="!w-full" layout="stacked" label={t.level} value={resolved.weaponLevel} min={resolved.weaponStar > 0 ? 1 : 0} max={getWeaponLevelMaxByTier(resolved.tier)} disabled={resolved.weaponStar === 0} disabledAppearance="track" onChange={(value) => updateState("weaponLevel", value)} />
+                  <RangeSlider className="!w-full" layout="stacked" label={t.levelShort} accessibleLabel={t.level} value={resolved.weaponLevel} min={resolved.weaponStar > 0 ? 1 : 0} max={getWeaponLevelMaxByTier(resolved.tier)} disabled={resolved.weaponStar === 0} disabledAppearance="track" onChange={(value) => updateState("weaponLevel", value)} />
                 </div>
               </div>
             </div>
@@ -506,7 +506,7 @@ export default function StudentBasicInfo({
                 <div key={key} className="flex min-w-0 flex-col gap-1">
                   <div className="relative flex aspect-[16/9] items-center justify-center overflow-hidden rounded-md bg-v2-inset">
                     {selectedEquipment ? <img src={equipmentImageUrl(selectedEquipment.uid)} alt={selectedEquipment.name} lang={selectedEquipment.nameLang} className={`size-10 -translate-y-1 object-contain ${locked ? "opacity-40" : ""}`} /> : null}
-                    <span className="absolute bottom-1.5 left-2 text-xs leading-[1.43] text-v2-fg-secondary">{equipmentLabel}</span>
+                    <span className="absolute bottom-1.5 left-2 text-xs leading-[1.43] text-v2-fg-secondary md:max-xl:[&:lang(en)]:left-1 md:max-xl:[&:lang(en)]:text-[0.625rem] md:max-xl:[&:lang(en)]:tracking-tight">{equipmentLabel}</span>
                   </div>
                   {locked ? (
                     <p className="flex min-h-12 items-start gap-1 pt-1 text-xs leading-[1.43] text-v2-fg-tertiary"><LockClosedIcon className="mt-px size-3.5 shrink-0" aria-hidden="true" /><span className="break-keep">{t.equipmentLocked({ level: unlockLevel })}</span></p>
@@ -517,7 +517,7 @@ export default function StudentBasicInfo({
                         setSaved(false);
                         setEdits((current) => ({ ...current, [key]: value, [levelKey]: maxLevel }));
                       }} valueClassName="text-[13px]" />
-                      <RangeSlider label={t.level} accessibleLabel={t.equipmentLevel({ name: equipmentLabel })} value={resolved[levelKey]} min={1} max={selectedEquipment.maxLevel} showValue onChange={(value) => updateState(levelKey, value)} valueClassName="text-[13px]" />
+                      <RangeSlider label={t.levelShort} accessibleLabel={t.equipmentLevel({ name: equipmentLabel })} value={resolved[levelKey]} min={1} max={selectedEquipment.maxLevel} showValue onChange={(value) => updateState(levelKey, value)} valueClassName="text-[13px]" />
                     </div>
                   ) : (
                     <StudentPreparingState compact />

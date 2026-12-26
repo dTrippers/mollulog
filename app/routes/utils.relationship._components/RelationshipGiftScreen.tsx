@@ -223,7 +223,7 @@ export function RelationshipGiftScreen({
         <PageMain>
           {selectedItem ? (
             <div className="space-y-v2-block-gap">
-              <header className="flex min-w-0 flex-wrap items-center gap-3">
+              <header className="flex min-w-0 items-center gap-3">
                 <ResourceThumb
                   itemUid={selectedItem.itemUid}
                   name={selectedItem.itemName}
@@ -232,12 +232,12 @@ export function RelationshipGiftScreen({
                   size="md"
                 />
                 <h2
-                  className={`flex-1 text-lg font-semibold text-v2-fg ${language === "en" ? "min-w-min text-balance" : "min-w-0 truncate"}`}
+                  className="min-w-0 flex-1 text-lg font-semibold text-v2-fg max-sm:[&:lang(en)]:text-sm [&:lang(en)]:line-clamp-3 [&:not(:lang(en))]:truncate"
                   lang={selectedItem.itemNameLanguage}
                 >
                   {selectedItem.itemName}
                 </h2>
-                <Button onClick={onChooseAnotherGift} className="v2-stacked-only ml-auto shrink-0">
+                <Button onClick={onChooseAnotherGift} className="v2-stacked-only shrink-0">
                   {t.anotherGift}
                 </Button>
               </header>

@@ -177,7 +177,9 @@ function ListRow({
     <span
       className={cn(
         "flex shrink-0 items-center gap-2 text-xs whitespace-nowrap",
-        hasLongNotes && "lg:min-w-0 lg:flex-initial lg:overflow-hidden",
+        (hasLongNotes || language === "en") && "lg:min-w-0 lg:flex-initial lg:overflow-hidden",
+        // The English name goes first. A note that does not fit whole wraps out of the line; the period column still has the dates.
+        language === "en" && !hasLongNotes && "lg:h-4 lg:flex-wrap lg:before:h-4 lg:before:w-px",
       )}
     >
       {remaining ? (
@@ -214,7 +216,7 @@ function ListRow({
     >
       {media}
       <span className="hidden truncate text-xs text-v2-fg-tertiary lg:block">{typeLabel}</span>
-      <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-x-3 lg:[&:lang(en)]:flex-wrap">
+      <div className="min-w-0 flex-1 lg:flex lg:items-center lg:gap-3">
         {hidden ? (
           <div className="flex min-w-0 flex-wrap items-center gap-2">
             <span className="text-sm font-semibold text-v2-fg">{t.spoilerNotice}</span>
@@ -225,9 +227,8 @@ function ListRow({
         ) : (
           <p
             className={cn(
-              "min-w-0 text-sm font-semibold text-v2-fg",
-              language === "en" ? "text-pretty [overflow-wrap:anywhere]" : "truncate",
-              language === "ko" && hasLongNotes && "lg:flex-none lg:max-w-[40%]",
+              "min-w-0 truncate text-sm font-semibold text-v2-fg",
+              language === "en" ? "max-lg:whitespace-normal max-lg:line-clamp-2 lg:max-w-full lg:shrink-0" : hasLongNotes && "lg:flex-none lg:max-w-[40%]",
             )}
             title={name}
           >

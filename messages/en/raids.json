@@ -130,7 +130,7 @@
     "bestRank": "Best #{rank, number}",
     "watch": "Watch video: {title}",
     "party": "Team {number}",
-    "viewRanks": "See ranks with this comp →",
+    "viewRanks": "See ranks →",
     "noTeams": "No team details."
   }
 }

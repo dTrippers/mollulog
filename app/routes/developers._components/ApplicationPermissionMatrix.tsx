@@ -31,7 +31,7 @@ export function ApplicationPermissionMatrix({
     onChange(normalizeApiScopes(checked ? [...scopes, scope] : scopes.filter((granted) => granted !== scope)));
 
   return (
-    <fieldset className="@container space-y-2" aria-describedby={error ? errorId : undefined} aria-invalid={Boolean(error)}>
+    <fieldset className="space-y-2" aria-describedby={error ? errorId : undefined} aria-invalid={Boolean(error)}>
       <legend className="text-sm font-semibold">{t.legend}</legend>
       <table className="w-full max-w-md border-separate border-spacing-y-1 text-sm">
         <thead>
@@ -39,10 +39,10 @@ export function ApplicationPermissionMatrix({
             <th className="pb-2" scope="col">
               {t.data}
             </th>
-            <th className="w-18 pb-2 text-center @max-[24rem]:[&:lang(en)]:w-12" scope="col">
+            <th className="w-[4.5rem] pb-2 text-center" scope="col">
               {t.read}
             </th>
-            <th className="w-18 pb-2 text-center @max-[24rem]:[&:lang(en)]:w-12" scope="col">
+            <th className="w-[4.5rem] pb-2 text-center" scope="col">
               {t.write}
             </th>
           </tr>

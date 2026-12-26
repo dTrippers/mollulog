@@ -93,7 +93,7 @@ function StudentQuickPanelFrame({
             {...getV2LinkTransitionProps("forward", onNavigate)}
           >
             <IdentificationIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-            <span className="min-w-0 flex-1">{t.profile}</span>
+            <span className="min-w-0 flex-1 [&:lang(en)]:text-balance">{t.profile}</span>
             <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
           </Link>
         ) : null}

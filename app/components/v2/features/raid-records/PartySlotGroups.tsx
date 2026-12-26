@@ -11,26 +11,12 @@ export const partySlotWidthClassName = "min-w-0 sm:w-16";
 const MOBILE_ROW_SLOTS = 6;
 
 // A party's portraits under their STRIKER and SPECIAL labels.
-export function PartySlotGroups({
-  strikers,
-  specials,
-  fitNames = false,
-}: {
-  strikers: ReactNode;
-  specials: ReactNode;
-  fitNames?: boolean;
-}) {
+export function PartySlotGroups({ strikers, specials }: { strikers: ReactNode; specials: ReactNode }) {
   const strikerCount = Children.count(strikers);
   const specialCount = Children.count(specials);
   const oneRow = strikerCount + specialCount <= MOBILE_ROW_SLOTS;
   return (
-    <div
-      className={cn(
-        "flex min-w-0 flex-wrap items-start gap-x-3 gap-y-3 sm:gap-x-6",
-        // Let the captions determine when to wrap. Two specials occupy half a four-striker row.
-        fitNames && "max-sm:[&>div]:min-w-fit max-sm:[&>div:last-child]:max-w-[calc(50%-0.1875rem)]",
-      )}
-    >
+    <div className="flex min-w-0 flex-wrap items-start gap-x-3 gap-y-3 sm:gap-x-6">
       <SlotGroup label="STRIKER" count={strikerCount} oneRow={oneRow}>
         {strikers}
       </SlotGroup>

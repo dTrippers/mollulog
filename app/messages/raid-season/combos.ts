@@ -52,7 +52,7 @@ export const messages = defineMessages({
     bestRank: "Best Rank",
     rank: ({ rank }: { rank: number }) => `#${formatNumber(rank)}`,
     watch: "Watch video",
-    viewRanks: "See ranks with this comp →",
+    viewRanks: "See ranks →",
     more: "Show more",
   },
 });

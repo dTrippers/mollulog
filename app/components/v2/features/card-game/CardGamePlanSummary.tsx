@@ -50,9 +50,7 @@ export function CardGamePlanSummary({
             // biome-ignore lint/suspicious/noArrayIndexKey: a game has no identity beyond its place in the plan
             <div key={index} className="col-span-full grid grid-cols-subgrid items-center">
               <span className="text-[0.8125rem] whitespace-nowrap text-v2-fg-secondary">{label}</span>
-              <div
-                className={cn("min-w-0", language === "en" && "@max-[26rem]:col-span-full @max-[26rem]:row-start-2")}
-              >
+              <div className="min-w-0">
                 <CardGameProgressBar
                   floors={floors}
                   progress={game.progress}
@@ -64,7 +62,9 @@ export function CardGamePlanSummary({
               <span
                 className={cn(
                   "inline-flex items-center justify-end gap-1.5 text-[0.8125rem] whitespace-nowrap",
-                  language === "en" && "@max-[26rem]:col-span-2 @max-[26rem]:flex-wrap @max-[26rem]:gap-1",
+                  // The longer English status takes more lines in its column, so the bar keeps its width.
+                  language === "en" &&
+                    "@max-[26rem]:max-w-20 @max-[26rem]:flex-col @max-[26rem]:items-end @max-[26rem]:gap-0.5 @max-[26rem]:text-right @max-[26rem]:text-xs @max-[26rem]:leading-tight @max-[26rem]:whitespace-normal",
                 )}
               >
                 {game.done ? (

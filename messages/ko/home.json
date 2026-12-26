@@ -9,6 +9,16 @@
     "treasure-hunt": "보물찾기",
     "road-puzzle": "철도 연결"
   },
+  "@entryPointShortLabels": "The same names for the buttons on the home banner, where the event name needs the room. The full name stays the accessible name.",
+  "entryPointShortLabels": {
+    "shop": "상점 계산기",
+    "simulator": "모집 시뮬레이션",
+    "card-flip": "카드 뒤집기",
+    "card-game": "카드 게임",
+    "janken": "천하게일 무술대회",
+    "treasure-hunt": "보물찾기",
+    "road-puzzle": "철도 연결"
+  },
   "recruitmentKindLabels": {
     "recollect": "리콜렉트 모집",
     "encore": "앙코르 모집",

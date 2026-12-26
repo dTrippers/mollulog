@@ -563,11 +563,11 @@ export default function PlannerCalendar({
             ) : null}
 
             {dialogView === "actions" ? (
-              <section aria-labelledby="planner-add-actions" className="@container space-y-3">
+              <section aria-labelledby="planner-add-actions" className="space-y-3">
                 <h3 id="planner-add-actions" className="text-sm font-semibold">
                   {t.chooseKind}
                 </h3>
-                <div className={`grid grid-cols-2 gap-2 ${language === "en" ? "@[28rem]:grid-cols-3" : "sm:grid-cols-3"}`}>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3 sm:[&:lang(en)_button]:h-full sm:[&:lang(en)_button]:px-1 sm:[&:lang(en)_button]:text-xs sm:[&:lang(en)_button]:whitespace-normal">
                   <span data-planner-focus-key="planner-action-recruitment">
                     <Button
                       text={words.recruitment}

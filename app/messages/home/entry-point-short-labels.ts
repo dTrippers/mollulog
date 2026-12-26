@@ -1,0 +1,23 @@
+// Written by scripts/build-messages.mjs from "entryPointShortLabels" in messages/*/home.json. Do not edit.
+import { defineMessages } from "~/lib/messages";
+
+export const messages = defineMessages({
+  ko: {
+    shop: "상점 계산기",
+    simulator: "모집 시뮬레이션",
+    "card-flip": "카드 뒤집기",
+    "card-game": "카드 게임",
+    janken: "천하게일 무술대회",
+    "treasure-hunt": "보물찾기",
+    "road-puzzle": "철도 연결",
+  },
+  en: {
+    shop: "Shop",
+    simulator: "Simulator",
+    "card-flip": "Card Shop",
+    "card-game": "Card Game",
+    janken: "World Crab Martial Arts Tournament",
+    "treasure-hunt": "Treasure Hunt",
+    "road-puzzle": "Railroad Puzzle",
+  },
+});

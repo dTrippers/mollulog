@@ -518,13 +518,7 @@ const ROW_GRID = cn(
   "@min-[48rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.5rem_minmax(0,1fr)_1.5rem] @min-[48rem]:gap-x-4",
   "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.75rem_minmax(0,1fr)_auto_1.5rem]",
 );
-// Keep the seven headers aligned with their values, including “<0.1%” at the narrowest table width.
-const TIER_GRID = "grid grid-cols-7 gap-1 @max-[21rem]:gap-px @min-[48rem]:@max-[50rem]:-mx-2 @min-[48rem]:@max-[50rem]:gap-0.5";
-
-// Seven growth percentages and paired English impact results need more space than the summary.
-function needsWideRow(view: ViewKey, impactColumns: ImpactColumn[], language: SiteLanguage) {
-  return view === "growth" || (view === "impact" && impactColumns.length > 1 && language === "en");
-}
+const VIEW_CELL = "col-span-3 col-start-2 min-w-0 @min-[36rem]:col-span-1 @min-[36rem]:col-start-auto";
 
 function summaryColumnsClassName(compare: boolean, language: SiteLanguage): string {
   return cn(
@@ -563,15 +557,14 @@ function MetaTableHeader({
       aria-hidden="true"
       className={cn(
         ROW_GRID,
-        "hidden items-end border-b border-v2-divider py-2.5 text-[0.6875rem] text-v2-fg-tertiary",
-        needsWideRow(view, impactColumns, language) ? "@min-[48rem]:grid" : "@min-[36rem]:grid",
+        "hidden items-end border-b border-v2-divider py-2.5 text-[0.6875rem] text-v2-fg-tertiary @min-[36rem]:grid",
       )}
     >
       <span className="text-center">#</span>
       <span>{text.student}</span>
       <span>{entry === "own" ? text.usageOwn : entry === "assist" ? text.usageAssist : text.usage}</span>
       {view === "growth" ? (
-        <span className={TIER_GRID}>
+        <span className="grid grid-cols-7 gap-1">
           {TIER_BUCKETS.map((bucket) => (
             <span key={bucket.key} className="inline-flex items-center justify-center gap-1">
               <span className={cn("size-1.5 rounded-sm", bucket.colorClassName)} />
@@ -652,7 +645,6 @@ function StudentMetaRow({
   const studentName = student?.name || text.unknownStudent;
   const myBucket = myTier !== null ? tierBucketOf(myTier) : null;
 
-  const wideRow = needsWideRow(view, impactColumns, language);
   let viewCell: React.ReactNode;
   if (view === "growth") {
     viewCell = <TierHeatCells usage={row.usage} myBucket={myBucket} />;
@@ -669,7 +661,7 @@ function StudentMetaRow({
               : row.impact;
           return (
             <span key={column.key} className="flex min-w-0 flex-col">
-              <span className={cn("text-xs text-v2-fg-tertiary", wideRow ? "@min-[48rem]:sr-only" : "@min-[36rem]:sr-only")}>
+              <span className="text-xs text-v2-fg-tertiary @min-[36rem]:sr-only">
                 {impactColumnLabel(column, language)}
               </span>
               {compareDifficulties && !byDifficulty && !byDifficultyError ? (
@@ -754,17 +746,7 @@ function StudentMetaRow({
           </span>
         </span>
         <UsageCell ratio={row.ratio} usage={row.usage} sampleSize={sampleSize} entry={entry} />
-        <span
-          className={cn(
-            "col-span-3 col-start-2 min-w-0",
-            view === "growth" && "@max-[23rem]:col-span-full @max-[21rem]:-mx-3",
-            wideRow
-              ? "@min-[36rem]:col-span-4 @min-[48rem]:col-span-1 @min-[48rem]:col-start-auto"
-              : "@min-[36rem]:col-span-1 @min-[36rem]:col-start-auto",
-          )}
-        >
-          {viewCell}
-        </span>
+        <span className={VIEW_CELL}>{viewCell}</span>
         <span className="hidden justify-end @min-[60rem]:flex">
           <Link to={includePath} state={linkState} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
             {text.teamsWithStudent}
@@ -1015,7 +997,7 @@ function TierHeatCells({ usage, myBucket }: { usage: RangeStatsStudentUsage; myB
   const shares = tierShares(usage);
   const max = Math.max(0.0001, ...shares.map((item) => item.share));
   return (
-    <span className={TIER_GRID}>
+    <span className="grid grid-cols-7 gap-1">
       {shares.map((item) => (
         <span
           key={item.bucket.key}

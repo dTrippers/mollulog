@@ -210,6 +210,7 @@
     "weaponStars": "{stars}성",
     "weaponLocked": "미개방",
     "level": "레벨",
+    "levelShort": "레벨",
     "equipment": "장비",
     "equipmentLocked": "학생 Lv.{level} 필요",
     "tier": "티어",

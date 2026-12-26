@@ -31,6 +31,7 @@
     "expand": "Expand {title}",
     "studentCount": "{count, plural, one {1 student} other {{count} students}}",
     "refill": "Reload from Recruited Students",
+    "refillShort": "Reload",
     "remove": "Delete {title}",
     "assist": "Assist",
     "empty": "Empty",

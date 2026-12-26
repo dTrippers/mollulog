@@ -166,12 +166,9 @@ const connectionToolsFor = (language: SiteLanguage) => {
     {
       ...t.dashboard,
       Icon: ChartBarIcon,
-      // Keep the wider English badge clear of the center glyph even at the 26rem switch.
-      x: language === "en" ? 72 : 76,
-      y: language === "en" ? 22 : 36,
-      positionClassName: language === "en"
-        ? "@min-[26rem]:left-[72%] @min-[26rem]:top-[22%]"
-        : "@min-[26rem]:left-[76%] @min-[26rem]:top-[36%]",
+      x: 76,
+      y: 36,
+      positionClassName: "@min-[26rem]:left-[76%] @min-[26rem]:top-[36%]",
     },
     {
       ...t.sharedTool,
