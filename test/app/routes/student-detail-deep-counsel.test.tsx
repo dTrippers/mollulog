@@ -171,7 +171,12 @@ function statsCardValue(name: string): string {
   const card = screen.getByRole("heading", { name: "능력치" }).parentElement?.parentElement as HTMLElement;
   return within(card).getByText(name, { selector: "dt" }).nextElementSibling?.textContent ?? "";
 }
-/** The value cell of a stat of the totals. */
+const cumulativeSwitch = (root: HTMLElement) => within(root).getByRole("switch", { name: "누적" });
+const statNames = (root: HTMLElement) =>
+  within(root)
+    .getAllByText(/./, { selector: "dt" })
+    .map((term) => term.textContent);
+/** The value cell of a stat of the section. */
 function totalCell(root: HTMLElement, name: string): HTMLElement {
   return within(root).getByText(name, { selector: "dt" }).nextElementSibling as HTMLElement;
 }
@@ -181,48 +186,49 @@ const cardNames = (list: HTMLElement) =>
     .map((button) => button.getAttribute("aria-label"));
 
 describe("the 심층상담 section of the student page", () => {
-  it("opens at step 0 with every stat and material of the student at 0", async () => {
+  it("opens at step 0 with the first step, as a skill's materials do at level 1", async () => {
     renderPage();
     const root = await section();
 
     expect((await slider()).getAttribute("aria-valuetext")).toBe("0단계");
-    expect((await slider() as HTMLInputElement).value).toBe("0");
-    expect(cardNames(within(root).getByRole("list", { name: "0단계까지 합계 비용" }))).toEqual([
-      "고민 쪽지 0개 이름 표시",
-      "크레딧 포인트 0개 이름 표시",
+    expect(within(root).getByText("0 → 1단계")).toBeTruthy();
+    expect(cumulativeSwitch(root).getAttribute("aria-checked")).toBe("false");
+    expect(cardNames(within(root).getByRole("list", { name: "0 → 1단계 비용" }))).toEqual([
+      "고민 쪽지 1개 이름 표시",
+      "크레딧 포인트 1,000개 이름 표시",
     ]);
-    expect(
-      within(root)
-        .getAllByText(/./, { selector: "dt" })
-        .map((term) => term.textContent),
-    ).toEqual(["최대 체력", "공격력", "시가전 지형전투력"]);
-    expect(totalCell(root, "최대 체력").textContent).toBe("+0");
-    expect(totalCell(root, "시가전 지형전투력").textContent).toBe("+0%");
+    expect(statNames(root)).toEqual(["최대 체력"]);
+    expect(totalCell(root, "최대 체력").textContent).toBe("+1");
   });
 
-  it("shows only the total up to the chosen step, and a stat that has not started as 0", async () => {
+  it("shows either the step into the chosen one or, with 누적, all from the start, never both", async () => {
     renderPage();
     const root = await section();
 
     await setStep(22);
-
     expect((await slider()).getAttribute("aria-valuetext")).toBe("22단계");
-    expect(within(root).getAllByRole("list")).toHaveLength(1);
-    expect(cardNames(within(root).getByRole("list", { name: "22단계까지 합계 비용" }))).toEqual([
+    expect(within(root).getAllByRole("list").map((list) => list.getAttribute("aria-label"))).toEqual(["21 → 22단계 비용"]);
+    expect(totalCell(root, "최대 체력").textContent).toBe("+22");
+    expect(statNames(root)).toEqual(["최대 체력"]);
+
+    fireEvent.click(cumulativeSwitch(root));
+    expect(within(root).getAllByRole("list").map((list) => list.getAttribute("aria-label"))).toEqual(["0 → 22단계 비용"]);
+    expect(cardNames(within(root).getByRole("list", { name: "0 → 22단계 비용" }))).toEqual([
       "고민 쪽지 253개 이름 표시",
       "크레딧 포인트 253,000개 이름 표시",
     ]);
     expect(totalCell(root, "최대 체력").textContent).toBe("+253");
-    // 시가전 지형전투력 starts at step 15, so it has started by 22: 4.86 %.
     expect(totalCell(root, "시가전 지형전투력").textContent).toBe("+4.86%");
 
+    // 시가전 지형전투력 starts at step 15.
     await setStep(10);
-    expect(totalCell(root, "시가전 지형전투력").textContent).toBe("+0%");
+    expect(statNames(root)).toEqual(["최대 체력", "공격력"]);
   });
 
   it("shows a percentage beside an amount as small secondary text, and alone as the value", async () => {
     renderPage();
     const root = await section();
+    fireEvent.click(cumulativeSwitch(root));
 
     // Only the percentage has started: it is the value.
     await setStep(2);
@@ -267,8 +273,9 @@ describe("the 심층상담 section of the student page", () => {
     expect(within(root).getByText("잠김")).toBeTruthy();
     await setStep(45);
     expect(within(root).queryByText("잠김")).toBeNull();
-    // It is not part of the total.
-    expect(cardNames(within(root).getByRole("list", { name: "45단계까지 합계 비용" }))).not.toContain(
+    // It is not part of the steps' cost.
+    fireEvent.click(cumulativeSwitch(root));
+    expect(cardNames(within(root).getByRole("list", { name: "0 → 45단계 비용" }))).not.toContain(
       "시로코 엘레프 120개 이름 표시",
     );
   });
@@ -301,10 +308,11 @@ describe("the 심층상담 section of the student page", () => {
     expect(JSON.stringify({ ...localStorage })).not.toMatch(/22/);
   });
 
-  it("starts at step 0 again on another student", async () => {
+  it("starts at step 0 without 누적 again on another student", async () => {
     const router = renderPage();
     await section();
     await setStep(22);
+    fireEvent.click(cumulativeSwitch(await section()));
     expect(((await slider()) as HTMLInputElement).value).toBe("22");
 
     await act(async () => {
@@ -313,6 +321,7 @@ describe("the 심층상담 section of the student page", () => {
     await waitFor(() => expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("other", "ko"));
 
     await waitFor(async () => expect(((await slider()) as HTMLInputElement).value).toBe("0"));
+    expect(cumulativeSwitch(await section()).getAttribute("aria-checked")).toBe("false");
     expect(statsCardValue("최대 체력")).toBe("1,000");
   });
 

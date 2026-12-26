@@ -544,6 +544,7 @@ export default function StudentBasicInfo({
         <section className="mt-6">
           <SectionHeading title={t.deepCounsel} titleLang={language === "en" ? "ja" : undefined} />
           <StudentDeepCounselSection
+            key={student.uid}
             read={deepCounsel}
             step={deepCounselStep}
             onStepChange={(step) => setDeepCounselView({ studentUid: student.uid, step })}

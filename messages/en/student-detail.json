@@ -252,10 +252,10 @@
     "sliderName": "Step",
     "step": "Step",
     "stepValue": "Step {step}",
-    "totalThrough": "Total through Step {step}",
+    "range": "Step {from} → {to}",
     "exUnlock": "EX Skill Lv. {level}",
     "exLocked": "Locked",
-    "totalCost": "Total cost through Step {step}",
+    "rangeCost": "{range} cost",
     "exCost": "EX Skill Lv. {level} unlock cost",
     "failed": "Couldn't load this section.",
     "stats": {

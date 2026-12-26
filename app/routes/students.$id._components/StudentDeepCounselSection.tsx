@@ -1,31 +1,31 @@
 import { LockClosedIcon } from "@heroicons/react/24/outline";
-import { useMemo } from "react";
+import { useId, useMemo, useState } from "react";
 import { ResourceThumb } from "~/components/v2/features/resources/ResourceThumb";
 import { RangeSlider } from "~/components/v2/primitives/RangeSlider";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { Switch } from "~/components/v2/primitives/Switch";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   type DeepCounselCostEntry,
   type DeepCounselEffect,
-  type DeepCounselStatRow,
+  type DeepCounselStatGain,
   deepCounselDisplayValue,
   deepCounselMaxStep,
-  deepCounselStatKey,
-  deepCounselStatRows,
-  deepCounselTotals,
+  selectDeepCounselRange,
   type StudentDeepCounsel,
   type StudentDeepCounselRead,
 } from "~/domain/student-deep-counsel";
 import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { messages as studentMessages } from "~/messages/student-detail/student-basic-info";
 import { messages } from "~/messages/student-detail/student-deep-counsel";
 
 // The section's own width decides the layout, not the screen's (the page puts it in a column of 48rem at most), so the
 // phone layout is the `@max-[559px]/deep-counsel` variant. Tailwind reads whole class names, so each is written out.
 
 /**
- * The body of the 심층상담 section: the slider of steps, what the steps up to the chosen one add and cost together, and
- * the EX skill unlock. The chosen step is the page's view state, never part of what is saved. Nothing is drawn for a
+ * The body of the 심층상담 section: the slider of steps, what the step into the chosen one adds and costs or, with
+ * 누적 as in the skill materials, all of them from the start, and the EX skill unlock. The chosen step is the page's view state, never part of what is saved. Nothing is drawn for a
  * student without a tree; a failed read is a notice in the section's place.
  */
 export function StudentDeepCounselSection({
@@ -61,13 +61,10 @@ function DeepCounselCard({
   const language = useSiteLanguage();
   const t = messages[language];
   const maxStep = deepCounselMaxStep(deepCounsel);
-  const rows = useMemo(() => deepCounselStatRows(deepCounsel), [deepCounsel]);
-  const totals = useMemo(() => deepCounselTotals(deepCounsel, step), [deepCounsel, step]);
-  // Every material the student ever needs keeps its card, at 0 until a step costs it, so nothing moves during a drag.
-  const cost = useMemo(() => {
-    const amounts = new Map(totals.cost.map((entry) => [costKey(entry), entry.amount]));
-    return deepCounselTotals(deepCounsel, maxStep).cost.map((entry) => ({ ...entry, amount: amounts.get(costKey(entry)) ?? 0 }));
-  }, [deepCounsel, maxStep, totals]);
+  const [cumulative, setCumulative] = useState(false);
+  const switchId = useId();
+  const view = useMemo(() => selectDeepCounselRange(deepCounsel, step, cumulative), [deepCounsel, step, cumulative]);
+  const range = t.range({ from: view.fromStep, to: view.toStep });
   const unlock = deepCounsel.exSkillUnlock;
   const unlockOpen = step >= maxStep;
 
@@ -85,72 +82,67 @@ function DeepCounselCard({
           aria-valuetext={t.stepValue({ step })}
         />
 
+        {/* The line of the skill materials panel: the range, its cards (below it on a phone) and 누적. */}
+        <div className="mt-3 flex items-start gap-x-3 gap-y-1.5 @max-[559px]/deep-counsel:flex-wrap @max-[559px]/deep-counsel:items-center">
+          <span className="text-xs leading-8 whitespace-nowrap text-v2-fg-tertiary tabular-nums @max-[559px]/deep-counsel:leading-[1.43]">{range}</span>
+          <div className="min-w-0 flex-1 @max-[559px]/deep-counsel:order-last @max-[559px]/deep-counsel:basis-full">
+            <CostCards label={t.rangeCost({ range })} entries={view.cost} />
+          </div>
+          <div className="ml-auto flex shrink-0">
+            <Switch
+              id={switchId}
+              label={studentMessages[language].cumulative}
+              size="sm"
+              layout="inline"
+              checked={cumulative}
+              onCheckedChange={setCumulative}
+            />
+          </div>
+        </div>
+
         <dl
-          aria-label={t.totalThrough({ step })}
-          className="mt-4 mb-0 grid grid-cols-4 gap-3 @max-[559px]/deep-counsel:grid-cols-2 @max-[559px]/deep-counsel:gap-y-[10px]"
+          aria-label={range}
+          className="mt-3 mb-0 grid grid-cols-4 gap-3 @max-[559px]/deep-counsel:grid-cols-2 @max-[559px]/deep-counsel:gap-y-[10px]"
         >
-          {rows.map((row) => (
-            <StatCell key={row.stat} row={row} effects={totals.effects} language={language} />
+          {view.gains.map((gain) => (
+            <StatCell key={gain.stat} gain={gain} language={language} />
           ))}
         </dl>
 
-        <div className="mt-4 flex flex-wrap items-center justify-between gap-x-4 gap-y-3">
-          <CostCards label={t.totalCost({ step })} entries={cost} />
-          {unlock ? (
-            <div className="flex items-center gap-2">
-              <span className="flex items-center gap-1 text-xs leading-[1.43] whitespace-nowrap text-v2-fg-tertiary">
-                {unlockOpen ? null : (
-                  <>
-                    <LockClosedIcon className="size-3.5 shrink-0" aria-hidden="true" />
-                    <span className="sr-only">{t.exLocked}</span>
-                  </>
-                )}
-                <span>{t.exUnlock({ level: EX_SKILL_MAX_LEVEL })}</span>
-              </span>
-              <CostCards label={t.exCost({ level: EX_SKILL_MAX_LEVEL })} entries={unlock.cost} />
-            </div>
-          ) : null}
-        </div>
+        {unlock ? (
+          <div className="mt-4 flex items-center gap-2">
+            <span className="flex items-center gap-1 text-xs leading-[1.43] whitespace-nowrap text-v2-fg-tertiary">
+              {unlockOpen ? null : (
+                <>
+                  <LockClosedIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                  <span className="sr-only">{t.exLocked}</span>
+                </>
+              )}
+              <span>{t.exUnlock({ level: EX_SKILL_MAX_LEVEL })}</span>
+            </span>
+            <CostCards label={t.exCost({ level: EX_SKILL_MAX_LEVEL })} entries={unlock.cost} />
+          </div>
+        ) : null}
       </div>
     </div>
   );
 }
 
-/** One stat of the totals, in each unit it has started in, or a dimmed 0. */
-function StatCell({
-  row,
-  effects,
-  language,
-}: {
-  row: DeepCounselStatRow;
-  effects: readonly DeepCounselEffect[];
-  language: SiteLanguage;
-}) {
-  const t = messages[language];
-  const started = row.units.flatMap((unit) => {
-    const effect = effects.find((candidate) => candidate.stat === row.stat && candidate.unit === unit);
-    return effect ? [effect] : [];
-  });
-  // A percentage beside a plain amount is secondary text; one that stands alone is the value.
-  const both = started.length === 2;
+/** One stat the range adds. A percentage beside a plain amount is secondary text; one that stands alone is the value. */
+function StatCell({ gain, language }: { gain: DeepCounselStatGain; language: SiteLanguage }) {
+  const both = gain.effects.length === 2;
   return (
     <div className="row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0">
-      <dt className="text-xs leading-[1.43] [overflow-wrap:anywhere] text-v2-fg-tertiary">{t.stats[row.key]}</dt>
-      <dd
-        className="m-0 flex min-h-[25.2px] min-w-0 items-baseline gap-x-1.5 text-lg leading-[1.4] font-semibold whitespace-nowrap text-v2-fg tabular-nums @max-[559px]/deep-counsel:min-h-[22.4px] @max-[559px]/deep-counsel:text-base"
-      >
-        {started.length > 0 ? (
-          started.map((effect) => (
-            <span
-              key={effect.unit}
-              className={both && effect.unit === "percent" ? "text-xs font-normal text-v2-fg-tertiary" : undefined}
-            >
-              {formatEffect(effect, language)}
-            </span>
-          ))
-        ) : (
-          <span className="text-v2-fg-tertiary">{formatEffect({ unit: row.units[0], raw: 0 }, language)}</span>
-        )}
+      <dt className="text-xs leading-[1.43] [overflow-wrap:anywhere] text-v2-fg-tertiary">{messages[language].stats[gain.key]}</dt>
+      <dd className="m-0 flex min-w-0 items-baseline gap-x-1.5 text-lg leading-[1.4] font-semibold whitespace-nowrap text-v2-fg tabular-nums @max-[559px]/deep-counsel:text-base">
+        {gain.effects.map((effect) => (
+          <span
+            key={effect.unit}
+            className={both && effect.unit === "percent" ? "text-xs font-normal text-v2-fg-tertiary" : undefined}
+          >
+            {formatEffect(effect, language)}
+          </span>
+        ))}
       </dd>
     </div>
   );
@@ -163,14 +155,12 @@ function formatEffect({ unit, raw }: Pick<DeepCounselEffect, "unit" | "raw">, la
   return `+${value}${unit === "percent" ? "%" : ""}`;
 }
 
-const costKey = ({ resourceType, uid }: DeepCounselCostEntry) => `${resourceType}:${uid}`;
-
 /** A cost, as the cards of the skill materials: the name and the exact count open from each card. */
 function CostCards({ label, entries }: { label: string; entries: readonly DeepCounselCostEntry[] }) {
   return (
     <ul aria-label={label} className="m-0 flex min-w-0 flex-wrap gap-2 p-0">
       {entries.map((entry) => (
-        <li key={costKey(entry)} className={`flex ${entry.amount === 0 ? "opacity-50" : ""}`}>
+        <li key={`${entry.resourceType}:${entry.uid}`} className="flex">
           <ResourceThumb
             itemUid={entry.uid}
             resourceType={entry.resourceType}

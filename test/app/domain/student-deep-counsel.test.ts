@@ -5,9 +5,9 @@ import {
   deepCounselDisplayValue,
   deepCounselMaxStep,
   deepCounselModifiersUpTo,
-  deepCounselStatRows,
-  deepCounselTotals,
+  deepCounselStatOrder,
   deepCounselUnit,
+  selectDeepCounselRange,
 } from "~/domain/student-deep-counsel";
 import { ResourceTypeEnum, StudentCatalogStat, StudentCatalogStatModifierKind } from "~/graphql/graphql";
 
@@ -54,8 +54,7 @@ describe("deep counsel totals", () => {
     expect(deepCounselMaxStep(build({ steps: [step(1, [])], exSkillUnlock: null }))).toBe(1);
   });
 
-  it("adds nothing at step 0", () => {
-    expect(deepCounselTotals(deepCounsel, 0)).toEqual({ effects: [], cost: [] });
+  it("adds nothing to the stat calculation at step 0", () => {
     expect(deepCounselModifiersUpTo(deepCounsel, 0)).toEqual([]);
   });
 
@@ -63,13 +62,36 @@ describe("deep counsel totals", () => {
     [1, 1, 1],
     [22, 253, 253],
     [45, 1035, 1035],
-  ])("sums the steps up to %i", (upTo, hp, notes) => {
-    const totals = deepCounselTotals(deepCounsel, upTo);
-    expect(totals.effects).toEqual([{ stat: StudentCatalogStat.MaxHp, unit: "amount", raw: hp }]);
-    expect(totals.cost.map(({ uid, amount }) => [uid, amount])).toEqual([
+  ])("sums the steps from the start to %i with 누적", (upTo, hp, notes) => {
+    const view = selectDeepCounselRange(deepCounsel, upTo, true);
+    expect(view).toMatchObject({ fromStep: 0, toStep: upTo });
+    expect(view.gains).toEqual([
+      {
+        stat: StudentCatalogStat.MaxHp,
+        key: "maxHp",
+        effects: [{ stat: StudentCatalogStat.MaxHp, unit: "amount", raw: hp }],
+      },
+    ]);
+    expect(view.cost.map(({ uid, amount }) => [uid, amount])).toEqual([
       ["n1", notes],
       ["1", hp * 1000],
     ]);
+  });
+
+  it.each([
+    [0, 0, 1, 1],
+    [1, 0, 1, 1],
+    [22, 21, 22, 22],
+    [45, 44, 45, 45],
+  ])("gives only the step into %i without 누적, and the first one at 0", (chosen, fromStep, toStep, hp) => {
+    const view = selectDeepCounselRange(deepCounsel, chosen, false);
+    expect(view).toMatchObject({ fromStep, toStep });
+    expect(view.gains.map(({ effects }) => effects.map(({ raw }) => raw))).toEqual([[hp]]);
+    expect(view.cost.map(({ amount }) => amount)).toEqual([hp, hp * 1000]);
+  });
+
+  it("gives the first step at 0 with 누적 too", () => {
+    expect(selectDeepCounselRange(deepCounsel, 0, true)).toEqual(selectDeepCounselRange(deepCounsel, 0, false));
   });
 
   it("gives the stored modifiers of the steps taken, for the stat calculation", () => {
@@ -127,7 +149,7 @@ describe("deep counsel units", () => {
   });
 });
 
-describe("deep counsel stat order and first steps", () => {
+describe("deep counsel stat order", () => {
   const deepCounsel = build({
     steps: [
       step(1, [{ stat: StudentCatalogStat.AddStreetTerrainFactor, kind: Base, value: 100 }]),
@@ -143,7 +165,7 @@ describe("deep counsel stat order and first steps", () => {
   });
 
   it("puts 최대 체력, 공격력, 방어력 and 치유력 first, then the others by their first step", () => {
-    expect(deepCounselStatRows(deepCounsel).map(({ stat: name }) => name)).toEqual([
+    expect(deepCounselStatOrder(deepCounsel)).toEqual([
       StudentCatalogStat.MaxHp,
       StudentCatalogStat.AttackPower,
       StudentCatalogStat.HealPower,
@@ -152,23 +174,23 @@ describe("deep counsel stat order and first steps", () => {
     ]);
   });
 
-  it("lists a stat's units, the plain amount before the percentage", () => {
-    const attack = deepCounselStatRows(deepCounsel).find(({ stat: name }) => name === StudentCatalogStat.AttackPower);
-    expect(attack?.units).toEqual(["amount", "percent"]);
-  });
-
-  it("sums a stat's amount and percentage apart", () => {
-    expect(deepCounselTotals(deepCounsel, 4).effects).toEqual(
-      expect.arrayContaining([
-        { stat: StudentCatalogStat.AttackPower, unit: "percent", raw: 29 },
-        { stat: StudentCatalogStat.AttackPower, unit: "amount", raw: 10 },
-      ]),
-    );
+  it("sums a stat's amount and percentage apart, the amount first, and lists only the stats of the range", () => {
+    const { gains } = selectDeepCounselRange(deepCounsel, 4, true);
+    expect(gains.map(({ stat: name }) => name)).toEqual([
+      StudentCatalogStat.AttackPower,
+      StudentCatalogStat.HealPower,
+      StudentCatalogStat.AddStreetTerrainFactor,
+      StudentCatalogStat.EnhanceExDamageRate,
+    ]);
+    expect(gains[0].effects).toEqual([
+      { stat: StudentCatalogStat.AttackPower, unit: "amount", raw: 10 },
+      { stat: StudentCatalogStat.AttackPower, unit: "percent", raw: 29 },
+    ]);
   });
 });
 
 describe("deep counsel costs", () => {
-  it("orders items from the lowest rarity up, then the currencies, in a step and in a total", () => {
+  it("orders items from the highest rarity, then the currencies, in a step and in a total", () => {
     const deepCounsel = build({
       steps: [
         step(
@@ -184,10 +206,10 @@ describe("deep counsel costs", () => {
       ],
       exSkillUnlock: null,
     });
-    expect(deepCounsel.steps[0].cost.map(({ uid }) => uid)).toEqual(["n1", "d1", "1"]);
-    expect(deepCounselTotals(deepCounsel, 2).cost.map(({ uid, amount }) => [uid, amount])).toEqual([
-      ["n1", 6],
+    expect(deepCounsel.steps[0].cost.map(({ uid }) => uid)).toEqual(["d1", "n1", "1"]);
+    expect(selectDeepCounselRange(deepCounsel, 2, true).cost.map(({ uid, amount }) => [uid, amount])).toEqual([
       ["d1", 3],
+      ["n1", 6],
       ["1", 1200],
     ]);
   });
@@ -209,7 +231,7 @@ describe("deep counsel costs", () => {
       ["n1", 120],
       ["1", 5_000_000],
     ]);
-    expect(deepCounselTotals(deepCounsel, 1).cost.map(({ amount }) => amount)).toEqual([1, 1000]);
+    expect(selectDeepCounselRange(deepCounsel, 1, true).cost.map(({ amount }) => amount)).toEqual([1, 1000]);
   });
 });
 

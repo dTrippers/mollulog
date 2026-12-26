@@ -184,12 +184,12 @@ function buildCost(cost: DeepCounselRawCost, language: SiteLanguage): DeepCounse
   ]);
 }
 
-/** Items from the lowest rarity up, then the currencies. */
+/** Items from the highest rarity, as the skill materials, then the currencies. */
 function sortCost(entries: DeepCounselCostEntry[]): DeepCounselCostEntry[] {
   return [...entries].sort(
     (a, b) =>
       Number(a.resourceType === ResourceTypeEnum.Currency) - Number(b.resourceType === ResourceTypeEnum.Currency) ||
-      (a.rarity ?? 0) - (b.rarity ?? 0) ||
+      (b.rarity ?? 0) - (a.rarity ?? 0) ||
       a.uid.localeCompare(b.uid, "en", { numeric: true }),
   );
 }
@@ -199,55 +199,47 @@ export function deepCounselMaxStep(deepCounsel: StudentDeepCounsel): number {
   return deepCounsel.steps.length;
 }
 
-/** One stat the tree ever adds, with the units it adds it in. */
-export type DeepCounselStatRow = {
-  stat: StudentCatalogStat;
-  key: DeepCounselStatKey;
-  /** The plain amount before the percentage. */
-  units: DeepCounselUnit[];
-};
-
 /**
  * Every stat the student ever gains: 최대 체력, 공격력, 방어력 and 치유력 in the 능력치 card's order, then the others by
  * the step they first appear in.
  */
-export function deepCounselStatRows(deepCounsel: StudentDeepCounsel): DeepCounselStatRow[] {
-  const rows = new Map<StudentCatalogStat, Set<DeepCounselUnit>>();
-  for (const { modifiers } of deepCounsel.steps) {
-    for (const modifier of modifiers) {
-      const units = rows.get(modifier.stat) ?? new Set<DeepCounselUnit>();
-      units.add(deepCounselUnit(modifier));
-      rows.set(modifier.stat, units);
-    }
-  }
-  const primaryRank = (stat: StudentCatalogStat) => {
-    const index = PRIMARY_STATS.indexOf(stat);
-    return index === -1 ? PRIMARY_STATS.length : index;
-  };
-  return [...rows.entries()]
-    .map(([stat, units], appearance) => ({ stat, units, appearance }))
-    .sort((a, b) => primaryRank(a.stat) - primaryRank(b.stat) || a.appearance - b.appearance)
-    .map(({ stat, units }) => ({
-      stat,
-      key: deepCounselStatKey(stat),
-      units: (["amount", "percent"] as const).filter((unit) => units.has(unit)),
-    }));
+export function deepCounselStatOrder(deepCounsel: StudentDeepCounsel): StudentCatalogStat[] {
+  const stats = [...new Set(deepCounsel.steps.flatMap(({ modifiers }) => modifiers.map(({ stat }) => stat)))];
+  return [...PRIMARY_STATS.filter((stat) => stats.includes(stat)), ...stats.filter((stat) => !PRIMARY_STATS.includes(stat))];
 }
 
-/** What the steps up to and including `step` add, and cost together. At step 0, nothing. */
-export function deepCounselTotals(
-  deepCounsel: StudentDeepCounsel,
-  step: number,
-): { effects: DeepCounselEffect[]; cost: DeepCounselCostEntry[] } {
-  const taken = deepCounsel.steps.filter((candidate) => candidate.step <= step);
+/** One stat gained in a range of steps: the plain amount before the percentage. */
+export type DeepCounselStatGain = { stat: StudentCatalogStat; key: DeepCounselStatKey; effects: DeepCounselEffect[] };
+
+export type DeepCounselRangeView = {
+  fromStep: number;
+  toStep: number;
+  /** Only the stats the range adds, in the order of `deepCounselStatOrder`. */
+  gains: DeepCounselStatGain[];
+  cost: DeepCounselCostEntry[];
+};
+
+/**
+ * What the screen shows for the chosen step, as `selectSkillMaterials` does for a skill level: the one step into it (at
+ * step 0, the first one), or with 누적 all the steps from the start.
+ */
+export function selectDeepCounselRange(deepCounsel: StudentDeepCounsel, step: number, cumulative: boolean): DeepCounselRangeView {
+  const toStep = Math.max(step, 1);
+  const fromStep = cumulative ? 0 : toStep - 1;
+  const taken = deepCounsel.steps.filter((candidate) => candidate.step > fromStep && candidate.step <= toStep);
   const cost = new Map<string, DeepCounselCostEntry>();
-  for (const { cost: stepCost } of taken) {
-    for (const entry of stepCost) {
-      const key = `${entry.resourceType}:${entry.uid}`;
-      cost.set(key, { ...entry, amount: entry.amount + (cost.get(key)?.amount ?? 0) });
-    }
+  for (const entry of taken.flatMap((candidate) => candidate.cost)) {
+    const key = `${entry.resourceType}:${entry.uid}`;
+    cost.set(key, { ...entry, amount: entry.amount + (cost.get(key)?.amount ?? 0) });
   }
-  return { effects: sumEffects(taken.flatMap((candidate) => candidate.modifiers)), cost: sortCost([...cost.values()]) };
+  const effects = sumEffects(taken.flatMap((candidate) => candidate.modifiers));
+  const gains = deepCounselStatOrder(deepCounsel).flatMap((stat) => {
+    const own = (["amount", "percent"] as const).flatMap((unit) =>
+      effects.filter((effect) => effect.stat === stat && effect.unit === unit),
+    );
+    return own.length > 0 ? [{ stat, key: deepCounselStatKey(stat), effects: own }] : [];
+  });
+  return { fromStep, toStep, gains, cost: sortCost([...cost.values()]) };
 }
 
 function sumEffects(modifiers: readonly DeepCounselModifier[]): DeepCounselEffect[] {

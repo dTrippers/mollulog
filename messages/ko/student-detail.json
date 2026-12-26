@@ -254,10 +254,10 @@
     "sliderName": "심층상담 단계",
     "step": "단계",
     "stepValue": "{step}단계",
-    "totalThrough": "{step}단계까지 합계",
+    "range": "{from} → {to}단계",
     "exUnlock": "EX 스킬 Lv.{level}",
     "exLocked": "잠김",
-    "totalCost": "{step}단계까지 합계 비용",
+    "rangeCost": "{range} 비용",
     "exCost": "EX 스킬 Lv.{level} 개방 비용",
     "failed": "심층상담 정보를 불러오지 못했어요.",
     "stats": {
