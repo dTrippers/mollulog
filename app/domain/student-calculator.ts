@@ -103,7 +103,7 @@ export type SelectedStudentSkill = StudentCalculatorSource["skills"][number] & {
   selectedLevel: number;
 };
 
-type StatModifier = {
+export type StatModifier = {
   stat: StudentCatalogStat;
   kind: StudentCatalogStatModifierKind;
   value: number;
@@ -164,6 +164,8 @@ export function calculateStudentStats(
   input: StudentCalculatorState,
   relatedFavorStates: readonly RelatedStudentFavorState[] = [],
   includeSkillEffects = false,
+  /** What the 심층상담 steps Sensei chose add, as the client stores them. */
+  deepCounselModifiers: readonly StatModifier[] = [],
 ): StudentCalculatedStat[] {
   if (!student.catalog) return [];
 
@@ -282,6 +284,8 @@ export function calculateStudentStats(
         .flatMap((stage) => stage.modifiers),
     );
   }
+
+  applyModifiers(stats, coefficientRates, deepCounselModifiers);
 
   if (includeSkillEffects) {
     const permanentSkillModifiers = selectStudentSkills(student, input).flatMap((skill) =>

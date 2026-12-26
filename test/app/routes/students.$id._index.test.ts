@@ -56,6 +56,7 @@ const mockGetTimelineContentsByUids = jest.fn<
 const mockGetStudentRecruitmentGroupUids = jest.fn<(env: Env, studentUid: string) => Promise<string[]>>(async () => []);
 const mockGetStudentSkillStepMaterials =
   jest.fn<(env: Env, studentUid: string, exSkillMaxLevel: number | null) => Promise<unknown>>();
+const mockGetStudentDeepCounsel = jest.fn<(uid: string, language: string) => Promise<unknown>>();
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockGetEventContentsList = jest.fn<(env: Env) => Promise<unknown[]>>(async () => []);
 
@@ -120,6 +121,8 @@ jest.mock("~/models/growth-resource", () => ({
   getStudentSkillStepMaterials: mockGetStudentSkillStepMaterials,
 }));
 
+jest.mock("~/models/student-deep-counsel", () => ({ getStudentDeepCounsel: mockGetStudentDeepCounsel }));
+
 const mockGetEnglishStudentDetailTexts = jest.fn<() => Promise<unknown>>();
 jest.mock("~/models/student-english.server", () => ({
   getEnglishStudentDetailTexts: mockGetEnglishStudentDetailTexts,
@@ -182,6 +185,7 @@ beforeEach(() => {
   mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([]);
   mockGetRowsListingStudent.mockResolvedValue([]);
   mockGetStudentSkillStepMaterials.mockResolvedValue({});
+  mockGetStudentDeepCounsel.mockResolvedValue(null);
   mockGetStudentDetailContent.mockResolvedValue({
     publishedSummary: null,
     publishedSummaryError: null,
@@ -637,6 +641,43 @@ describe("student detail loader skill materials", () => {
   });
 });
 
+describe("student detail loader deep counsel", () => {
+  const deepCounsel = { steps: [{ step: 1, modifiers: [], cost: [] }], exSkillUnlock: null };
+
+  it("reads the page student's tree in the language of the page, for every visitor", async () => {
+    mockGetActiveSensei.mockResolvedValue(null);
+    mockGetStudentDeepCounsel.mockResolvedValueOnce(deepCounsel);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "ko");
+    expect(result.deepCounsel).toEqual({ status: "available", deepCounsel });
+  });
+
+  it("marks a student without a tree as having no data, not as failed", async () => {
+    mockGetStudentDeepCounsel.mockResolvedValueOnce(null);
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.deepCounsel).toEqual({ status: "none" });
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it("keeps the page and marks only the section failed when the tree cannot be read", async () => {
+    mockGetStudentDeepCounsel.mockRejectedValueOnce(
+      new Error("Field 'deepCounsel' doesn't exist on type 'StudentCatalogData'"),
+    );
+
+    const result = await loader(createLoaderArgs());
+
+    expect(result.deepCounsel).toEqual({ status: "failed" });
+    expect(result.student.uid).toBe("student-a");
+    expect(result.skillStepMaterials).toEqual({ status: "available", steps: {} });
+    expect(result.relationshipStoriesStatus).toBe("available");
+    expect(logger.error).toHaveBeenCalledWith("Failed to load student deep counsel", expect.any(Error));
+  });
+});
+
 describe("student detail loader on the English site", () => {
   const englishArgs = {
     params: { id: "student-a" },
@@ -675,6 +716,12 @@ describe("student detail loader on the English site", () => {
         recruitmentGroupStudentUids: ["student-a"],
       },
     ]);
+  });
+
+  it("reads the tree with the English names", async () => {
+    await loader(englishArgs);
+
+    expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "en");
   });
 
   it("names the student and the recruitments in English", async () => {

@@ -58,6 +58,7 @@ export const messages = defineMessages({
     bond: "인연",
     abilityRelease: "능력 개방",
     abilityHp: "체력",
+    deepCounsel: "심층상담",
   },
   en: {
     skillSlots: {
@@ -115,5 +116,6 @@ export const messages = defineMessages({
     bond: "Relationship",
     abilityRelease: "Talent Unlock",
     abilityHp: "HP",
+    deepCounsel: "深層相談",
   },
 });

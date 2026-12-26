@@ -43,6 +43,7 @@ jest.mock("~/views/student-detail-content.server", () => ({
   }),
 }));
 jest.mock("~/models/growth-resource", () => ({ getStudentSkillStepMaterials: mockGetStudentSkillStepMaterials }));
+jest.mock("~/models/student-deep-counsel", () => ({ getStudentDeepCounsel: async () => null }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: () => logger }));
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";

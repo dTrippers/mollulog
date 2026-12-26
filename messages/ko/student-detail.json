@@ -221,7 +221,8 @@
     "additionalSkill": "추가",
     "bond": "인연",
     "abilityRelease": "능력 개방",
-    "abilityHp": "체력"
+    "abilityHp": "체력",
+    "deepCounsel": "심층상담"
   },
   "studentAiSummaryCard": {
     "title": "AI 요약",
@@ -248,6 +249,41 @@
     "signIn": "로그인 후 학생 평가를 공유해보세요",
     "first": "첫 번째 평가를 남겨보세요!",
     "write": "평가 작성"
+  },
+  "studentDeepCounsel": {
+    "step": "단계",
+    "stepValue": "{step}단계",
+    "nextStep": "다음 {step}단계",
+    "totalThrough": "{step}단계까지 합계",
+    "startStep": "시작 단계",
+    "startsFrom": "{step}단계부터",
+    "exUnlock": "{step}단계 이후 EX 스킬 Lv.{level} 개방 비용",
+    "exLocked": "잠김",
+    "stepCost": "{step}단계 비용",
+    "nextStepCost": "다음 {step}단계 비용",
+    "totalCost": "{step}단계까지 합계 비용",
+    "exCost": "EX 스킬 Lv.{level} 개방 비용",
+    "failed": "심층상담 정보를 불러오지 못했어요.",
+    "stats": {
+      "maxHp": "최대 체력",
+      "attack": "공격력",
+      "defense": "방어력",
+      "heal": "치유력",
+      "dodge": "회피 수치",
+      "costRecovery": "코스트 회복력",
+      "healRate": "주는 회복효과 강화율",
+      "exDamage": "주는 EX 스킬 대미지량",
+      "basicsMastery": "기본기 숙련",
+      "sameAttackTypeDamage": "동일 공격타입 아군 대미지량",
+      "streetTerrain": "시가전 지형전투력",
+      "outdoorTerrain": "야전 지형전투력",
+      "indoorTerrain": "실내전 지형전투력",
+      "halfDamageReduction": "받는 반감 대미지 경감",
+      "buffDuration": "이로운 효과 유지력",
+      "debuffDuration": "해로운 효과 유지력",
+      "crowdControlDuration": "군중제어 유지력",
+      "obstacleDamageReduction": "소환한 엄폐물의 받는 대미지 경감"
+    }
   },
   "overview": {
     "reviewSummary": "학생 평가 요약",

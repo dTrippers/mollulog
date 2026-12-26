@@ -17,6 +17,7 @@ import {
   buildStudentRelationshipStories,
 } from "~/domain/student-relationship-stories";
 import { getExSkillLevelError, getStudentExSkillMaxLevel } from "~/domain/student-skill-configuration";
+import type { StudentDeepCounselRead } from "~/domain/student-deep-counsel";
 import { nameSkillStepMaterials, type StudentSkillStepMaterials } from "~/domain/student-skill-growth";
 import {
   isStaleStudentStateRequestError,
@@ -38,6 +39,7 @@ import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
 import { getRecruitedStudents, type RecruitedStudentCurrentStateInput } from "~/models/recruited-student";
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
 import { getStudentDetailData, getStudentRelationshipStoryRows } from "~/models/student";
+import { getStudentDeepCounsel } from "~/models/student-deep-counsel";
 import { getEnglishStudentDetailTexts, getEnglishStudentRelationshipStoryRows } from "~/models/student-english.server";
 import { saveStudentBasicInfo } from "~/models/student-basic-info";
 import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.server";
@@ -218,6 +220,14 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       logger.error("Failed to load student skill materials", error);
       return { status: "failed" as const };
     });
+  // The 심층상담 tree. A student without one is `none`; a failed read, or a BAQL that does not have the field yet, fails
+  // only this section, never the page.
+  const deepCounselPromise: Promise<StudentDeepCounselRead> = getStudentDeepCounsel(uid, language)
+    .then((deepCounsel) => (deepCounsel ? { status: "available" as const, deepCounsel } : { status: "none" as const }))
+    .catch((error: unknown) => {
+      logger.error("Failed to load student deep counsel", error);
+      return { status: "failed" as const };
+    });
   const resourceNamingPromise =
     language === "en"
       ? loadEnglishResourceNaming(env, (error) => {
@@ -282,6 +292,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     writeMode,
     { relationshipStories, relationshipStoriesStatus },
     skillStepMaterials,
+    deepCounsel,
     crawlerStatistics,
   ] = await Promise.all([
     nonPickupRowsPromise,
@@ -296,6 +307,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     writeModePromise,
     relationshipStoriesResultPromise,
     skillStepMaterialsPromise,
+    deepCounselPromise,
     crawlerStatisticsPromise,
   ]);
 
@@ -359,6 +371,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentCatalog: shown.studentCatalog,
     relationshipStories,
     relationshipStoriesStatus,
+    deepCounsel,
     skillStepMaterials: nameResource ? nameSkillStepMaterials(skillStepMaterials, nameResource) : skillStepMaterials,
     myStudentState,
     myRelationshipLevels: Object.fromEntries(
@@ -565,6 +578,7 @@ export default function StudentDetail() {
     relationshipStories,
     relationshipStoriesStatus,
     skillStepMaterials,
+    deepCounsel,
     namesUnavailable,
     initialWriteMode,
     publishedSummary,
@@ -687,6 +701,7 @@ export default function StudentDetail() {
               }
               savedState={savedState}
               skillStepMaterials={skillStepMaterials}
+              deepCounsel={deepCounsel}
             />
           ) : (
             <div className="flex flex-col gap-6">

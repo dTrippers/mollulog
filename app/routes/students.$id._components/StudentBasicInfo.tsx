@@ -26,7 +26,9 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { EQUIPMENT_TYPE_LABELS } from "~/domain/growth-resource";
 import { findWeaponSkillEnhancement, selectSkillMaterials, type StudentSkillStepMaterials } from "~/domain/student-skill-growth";
 import { messages } from "~/messages/student-detail/student-basic-info";
+import { deepCounselMaxStep, deepCounselModifiersUpTo, type StudentDeepCounselRead } from "~/domain/student-deep-counsel";
 import GrowthEditorSheet from "./GrowthEditorSheet";
+import { StudentDeepCounselSection } from "./StudentDeepCounselSection";
 import { KnowledgeAnnotatedDescription } from "./StudentKnowledgeAnnotations";
 
 type StudentBasicInfoProps = {
@@ -48,6 +50,8 @@ type StudentBasicInfoProps = {
   gradingSummary?: ReactNode;
   /** The materials of each skill level-up, for the 재료 panel of each skill row. */
   skillStepMaterials: StudentSkillStepMaterials;
+  /** The 심층상담 tree, a student without one, or a failed read. */
+  deepCounsel: StudentDeepCounselRead;
 };
 
 /** What Sensei opened or switched on in the 스킬 section. It changes only what is shown, never the 성장도. */
@@ -104,7 +108,7 @@ export function getAbilityReleaseDisabledReason(tier: number, level = 90, langua
 export default function StudentBasicInfo({
   student, catalog, signedIn, currentUserId, released, recruited, savedState,
   relatedRelationshipLevels, onBondChange, nullableSemantics, knowledgeEntries, knowledgeLookupStatus, aiSummary, gradingSummary,
-  skillStepMaterials,
+  skillStepMaterials, deepCounsel,
 }: StudentBasicInfoProps) {
   const language = useSiteLanguage();
   const t = messages[language];
@@ -143,9 +147,20 @@ export default function StudentBasicInfo({
     [student.character.studentVariants, stateStudentUid, relatedRelationshipLevels],
   );
   const includeSkillEffects = skillEffectsState.studentUid === student.uid && skillEffectsState.enabled;
+  // The 심층상담 step Sensei is looking at. It is view state only: it raises the 능력치 shown here, and is never part of
+  // the growth draft or of what 내 프로필에 반영 saves.
+  const [deepCounselView, setDeepCounselView] = useState({ studentUid: student.uid, step: 0 });
+  const deepCounselStep =
+    deepCounsel.status === "available" && deepCounselView.studentUid === student.uid
+      ? Math.min(deepCounselView.step, deepCounselMaxStep(deepCounsel.deepCounsel))
+      : 0;
+  const deepCounselModifiers = useMemo(
+    () => (deepCounsel.status === "available" ? deepCounselModifiersUpTo(deepCounsel.deepCounsel, deepCounselStep) : []),
+    [deepCounsel, deepCounselStep],
+  );
   const stats = useMemo(
-    () => calculateStudentStats(student, catalog, state, relatedFavorStates, includeSkillEffects),
-    [student, catalog, state, relatedFavorStates, includeSkillEffects],
+    () => calculateStudentStats(student, catalog, state, relatedFavorStates, includeSkillEffects, deepCounselModifiers),
+    [student, catalog, state, relatedFavorStates, includeSkillEffects, deepCounselModifiers],
   );
   const displayedSkills = useMemo(
     () => selectDisplayedStudentSkills(selectStudentSkills(student, state), student.skills),
@@ -525,6 +540,17 @@ export default function StudentBasicInfo({
         </section>
       </div>
 
+      {deepCounsel.status !== "none" ? (
+        <section className="mt-6">
+          <SectionHeading title={t.deepCounsel} titleLang={language === "en" ? "ja" : undefined} />
+          <StudentDeepCounselSection
+            read={deepCounsel}
+            step={deepCounselStep}
+            onStepChange={(step) => setDeepCounselView({ studentUid: student.uid, step })}
+          />
+        </section>
+      ) : null}
+
       {/* 학생 평가 요약 is the centre column's last section, after the in-game information (능력치 to 장비). */}
       {gradingSummary ? (
         <section className="mt-6">
@@ -541,10 +567,10 @@ export default function StudentBasicInfo({
   );
 }
 
-function SectionHeading({ title, children }: { title: string; children?: ReactNode }) {
+function SectionHeading({ title, titleLang, children }: { title: string; titleLang?: string; children?: ReactNode }) {
   return (
     <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
-      <h2 className="text-base leading-[1.4] font-semibold text-v2-fg" style={{ fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif' }}>{title}</h2>
+      <h2 lang={titleLang} className="text-base leading-[1.4] font-semibold text-v2-fg" style={{ fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif' }}>{title}</h2>
       {children}
     </div>
   );
