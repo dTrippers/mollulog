@@ -131,18 +131,15 @@ export function EventOverviewHero({
   return (
     <div
       data-region="overview-hero"
-      className={cn(
-        "relative w-full max-w-3xl overflow-hidden rounded-lg bg-v2-inset",
-        // The caption and the 16:9 spacer share a grid cell. A long title can make the artwork taller.
-        language === "en"
-          ? "grid grid-cols-1 before:col-start-1 before:row-start-1 before:aspect-video before:w-full before:self-start"
-          : "aspect-video",
-      )}
+      // `overflow-clip`, unlike `overflow-hidden`, lets the box grow past 16:9 when a long name needs more height.
+      className="relative flex aspect-video w-full max-w-3xl flex-col justify-end overflow-clip rounded-lg bg-v2-inset"
     >
       {haloMode ? (
         <>
           {imageUrl ? <BlurhashPlaceholder blurhash={imageBlurhash} /> : null}
-          <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-v2-scrim/50 pb-16 text-v2-on-media">
+          <div className="absolute inset-0 bg-v2-scrim/50" />
+          {/* The notice stands above the caption and in front of its scrim, so its link stays readable and clickable. */}
+          <div className="relative z-10 -mb-6 flex flex-1 flex-col items-center justify-center gap-2 pt-4 text-v2-on-media">
             <EyeSlashIcon className="size-6" aria-hidden="true" />
             <p className="text-sm font-semibold">{text.haloOn}</p>
             <Link
@@ -267,8 +264,8 @@ function HeroCaption({
   return (
     <div
       className={cn(
-        "bg-linear-to-t from-v2-scrim via-v2-scrim/80 via-70% to-transparent px-4 pb-4 text-v2-on-media md:px-5 md:pb-5",
-        language === "en" ? "relative col-start-1 row-start-1 self-end pt-12" : "absolute inset-x-0 bottom-0 pt-10",
+        "relative bg-linear-to-t from-v2-scrim via-v2-scrim/80 via-70% to-transparent px-4 pb-4 text-v2-on-media md:px-5 md:pb-5",
+        language === "en" ? "pt-12" : "pt-10",
       )}
     >
       <p className="text-xs font-medium text-v2-on-media/80 md:text-sm">{typeLabel}</p>
