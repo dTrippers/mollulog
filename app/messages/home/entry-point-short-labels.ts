@@ -12,7 +12,7 @@ export const messages = defineMessages({
     "road-puzzle": "철도 연결",
   },
   en: {
-    shop: "Shop",
+    shop: "Shop Calc",
     simulator: "Simulator",
     "card-flip": "Card Shop",
     "card-game": "Card Game",
