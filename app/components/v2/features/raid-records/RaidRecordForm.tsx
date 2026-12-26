@@ -567,7 +567,7 @@ export function RaidRecordForm({
         placement={stacked ? "fixed" : "sticky"}
         summary={
           season ? (
-            <span className="block truncate">
+            <span className={language === "en" ? "block text-xs leading-tight text-balance sm:text-sm" : "block truncate"}>
               {season.raidType === "elimination" ? `${raidRecordTypeLabel("elimination", language)} ` : ""}
               <span className="tabular-nums">#{season.seasonIndex}</span> <RaidBossName boss={season.boss} /> ·{" "}
               {raidRecordServerLabel(season.server, language)}

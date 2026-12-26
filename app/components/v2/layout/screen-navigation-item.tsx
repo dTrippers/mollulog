@@ -76,7 +76,11 @@ export function ScreenNavigationItemRenderer({
           aria-hidden="true"
         />
       )}
-      <span className={orientation === "vertical" ? "line-clamp-2 min-w-0 flex-1" : undefined}>{item.text}</span>
+      <span
+        className={orientation === "vertical" ? "line-clamp-2 min-w-0 flex-1 [&:lang(en)]:text-balance" : undefined}
+      >
+        {item.text}
+      </span>
       {item.label ? <span className="text-xs tabular-nums text-v2-fg-tertiary">{item.label}</span> : null}
     </>
   );

@@ -155,6 +155,8 @@ function EventIdentity({ event, planned }: { event: Props["event"]; planned: boo
   const language = useSiteLanguage();
   const t = messages[language];
   const runTypeLabel = eventRunTypeLabel(event.runType, language);
+  const startDate = formatApShortDate(event.startAt, language);
+  const endDate = event.endAt ? formatApShortDate(event.endAt, language) : "";
   return (
     <div className="flex min-w-0 items-start gap-3">
       <PlannerEventThumbnail
@@ -166,9 +168,17 @@ function EventIdentity({ event, planned }: { event: Props["event"]; planned: boo
       />
       <div className="min-w-0 flex-1">
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
-          <span className="whitespace-nowrap">
+          <span className={language === "en" ? undefined : "whitespace-nowrap"}>
             {runTypeLabel ? `${runTypeLabel} · ` : ""}
-            {formatApShortDate(event.startAt, language)} ~ {event.endAt ? formatApShortDate(event.endAt, language) : ""}
+            {language === "en" ? (
+              // An English period is too long for a phone's line: it wraps before the end date.
+              <>
+                <span className="whitespace-nowrap">{startDate} ~</span>{" "}
+                <span className="whitespace-nowrap">{endDate}</span>
+              </>
+            ) : (
+              `${startDate} ~ ${endDate}`
+            )}
           </span>
           {event.exchangeUntil ? (
             <span className="whitespace-nowrap">

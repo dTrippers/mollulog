@@ -262,10 +262,10 @@ function HeroCaption({
     <div className="absolute inset-x-0 bottom-0 bg-linear-to-t from-v2-scrim via-v2-scrim/80 via-70% to-transparent px-4 pt-10 pb-4 text-v2-on-media md:px-5 md:pb-5">
       <p className="text-xs font-medium text-v2-on-media/80 md:text-sm">{typeLabel}</p>
       {/* English names run to three lines on a phone, and at the larger size they reach the video button. */}
-      <h2 className={cn("mt-1 font-bold md:text-2xl", language === "ko" ? "text-xl" : "text-base/snug sm:text-xl")}>
+      <h2 className={cn("mt-1 font-bold md:text-2xl", language === "ko" ? "text-xl" : "text-base/snug max-[374px]:text-sm/snug sm:text-xl")}>
         {nameSegments ? <ContentName name={name} segments={nameSegments} /> : name}
       </h2>
-      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs tabular-nums md:text-sm">
+      <div className="mt-2 flex flex-wrap items-center gap-1.5 text-xs tabular-nums md:text-sm max-[374px]:[&:lang(en)]:gap-1 max-[374px]:[&:lang(en)]:text-[0.625rem]">
         <span className="mr-1 text-v2-on-media/85">{period.period}</span>
         {period.runType ? <HeroBadge>{period.runType}</HeroBadge> : null}
         <HeroBadge>

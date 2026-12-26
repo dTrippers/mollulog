@@ -12,6 +12,6 @@ export const messages = defineMessages({
     reviewSummary: "Review Summary",
     allReviews: "View all reviews",
     history: "Usage History (JP Server)",
-    details: "View detailed stats",
+    details: "Details",
   },
 });

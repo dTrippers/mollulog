@@ -325,7 +325,7 @@
     "bestRank": "Best Rank",
     "rank": "#{rank, number}",
     "watch": "Watch video",
-    "viewRanks": "See ranks with this comp →",
+    "viewRanks": "See ranks →",
     "more": "Show more"
   }
 }

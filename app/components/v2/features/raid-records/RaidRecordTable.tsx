@@ -929,7 +929,13 @@ function SeasonCard({ model, context }: { model: RowModel; context: CellContext 
     <li className="relative flex flex-col gap-2 overflow-hidden rounded-lg bg-v2-surface px-3 py-2.5 has-[input:focus]:ring-[1.5px] has-[input:focus]:ring-v2-accent [&>*:not(img)]:relative">
       <RaidBossBackdrop bossUid={season.boss.uid} />
       <span className="flex min-w-0 items-center gap-2">
-        <span className={cn("min-w-0 truncate text-sm font-semibold", empty ? "text-v2-fg-secondary" : "text-v2-fg")}>
+        <span
+          className={cn(
+            "min-w-0 text-sm font-semibold",
+            language === "en" ? "text-balance" : "truncate",
+            empty ? "text-v2-fg-secondary" : "text-v2-fg",
+          )}
+        >
           <span className="tabular-nums">#{season.seasonIndex}</span> <RaidBossName boss={season.boss} />
         </span>
         {season.ongoing ? <LiveLabel /> : null}

@@ -163,7 +163,7 @@ function CarryOverRow({ row, studentNames }: { row: GuideCarryOverRow; studentNa
   const tone = ROW_TONE[row.id];
   return (
     <li className="grid justify-items-start gap-3 @min-[40rem]/guide:col-span-5 @min-[40rem]/guide:grid-cols-subgrid @min-[40rem]/guide:items-center">
-      <div className="min-w-0">
+      <div className="min-w-0 @min-[40rem]/guide:min-w-52">
         <h3 className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">{row.label}</h3>
         <StudentThumbList className="mt-2">
           {row.recruited.map((student) => (
@@ -193,7 +193,10 @@ function CarryOverRow({ row, studentNames }: { row: GuideCarryOverRow; studentNa
         {row.next.map((next) => (
           <div
             key={next.label}
-            className={cn("rounded-lg px-3 py-2.5 text-[0.8125rem] leading-snug font-semibold text-v2-fg", tone.box)}
+            className={cn(
+              "rounded-lg px-3 py-2.5 text-[0.8125rem] leading-snug font-semibold text-v2-fg [&:lang(en)]:text-balance",
+              tone.box,
+            )}
           >
             {next.label}
             {next.students.length > 0 ? (

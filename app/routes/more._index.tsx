@@ -319,7 +319,10 @@ function SummaryTile({
     <Link
       to={to}
       className={cn(
-        "flex min-w-0 flex-col justify-between rounded-md bg-v2-inset px-2.5 pt-2 pb-2.5 hover:bg-v2-filled-hover v2-interaction-transition",
+        language === "ko"
+          ? "flex min-w-0 flex-col justify-between"
+          : "row-span-2 grid min-w-0 grid-rows-subgrid gap-y-0 @max-[20rem]/more:px-1.5",
+        "rounded-md bg-v2-inset px-2.5 pt-2 pb-2.5 hover:bg-v2-filled-hover v2-interaction-transition",
         v2FocusRing,
       )}
     >
@@ -594,8 +597,8 @@ function MenuCell({ item }: { item: MoreMenuItem }) {
   const content = (
     <>
       <Icon className="size-5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-      <span className={cn("flex min-w-0 flex-1 items-center", language === "ko" ? "whitespace-nowrap" : "leading-4")}>
-        <span className={cn("min-w-0", language === "ko" ? "truncate" : "line-clamp-2")}>{item.name}</span>
+      <span className={cn("flex min-w-0 flex-1 items-center", language === "ko" ? "whitespace-nowrap" : "leading-4 @max-[24rem]/more:text-xs")}>
+        <span className={cn("min-w-0", language === "ko" ? "truncate" : "line-clamp-2 text-balance")}>{item.name}</span>
         {item.badgeLabel ? <MenuLabel label={item.badgeLabel} /> : null}
         {item.dot ? <NavigationDotMark dot={item.dot} className="ml-1 shrink-0" /> : null}
       </span>
@@ -818,7 +821,7 @@ function BottomTabPins({
                 >
                   <Icon className="size-5 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                   <span className="min-w-0">
-                    <span className={cn("block", language === "ko" ? "truncate" : "line-clamp-2 leading-4")}>
+                    <span className={cn("block", language === "ko" ? "truncate" : "line-clamp-2 text-balance leading-4 max-[374px]:text-xs")}>
                       {item.name}
                     </span>
                     {slot >= 0 ? <span className="block text-xs">{t.tab({ position: slot + 3 })}</span> : null}

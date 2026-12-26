@@ -175,9 +175,13 @@ function ShopItemTile({ item, plan }: { item: ShopItem; plan: EventShopPlanConte
           {daily ? (
             <span>{item.shopAmount === null ? t.dailyResetUnlimited : t.dailyReset({ limit: item.shopAmount })}</span>
           ) : item.shopAmount === null ? (
-            <span>
-              <span className={`@min-[40rem]/items:hidden`}>{t.noLimitShort}</span>
-              <span className={`hidden @min-[40rem]/items:inline`}>{t.noLimit}</span>
+            <span className="@min-[40rem]/items:@container/limit @min-[40rem]/items:w-full">
+              <span className={language === "en" ? "@[6rem]/limit:hidden" : "@min-[40rem]/items:hidden"}>
+                {t.noLimitShort}
+              </span>
+              <span className={language === "en" ? "hidden @[6rem]/limit:inline" : "hidden @min-[40rem]/items:inline"}>
+                {t.noLimit}
+              </span>
             </span>
           ) : (
             <span className="tabular-nums">{t.limit({ count: item.shopAmount })}</span>

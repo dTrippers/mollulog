@@ -27,7 +27,9 @@ export function RecruitRecommendationBanner() {
       </span>
       <span className="min-w-0 flex-1">
         <span className="block text-sm font-semibold text-v2-fg">{t.recommendation}</span>
-        <span className="block text-xs text-v2-fg-tertiary">{t.recommendationDescription}</span>
+        <span className="block text-xs text-v2-fg-tertiary [&:lang(en)]:text-balance">
+          {t.recommendationDescription}
+        </span>
       </span>
       <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
     </Link>

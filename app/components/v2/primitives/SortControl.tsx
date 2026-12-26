@@ -69,6 +69,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
 
   const { sort, direction, personalStatus, onChange, onRequestSignIn, disabled = false } = props;
   const directionLabel = getStudentDirectorySortLabel(sort, direction, language);
+  const compactClassName = language === "en" && "max-sm:px-2 max-sm:text-xs";
   const toggleDirection = () => onChange(sort, direction === "desc" ? "asc" : "desc");
   const chooseSort = (nextSort: StudentDirectorySort) => {
     if (personalStatus !== "loaded" && nextSort.startsWith("my")) return;
@@ -92,11 +93,15 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
         onClick={() => setOpen((value) => !value)}
         className={cn(
           "inline-flex min-h-v2-control-min items-center gap-1 rounded-md bg-v2-inset px-3 text-sm text-v2-fg hover:bg-v2-filled-hover active:bg-v2-filled-hover disabled:text-v2-fg-disabled disabled:hover:bg-v2-inset v2-interaction-transition",
+          compactClassName,
           v2FocusRing,
         )}
       >
-        <SortTitle sort={sort} />
-        <ChevronDownIcon className="size-4 text-v2-fg-tertiary" aria-hidden="true" />
+        {/* On a phone a long English name is cut, so the search field beside it keeps its room. */}
+        <span className={language === "en" ? "max-sm:max-w-19 max-sm:truncate" : "contents"}>
+          <SortTitle sort={sort} />
+        </span>
+        <ChevronDownIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
       </button>
       <button
         type="button"
@@ -105,6 +110,7 @@ export function SortControl(props: DirectorySortControlProps | DirectionSortCont
         onClick={toggleDirection}
         className={cn(
           "inline-flex min-h-v2-control-min items-center gap-1 rounded-md bg-v2-inset px-3 text-sm text-v2-fg hover:bg-v2-filled-hover active:bg-v2-filled-hover disabled:text-v2-fg-disabled disabled:hover:bg-v2-inset v2-interaction-transition",
+          compactClassName,
           v2FocusRing,
         )}
       >

@@ -106,7 +106,7 @@ export function NotificationConnectionPanel({ status, notice, error, busy }: Not
             <ConnectionAction status={status} busy={busy} />
           </div>
         </div>
-        {text.messageLanguage ? <p className="text-xs text-v2-fg-tertiary">{text.messageLanguage}</p> : null}
+        {text.messageLanguage ? <p className="text-xs text-balance text-v2-fg-tertiary">{text.messageLanguage}</p> : null}
       </div>
     </section>
   );

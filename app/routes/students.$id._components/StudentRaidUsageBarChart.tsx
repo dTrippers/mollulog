@@ -85,7 +85,7 @@ export default function StudentRaidUsageBarChart({ chartData, tierKeys, yAxisMax
     const frameRect = frame.getBoundingClientRect();
     const localLeft = left - rootRect.left;
     const localRight = right - rootRect.left;
-    const tooltipLeft = localRight + 8 + 240 > rootRect.width ? localLeft - 248 : localRight + 8;
+    const tooltipLeft = localRight + 8 + 240 > rootRect.width ? Math.max(0, localLeft - 248) : localRight + 8;
 
     setHoveredBarIndex(_index);
     setHoveredBarBounds({ left: left - frameRect.left, top: top - frameRect.top, width: right - left, height: bottom - top });

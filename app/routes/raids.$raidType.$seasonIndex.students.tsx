@@ -725,13 +725,14 @@ function StudentMetaRow({
                 className={cn(
                   "flex items-center gap-x-1.5 text-xs text-v2-fg-tertiary",
                   // The English role and attack type wrap in the phone's narrow column.
-                  language === "ko" ? "whitespace-nowrap" : "flex-wrap",
+                  language === "ko" ? "whitespace-nowrap" : "flex-wrap gap-x-4 overflow-hidden",
                 )}
               >
                 {student.role ? <span>{terms.role[student.role]}</span> : null}
-                {student.role && student.attackType ? <span aria-hidden="true">·</span> : null}
+                {student.role && student.attackType && language === "ko" ? <span aria-hidden="true">·</span> : null}
                 {student.attackType ? (
-                  <span className="inline-flex items-center gap-1">
+                  <span className="relative inline-flex items-center gap-1">
+                    {student.role && language === "en" ? <span aria-hidden="true" className="absolute -left-2.5">·</span> : null}
                     <span
                       aria-hidden="true"
                       className="size-1.5 rounded-full"

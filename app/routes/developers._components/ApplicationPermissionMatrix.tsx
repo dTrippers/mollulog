@@ -57,7 +57,7 @@ export function ApplicationPermissionMatrix({
               <tr key={resource.resource}>
                 <th className="rounded-l-md bg-v2-inset py-2.5 pl-3 text-left font-medium" scope="row">
                   {label}
-                  <span className="block text-xs font-normal text-v2-fg-secondary">{description}</span>
+                  <span className="block text-xs font-normal text-v2-fg-secondary [&:lang(en)]:text-pretty">{description}</span>
                 </th>
                 <td className="bg-v2-inset py-2.5 text-center">
                   {write ? <input type="hidden" name="scope" value={resource.read} /> : null}

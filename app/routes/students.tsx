@@ -203,8 +203,9 @@ export default function StudentsLayout() {
         >
           <div className="space-y-2">
             <div className="flex min-h-v2-row-min items-center justify-between gap-3">
-              <span className="text-sm text-v2-fg-secondary">{t.displayField}</span>
+              <span className="text-sm text-v2-fg-secondary [&:lang(en)]:shrink-0 [&:lang(en)]:text-xs">{t.displayField}</span>
               <Select
+                className="[&:lang(en)>select]:w-full [&:lang(en)>select]:pr-7 [&:lang(en)>select]:pl-2 [&:lang(en)>select]:text-xs [&:lang(en)>select]:text-ellipsis"
                 label={t.displayFieldLabel}
                 value={visibleState.displayBy}
                 options={getStudentDirectoryDisplayOptions(language)}

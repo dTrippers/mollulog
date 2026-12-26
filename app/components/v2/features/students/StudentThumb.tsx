@@ -145,6 +145,8 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
     .filter(Boolean)
     .join(", ");
   const overlayCaption = captionPlacement === "overlay";
+  const longBandLabel =
+    !fluid && !large && !relaxed && scrimLabel == null && (recruitmentLabel?.length ?? 0) >= 10;
   const showBand = !overlayCaption && (scrimLabel != null || (showRecruitmentLabel && !!recruitmentLabel));
   const frameClassName = cn(
     "relative block w-full overflow-hidden rounded-md bg-v2-inset",
@@ -194,7 +196,11 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
       {showBand ? (
         <span
           aria-hidden="true"
-          className="absolute inset-x-0 bottom-0 flex items-center justify-center bg-v2-scrim px-0.5 py-px text-[0.6875rem] leading-4 font-semibold whitespace-nowrap text-v2-on-media"
+          className={cn(
+            "absolute inset-x-0 bottom-0 flex items-center justify-center bg-v2-scrim px-0.5 py-px text-[0.6875rem] leading-4 font-semibold whitespace-nowrap text-v2-on-media",
+            // "Recollection" fills the band of a normal thumbnail, so a long label is set smaller. The thumbnail keeps its width.
+            longBandLabel && "text-[0.5625rem] tracking-tighter sm:text-[0.625rem] sm:tracking-tight",
+          )}
         >
           {scrimLabel ?? <span className={cn(isNew && "text-v2-new")}>{recruitmentLabel}</span>}
         </span>
@@ -233,7 +239,7 @@ export const StudentThumb = forwardRef<HTMLButtonElement, StudentThumbProps>(fun
         {variant ? (
           <span
             lang={nameLanguage}
-            className="block w-full truncate text-center text-[0.6875rem] leading-4 text-v2-fg-tertiary"
+            className="block w-full text-center text-[0.6875rem] leading-4 text-v2-fg-tertiary [&:lang(en)]:text-balance [&:lang(en)]:[overflow-wrap:anywhere] [&:not(:lang(en))]:truncate"
           >
             {variant}
           </span>

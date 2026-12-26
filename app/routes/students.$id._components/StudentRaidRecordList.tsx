@@ -153,7 +153,7 @@ function RaidRecordCard({ record, timeZone, detailHref, forms, currentStudentUid
     formatRaidRecordDateRange(raid.startAt, raid.endAt, timeZone),
     terms.terrain[raid.terrain],
     terms.defenseType[raid.defenseType],
-  ].join(" · ");
+  ].join(language === "en" ? " ·\u00a0" : " · ");
   const totalCount = record.slotsCount + record.assistsCount;
   const tierCounts = new Map<number, number>();
   const selectedRows = mode === "assist" ? record.assistsByTier : mode === "own" ? record.slotsByTier : [...record.slotsByTier, ...record.assistsByTier];

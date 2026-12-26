@@ -4,6 +4,7 @@ import { StudentThumb } from "./StudentThumb";
 import { splitVisibleStudentName } from "./split-student-name";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { cn } from "~/lib/utils";
 import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import { terrainAdaptationIconUrl } from "~/models/assets";
 import { getStudentDirectoryLabel, type StudentDirectoryFilterState, type StudentDirectoryPersonalState } from "~/domain/student-directory";
@@ -39,7 +40,14 @@ export function DirectoryCard({
       linkTo={`/students/${student.uid}`}
       scrimLabel={
         scrimContent && labelLanguage ? (
-          <span lang={labelLanguage} className="min-w-0 truncate">
+          <span
+            lang={labelLanguage}
+            className={cn(
+              "min-w-0 truncate",
+              // Long English values, such as "Hyakkiyako", fit the 56px phone card at a smaller size.
+              language === "en" && label && (label.narrowValue ?? label.value).length >= 9 && "max-sm:text-[0.5625rem] max-sm:tracking-tighter",
+            )}
+          >
             {scrimContent}
           </span>
         ) : (

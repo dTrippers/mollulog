@@ -73,7 +73,7 @@ export default function Students() {
             value={filterState.search}
             onChange={updateSearch}
             disabled={listFailed}
-            className="min-w-0 flex-1 sm:w-72 sm:flex-none"
+            className={language === "en" ? "min-w-0 flex-1 sm:max-w-72" : "min-w-0 flex-1 sm:w-72 sm:flex-none"}
           />
           <div className="ml-auto shrink-0">
             <SortControl

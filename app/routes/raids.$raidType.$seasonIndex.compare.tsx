@@ -583,17 +583,17 @@ function CutlineChangeRows({
   }
   const previousByKey = new Map(previous.map((cutline) => [cutlineMatchKey(cutline), cutline]));
   return (
-    <div className="relative overflow-x-auto">
+    <div className={cn("relative overflow-x-auto", language === "en" && "@container/cutlines")}>
       <table className="w-full text-xs sm:text-[0.8125rem]">
         <thead>
           <tr className="text-left text-[0.6875rem] text-v2-fg-tertiary">
             <th scope="col" className="pr-2 pb-1 font-medium whitespace-nowrap sm:pr-3">
               {text.rank}
             </th>
-            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3">
+            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3 @max-[25rem]/cutlines:whitespace-normal">
               {fromLabel}
             </th>
-            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3">
+            <th scope="col" className="pr-2 pb-1 text-right font-medium whitespace-nowrap sm:pr-3 @max-[25rem]/cutlines:whitespace-normal">
               {currentLabel}
             </th>
             <th scope="col" className="pb-1 pl-0.5 font-medium whitespace-nowrap sm:pl-1">
@@ -614,7 +614,7 @@ function CutlineChangeRows({
                 )}
               >
                 <th scope="row" className="py-1.5 pr-2 text-left font-semibold text-v2-fg sm:pr-3">
-                  <span className="inline-flex items-center gap-1 whitespace-nowrap sm:gap-1.5">
+                  <span className="inline-flex items-center gap-1 whitespace-nowrap sm:gap-1.5 @max-[25rem]/cutlines:whitespace-normal">
                     {cutline.kind === "platinum_cut" ? (
                       <img src="/icons/raid-tier-platinum.png" alt="" className="h-3.5 w-4.5 shrink-0 object-contain" />
                     ) : null}

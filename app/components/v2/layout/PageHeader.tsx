@@ -45,12 +45,12 @@ function HeaderBack({ back, titleHidden = false }: { back: PageHeaderBack; title
   return "to" in back ? (
     <Link to={back.to} className={backClassName} {...getV2LinkTransitionProps("reverse")}>
       <ArrowLeftIcon className="size-4" aria-hidden="true" />
-      <span>{back.title}</span>
+      <span className="[&:lang(en)]:text-balance">{back.title}</span>
     </Link>
   ) : (
     <button type="button" className={backClassName} onClick={() => runV2BackNavigation(back.onClick)}>
       <ArrowLeftIcon className="size-4" aria-hidden="true" />
-      <span>{back.title}</span>
+      <span className="[&:lang(en)]:text-balance">{back.title}</span>
     </button>
   );
 }
@@ -68,7 +68,7 @@ function HeaderText({
     <>
       {back ? <HeaderBack back={back} titleHidden={titleHidden} /> : null}
       <h1 className={cn("text-xl font-bold text-v2-fg md:text-2xl", titleHidden && "sr-only")}>{shownTitle}</h1>
-      {description ? <p className="mt-2 max-w-prose text-sm text-v2-fg-secondary">{description}</p> : null}
+      {description ? <p className="mt-2 max-w-prose text-sm text-v2-fg-secondary [&:lang(en)]:text-pretty">{description}</p> : null}
       {meta ? (
         <div className={cn(compactMeta ? "mt-1" : "mt-2", "text-sm text-v2-fg-tertiary", titleHidden && "sr-only")}>
           {meta}

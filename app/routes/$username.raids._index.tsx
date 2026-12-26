@@ -235,6 +235,7 @@ export default function UserRaidRecords() {
         <SegmentedControl
           label={text.raid}
           wrap
+          className={language === "en" ? "max-[360px]:[&>label]:gap-1 max-[360px]:[&>label]:px-1" : undefined}
           value={filter}
           onChange={(value) => changeScope({ filter: value })}
           options={RAID_FILTER_OPTIONS.map((option) => ({
@@ -387,7 +388,7 @@ function RaidRecordRow({
         <div className="col-span-2 flex min-w-0 flex-col gap-0.5 @min-[40rem]:col-span-1">
           {/* On a narrow row the rank status sits on the title line, above the rank, and takes only its own width. */}
           <div className="flex items-start justify-between gap-2">
-            <span id={titleId} className="min-w-0 text-sm font-semibold text-v2-fg">
+            <span id={titleId} className="min-w-0 text-sm font-semibold text-v2-fg [&:lang(en)]:text-balance">
               <RaidSeasonTitle
                 server={season.server}
                 raidType={showRaidType ? season.raidType : undefined}

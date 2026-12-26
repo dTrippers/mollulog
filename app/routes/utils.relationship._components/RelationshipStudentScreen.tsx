@@ -213,7 +213,7 @@ export function RelationshipStudentScreen({
           size={10}
           className="size-11"
         />
-        <h2 className="min-w-0 flex-1 truncate text-lg font-semibold text-v2-fg" lang={student.nameLanguage}>
+        <h2 className="min-w-0 flex-1 text-lg font-semibold text-v2-fg max-sm:[&:lang(en)]:text-sm [&:lang(en)]:line-clamp-3 [&:not(:lang(en))]:truncate" lang={student.nameLanguage}>
           {student.name}
         </h2>
         <Button onClick={onChooseAnotherStudent} className="v2-stacked-only shrink-0">

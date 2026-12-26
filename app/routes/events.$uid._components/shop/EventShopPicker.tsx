@@ -60,7 +60,9 @@ export function EventShopPicker({
   destination?: "shop" | "overview";
 }) {
   const timeZone = useDisplayTimeZone();
-  const text = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const text = messages[language];
+  const titleClass = language === "en" ? "text-pretty [overflow-wrap:anywhere]" : "truncate";
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
@@ -110,7 +112,7 @@ export function EventShopPicker({
             )}
           >
             <span className="min-w-0">
-              <span className="block truncate text-[0.8125rem] font-semibold text-v2-fg">{title(event)}</span>
+              <span className={cn("block text-[0.8125rem] font-semibold text-v2-fg", titleClass)}>{title(event)}</span>
               <span className="mt-0.5 block text-xs tabular-nums text-v2-fg-tertiary">{dateRange(event)}</span>
             </span>
             <Pill tone={STATUS_TONE[status]}>{text.status[status]}</Pill>
@@ -147,7 +149,7 @@ export function EventShopPicker({
         )}
       >
         <span className="min-w-0 flex-1">
-          <span className="block truncate text-sm font-medium">{title(current)}</span>
+          <span className={cn("block text-sm font-medium", titleClass)}>{title(current)}</span>
           <span className="mt-0.5 block text-xs tabular-nums text-v2-fg-tertiary">
             {dateRange(current)} · {text.status[eventStatus(current, now)]}
           </span>

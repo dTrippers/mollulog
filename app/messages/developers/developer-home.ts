@@ -80,7 +80,7 @@ export const messages = defineMessages({
       description: "Organize data",
     },
     dashboard: {
-      title: "Personal dashboard",
+      title: "Dashboard",
       description: "See it your way",
     },
     sharedTool: {

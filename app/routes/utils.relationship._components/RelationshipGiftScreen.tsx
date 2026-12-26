@@ -232,7 +232,7 @@ export function RelationshipGiftScreen({
                   size="md"
                 />
                 <h2
-                  className="min-w-0 flex-1 truncate text-lg font-semibold text-v2-fg"
+                  className="min-w-0 flex-1 text-lg font-semibold text-v2-fg max-sm:[&:lang(en)]:text-sm [&:lang(en)]:line-clamp-3 [&:not(:lang(en))]:truncate"
                   lang={selectedItem.itemNameLanguage}
                 >
                   {selectedItem.itemName}

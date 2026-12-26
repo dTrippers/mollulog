@@ -47,10 +47,13 @@ export function Dialog({ open, onClose, title, titleLang, children, size, titleH
             </>
           ) : (
             <div className="flex min-w-0 items-center justify-between gap-3">
-              <DialogTitle lang={titleLang} className="min-w-0 truncate text-base font-semibold text-v2-fg">
+              <DialogTitle
+                lang={titleLang}
+                className="min-w-0 text-base font-semibold text-v2-fg [overflow-wrap:anywhere] [&:lang(en)]:text-balance [&:lang(ko)]:truncate"
+              >
                 {title}
               </DialogTitle>
-              <IconButton icon={XMarkIcon} label={t.close} onClick={onClose} className="-mr-2" />
+              <IconButton icon={XMarkIcon} label={t.close} onClick={onClose} className="-mr-2 shrink-0" />
             </div>
           )}
           {children}

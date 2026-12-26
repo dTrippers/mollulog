@@ -116,7 +116,11 @@ export function CardGamePlanSheet({
                   <span
                     className={cn(
                       "col-start-2 row-start-1 min-w-0 text-[0.8125rem] @[35rem]:col-start-3",
-                      after ? "text-xs leading-tight text-v2-fg-tertiary" : "whitespace-nowrap",
+                      after
+                        ? "text-xs leading-tight text-v2-fg-tertiary"
+                        : language === "en"
+                          ? "text-xs leading-tight text-balance"
+                          : "whitespace-nowrap",
                     )}
                   >
                     {valueText}

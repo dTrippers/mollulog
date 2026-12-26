@@ -72,7 +72,8 @@ export function RaidPartyCard({
   onChange: (party: RaidFormParty) => void;
   onRemove: () => void;
 }) {
-  const text = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const text = messages[language];
   if (!expanded) {
     return (
       <button
@@ -103,10 +104,18 @@ export function RaidPartyCard({
           variant="text"
           size="sm"
           disabled={!hasFilledSlot}
+          aria-label={text.refill}
           onClick={() => onChange(refillRaidFormParty(party, context.recruited))}
         >
           <ArrowPathIcon className="size-3.5" aria-hidden="true" />
-          {text.refill}
+          {language === "en" ? (
+            <>
+              <span className="max-sm:hidden">{text.refill}</span>
+              <span className="sm:hidden">{text.refillShort}</span>
+            </>
+          ) : (
+            text.refill
+          )}
         </Button>
         <IconButton icon={TrashIcon} label={text.remove({ title })} danger onClick={onRemove} />
       </div>
@@ -373,7 +382,12 @@ export function PartySlots<P extends Pick<RaidFormParty, "slots">>({
             searchRef.current?.focus();
           }}
           onKeyDown={(event) => onSlotKeyDown(event, slot)}
-          className={cn("relative block w-full cursor-pointer rounded-md text-left", v2FocusRing)}
+          className={cn(
+            "relative block w-full cursor-pointer rounded-md text-left",
+            // English names are set smaller to fit the 32px slot of a phone.
+            language === "en" && "max-sm:[&_span.truncate]:text-[0.5625rem] max-sm:[&_span.truncate]:tracking-tighter",
+            v2FocusRing,
+          )}
         >
           {unit ? (
             <StudentThumb

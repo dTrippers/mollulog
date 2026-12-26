@@ -91,7 +91,7 @@ export function Switch({
   return (
     <div className="flex min-h-v2-row-min items-center justify-between gap-3">
       <div className="min-w-0">
-        <p id={`${id}-label`} className="text-sm text-v2-fg">
+        <p id={`${id}-label`} className="text-sm text-v2-fg [&:lang(en)]:text-balance">
           {label}
         </p>
         {description ? (

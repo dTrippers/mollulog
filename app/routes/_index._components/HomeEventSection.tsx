@@ -19,6 +19,7 @@ import { getHomeEntryPoints, getHomeOngoingChip, getHomeUpcomingChip, type HomeE
 import type { UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
+import { messages as entryPointShortLabels } from "~/messages/home/entry-point-short-labels";
 import { messages } from "~/messages/home/home-event-section";
 import { uploadedImageProps } from "~/models/assets";
 import type { HomeEventsSource, HomeSourceResult, HomeTimelineContent } from "~/views/home";
@@ -75,16 +76,18 @@ function EventKindLine({ content, minigameType }: { content: HomeTimelineContent
 const entryColumns: Record<number, string> = { 1: "grid-cols-1", 2: "grid-cols-2", 3: "grid-cols-3" };
 
 // From md up the entry buttons are v2 secondary buttons at the banner's bottom right, at their content width.
+// They carry the short names, so the event name keeps its room.
 function EntryPoints({ points }: { points: HomeEntryPoint[] }) {
+  const shortLabels = entryPointShortLabels[useSiteLanguage()];
   return (
     <ul className="flex gap-1.5">
       {points.map((point) => {
         const Icon = entryIcon[point.key];
         return (
           <li key={point.key} className="flex min-w-0">
-            <Link to={point.href} className={v2ButtonClassName({ className: "min-w-0" })}>
+            <Link to={point.href} aria-label={point.label} className={v2ButtonClassName({ className: "min-w-0" })}>
               <Icon aria-hidden="true" className="size-4 shrink-0" />
-              <span className="truncate">{point.label}</span>
+              <span className="max-w-40 truncate @max-[36rem]/home-main:[&:lang(en)]:text-xs">{shortLabels[point.key]}</span>
             </Link>
           </li>
         );
@@ -104,7 +107,7 @@ function EntryTiles({ points }: { points: HomeEntryPoint[] }) {
           <li key={point.key} className="flex min-w-0">
             <Link
               to={point.href}
-              className="flex w-full min-w-0 flex-col items-center justify-center gap-1 rounded-lg bg-v2-surface px-1 py-2.5 text-center text-[0.8125rem] leading-[1.125rem] font-medium break-keep text-v2-fg hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
+              className="flex w-full min-w-0 flex-col items-center gap-1 rounded-lg bg-v2-surface px-1 py-2.5 text-center text-[0.8125rem] leading-[1.125rem] font-medium break-keep text-v2-fg hover:bg-v2-inset focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
             >
               <Icon aria-hidden="true" className="size-5 shrink-0" />
               <span>{point.label}</span>

@@ -146,26 +146,28 @@ function headerMeta(
 ) {
   const { runType, period, status } = describeEventPeriod(metadata, timeZone, language);
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums [&:lang(en)]:gap-x-4 [&:lang(en)]:overflow-clip">
       {runType ? (
         <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-v2-inset px-2 text-xs font-semibold text-v2-fg-secondary">
           {runType}
         </span>
       ) : null}
       <span>{period}</span>
-      <span className="text-v2-fg-disabled" aria-hidden="true">
-        ·
-      </span>
-      {status.kind === "ended" ? (
-        <span className="text-v2-fg-disabled">{status.text}</span>
-      ) : status.kind === "ongoing" ? (
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-[7px] shrink-0 rounded-full bg-v2-success" aria-hidden="true" />
-          {status.text}
+      <span className={language === "en" ? "relative inline-flex items-center" : "contents"}>
+        <span className="text-v2-fg-disabled [&:lang(en)]:absolute [&:lang(en)]:-left-2.5" aria-hidden="true">
+          ·
         </span>
-      ) : (
-        status.text
-      )}
+        {status.kind === "ended" ? (
+          <span className="text-v2-fg-disabled">{status.text}</span>
+        ) : status.kind === "ongoing" ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-[7px] shrink-0 rounded-full bg-v2-success" aria-hidden="true" />
+            {status.text}
+          </span>
+        ) : (
+          status.text
+        )}
+      </span>
     </span>
   );
 }

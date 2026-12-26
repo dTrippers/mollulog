@@ -41,7 +41,7 @@ export function CardGamePlanSummary({
         </Button>
       }
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3.5">
+      <div className="@container grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3.5">
         {plan.games.map((game, index) => {
           const after = isAfterFullClear(plan.games, total, index);
           const label = t.game(index + 1);
@@ -59,7 +59,14 @@ export function CardGamePlanSummary({
                   tone={game.done ? "done" : after ? "after" : "default"}
                 />
               </div>
-              <span className="inline-flex items-center justify-end gap-1.5 text-[0.8125rem] whitespace-nowrap">
+              <span
+                className={cn(
+                  "inline-flex items-center justify-end gap-1.5 text-[0.8125rem] whitespace-nowrap",
+                  // The longer English status takes more lines in its column, so the bar keeps its width.
+                  language === "en" &&
+                    "@max-[26rem]:max-w-20 @max-[26rem]:flex-col @max-[26rem]:items-end @max-[26rem]:gap-0.5 @max-[26rem]:text-right @max-[26rem]:text-xs @max-[26rem]:leading-tight @max-[26rem]:whitespace-normal",
+                )}
+              >
                 {game.done ? (
                   <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-v2-success">
                     <CheckIcon className="size-3" aria-hidden="true" />

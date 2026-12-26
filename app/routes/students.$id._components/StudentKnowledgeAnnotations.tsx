@@ -25,13 +25,14 @@ export function KnowledgeAnnotatedDescription({
   parts: readonly { key: string; text: string; dynamic: boolean; emphasized: boolean }[];
   entries: readonly PublicKnowledgeEntry[];
 }) {
+  const language = useSiteLanguage();
   const annotatedParts = annotateKnowledgeDescriptionParts(parts, entries);
   return (
     <>
       {annotatedParts.map((part) =>
         part.dynamic ? (
           <span key={part.key} className={part.emphasized ? "font-semibold text-v2-fg" : "text-v2-fg"}>
-            {part.segments[0]?.text}
+            {language === "en" ? part.segments[0]?.text.replace(/(\d) (sec|seconds?|times?)\b/g, "$1\u00a0$2") : part.segments[0]?.text}
           </span>
         ) : (
           <span key={part.key}>{renderAnnotatedSegments(part.segments, part.key)}</span>
