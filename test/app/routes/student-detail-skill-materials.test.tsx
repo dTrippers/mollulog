@@ -230,6 +230,25 @@ describe("the skill rows' 재료 on the student page", () => {
     expect(materialNames(publicRow)).toEqual(["기초 노트"]);
   });
 
+  it("scrolls to a panel when its row is opened, and not when the level changes", async () => {
+    const scrollIntoView = jest.fn();
+    Object.assign(Element.prototype, { scrollIntoView });
+    try {
+      renderPage();
+      const ex = await skillRow("EX 테스트 스킬");
+      expect(scrollIntoView).not.toHaveBeenCalled();
+
+      fireEvent.click(materialsButton(ex));
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+      expect(scrollIntoView).toHaveBeenCalledWith(expect.objectContaining({ block: "nearest" }));
+
+      setLevel("EX 테스트 스킬", 3);
+      expect(scrollIntoView).toHaveBeenCalledTimes(1);
+    } finally {
+      Reflect.deleteProperty(Element.prototype, "scrollIntoView");
+    }
+  });
+
   it("follows the slider, and shows the first level-up at level 1", async () => {
     renderPage();
     const ex = await skillRow("EX 테스트 스킬");
