@@ -136,7 +136,7 @@ function EventHero({
   const points = getHomeEntryPoints(content, minigameType, simulatorAvailable, useSiteLanguage());
   const hasImage = Boolean(content.imageUrl);
   const text = (
-    <div className="flex min-w-0 flex-1 flex-col gap-1 md:[&:lang(en)]:basis-48">
+    <div className="flex min-w-0 flex-1 flex-col gap-1 md:[&:lang(en)]:basis-auto">
       <p className={cn("text-xs md:text-sm", hasImage ? "text-v2-on-media/85" : "text-v2-fg-tertiary")}>
         <EventKindLine content={content} minigameType={minigameType} />
       </p>
