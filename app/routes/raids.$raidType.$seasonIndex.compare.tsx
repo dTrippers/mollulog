@@ -633,7 +633,8 @@ function CutlineChangeRows({
                     ) : null}
                     {cutline.label}
                   </span>
-                  {language === "en" ? (
+                  {/* A boundary row already names its difficulty. */}
+                  {language === "en" && !boundary ? (
                     <span className="hidden font-normal @max-[25rem]/cutlines:block">
                       <DifficultyName difficulty={cutline.difficulty} className="text-xs text-v2-fg-secondary" />
                     </span>
