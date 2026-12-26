@@ -518,9 +518,12 @@ const ROW_GRID = cn(
   "@min-[48rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.5rem_minmax(0,1fr)_1.5rem] @min-[48rem]:gap-x-4",
   "@min-[60rem]:grid-cols-[1.375rem_minmax(10.5rem,12.5rem)_9.75rem_minmax(0,1fr)_auto_1.5rem]",
 );
-// Each impact column needs space for the time and direction beside the usage column.
+// Keep the seven headers aligned with their values, including “<0.1%” at the narrowest table width.
+const TIER_GRID = "grid grid-cols-7 gap-1 @max-[21rem]:gap-px @min-[48rem]:@max-[50rem]:-mx-2 @min-[48rem]:@max-[50rem]:gap-0.5";
+
+// Seven growth percentages and paired English impact results need more space than the summary.
 function needsWideRow(view: ViewKey, impactColumns: ImpactColumn[], language: SiteLanguage) {
-  return view === "impact" && impactColumns.length > 1 && language === "en";
+  return view === "growth" || (view === "impact" && impactColumns.length > 1 && language === "en");
 }
 
 function summaryColumnsClassName(compare: boolean, language: SiteLanguage): string {
@@ -568,7 +571,7 @@ function MetaTableHeader({
       <span>{text.student}</span>
       <span>{entry === "own" ? text.usageOwn : entry === "assist" ? text.usageAssist : text.usage}</span>
       {view === "growth" ? (
-        <span className="grid grid-cols-7 gap-1">
+        <span className={TIER_GRID}>
           {TIER_BUCKETS.map((bucket) => (
             <span key={bucket.key} className="inline-flex items-center justify-center gap-1">
               <span className={cn("size-1.5 rounded-sm", bucket.colorClassName)} />
@@ -754,6 +757,7 @@ function StudentMetaRow({
         <span
           className={cn(
             "col-span-3 col-start-2 min-w-0",
+            view === "growth" && "@max-[23rem]:col-span-full @max-[21rem]:-mx-3",
             wideRow
               ? "@min-[36rem]:col-span-4 @min-[48rem]:col-span-1 @min-[48rem]:col-start-auto"
               : "@min-[36rem]:col-span-1 @min-[36rem]:col-start-auto",
@@ -1011,7 +1015,7 @@ function TierHeatCells({ usage, myBucket }: { usage: RangeStatsStudentUsage; myB
   const shares = tierShares(usage);
   const max = Math.max(0.0001, ...shares.map((item) => item.share));
   return (
-    <span className="grid grid-cols-7 gap-1">
+    <span className={TIER_GRID}>
       {shares.map((item) => (
         <span
           key={item.bucket.key}
