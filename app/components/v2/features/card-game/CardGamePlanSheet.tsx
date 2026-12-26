@@ -97,7 +97,12 @@ export function CardGamePlanSheet({
                 <div
                   // biome-ignore lint/suspicious/noArrayIndexKey: a game has no identity beyond its place in the plan
                   key={index}
-                  className="grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 gap-y-2 rounded-lg bg-v2-inset py-1.5 pr-1.5 pl-2.5 @[35rem]:grid-cols-[3.25rem_minmax(0,1fr)_7.5rem_auto_auto_auto]"
+                  className={cn(
+                    "grid grid-cols-[auto_minmax(0,1fr)_auto_auto] items-center gap-x-2.5 gap-y-2 rounded-lg bg-v2-inset py-1.5 pr-1.5 pl-2.5",
+                    language === "en"
+                      ? "@[35rem]:grid-cols-[3.25rem_minmax(0,1fr)_9rem_auto_auto_auto]"
+                      : "@[35rem]:grid-cols-[3.25rem_minmax(0,1fr)_7.5rem_auto_auto_auto]",
+                  )}
                 >
                   <span className="col-start-1 row-start-1 text-[0.8125rem] whitespace-nowrap text-v2-fg-secondary">
                     {label}
@@ -116,7 +121,8 @@ export function CardGamePlanSheet({
                   <span
                     className={cn(
                       "col-start-2 row-start-1 min-w-0 text-[0.8125rem] @[35rem]:col-start-3",
-                      after ? "text-xs leading-tight text-v2-fg-tertiary" : "whitespace-nowrap",
+                      language === "en" && "@max-[24rem]:col-span-full @max-[24rem]:col-start-1 @max-[24rem]:row-start-3",
+                      after ? "text-xs leading-tight text-v2-fg-tertiary" : "text-balance",
                     )}
                   >
                     {valueText}
@@ -158,7 +164,7 @@ export function CardGamePlanSheet({
                   {game.done ? (
                     <span
                       id={descriptionId}
-                      className="col-span-full row-start-3 text-xs text-v2-fg-tertiary @[35rem]:col-start-2 @[35rem]:row-start-2"
+                      className="col-span-full text-xs text-v2-fg-tertiary @[35rem]:col-start-2 @[35rem]:row-start-2"
                     >
                       {t.settledDescription}
                     </span>

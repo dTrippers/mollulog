@@ -19,12 +19,14 @@ type Stage = EventShopPlanContext["stages"][number];
 
 export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
   const { stacked } = useV2Page();
-  const t = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = messages[language];
   const stages = normalStages(plan);
   const enabled = stages.filter((stage) => plan.state.enabledStages[stage.uid]);
   const disabled = stages.filter((stage) => !plan.state.enabledStages[stage.uid]);
   const runsOf = (stage: Stage) => plan.stageCalculations.stageRuns[stage.uid] ?? 0;
   const extraOf = (stage: Stage) => plan.state.extraStageRuns[stage.uid] ?? 0;
+  const stageAp = (stage: Stage) => formatCount((runsOf(stage) + extraOf(stage)) * stage.entryAp);
   const totalRuns = enabled.reduce((sum, stage) => sum + runsOf(stage), 0);
   const totalExtra = enabled.reduce((sum, stage) => sum + extraOf(stage), 0);
   const totalAp = plan.stageCalculations.questSweepAp + plan.stageCalculations.extraSweepAp;
@@ -64,10 +66,18 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
                 <StageSwitch plan={plan} stage={stage} />
               </div>
               <StageDrops plan={plan} stage={stage} />
-              <div className="flex items-center justify-between gap-3">
+              <div className="@container flex items-center justify-between gap-3">
                 <p className="text-[0.8125rem] text-v2-fg-secondary tabular-nums">
                   {t.requiredSweepsShort} <b className="font-bold text-v2-fg">{runsKnown ? t.runs({ count: runsOf(stage) }) : "—"}</b>
-                  {runsKnown ? ` · ${formatCount((runsOf(stage) + extraOf(stage)) * stage.entryAp)} AP` : null}
+                  {runsKnown &&
+                    (language === "en" ? (
+                      <span className="whitespace-nowrap @max-[17rem]:block">
+                        <span className="@max-[17rem]:hidden"> · </span>
+                        {stageAp(stage)} AP
+                      </span>
+                    ) : (
+                      ` · ${stageAp(stage)} AP`
+                    ))}
                 </p>
                 <ExtraRunsInput plan={plan} stage={stage} />
               </div>
@@ -110,7 +120,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
                 <th scope="col" className="font-normal">
                   {t.dropColumn}
                 </th>
-                <th scope="col" className="w-[5.25rem] text-right font-normal">
+                <th scope="col" className="w-[5.25rem] text-right font-normal whitespace-nowrap">
                   {t.requiredSweeps}
                 </th>
                 <th scope="col" className="w-32 pl-4 font-normal">
@@ -142,7 +152,7 @@ export function ShopStagesSection({ plan }: { plan: EventShopPlanContext }) {
                     <td className="pl-4">{on ? <ExtraRunsInput plan={plan} stage={stage} /> : null}</td>
                     <td className="pr-3.5 text-right font-semibold tabular-nums text-v2-fg">
                       {on && runsKnown ? (
-                        formatCount((runs + extraOf(stage)) * stage.entryAp)
+                        stageAp(stage)
                       ) : (
                         <span className="font-normal text-v2-fg-tertiary">—</span>
                       )}

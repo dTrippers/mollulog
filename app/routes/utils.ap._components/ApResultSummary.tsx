@@ -56,7 +56,9 @@ export default function ApResultSummary(props: Props) {
           className={`text-2xl font-bold tabular-nums md:text-2xl ${isShort ? "text-red-700 dark:text-red-400" : "text-green-700 dark:text-green-400"}`}
         >
           {props.message ? `${props.message} ` : ""}
-          {(isShort ? t.short : t.spare)({ ap: formatAp(result) })}
+          <span className={language === "en" ? "whitespace-nowrap" : undefined}>
+            {(isShort ? t.short : t.spare)({ ap: formatAp(result) })}
+          </span>
         </p>
       </div>
     );

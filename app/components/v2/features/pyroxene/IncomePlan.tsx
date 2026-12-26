@@ -177,7 +177,7 @@ function SourceRow({
     <div className="flex flex-col py-1.5">
       {/* Actions that do not fit beside the label move to their own line, aligned to the end. */}
       <div className="flex min-h-8 flex-wrap items-center justify-end gap-x-2 gap-y-1">
-        <span className="mr-auto min-w-0 flex-1 basis-auto">
+        <span className="mr-auto min-w-min flex-1">
           <span className="block text-sm text-v2-fg">{label}</span>
           {detail ? <span className="block text-xs text-v2-fg-tertiary tabular-nums">{detail}</span> : null}
         </span>
@@ -243,7 +243,8 @@ function MonthlyPackageRow({
   onAdd: () => void;
   onDelete: (uid: string) => void;
 }) {
-  const t = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const switchId = useId();
@@ -297,7 +298,12 @@ function MonthlyPackageRow({
                     <li key={item.uid} className="flex min-h-8 items-center gap-2">
                       <span className="min-w-0 flex-1 text-sm">
                         <span className="text-v2-fg">{item.name}</span>
-                        <span className="ml-1.5 text-xs text-v2-fg-tertiary tabular-nums">
+                        <span
+                          className={cn(
+                            "ml-1.5 text-xs text-v2-fg-tertiary tabular-nums",
+                            language === "en" && "inline-block whitespace-nowrap",
+                          )}
+                        >
                           {dayjs(item.date).tz(KST).format("MM/DD")}~ · {t.days({ days: item.activeDays })}
                         </span>
                       </span>
@@ -682,7 +688,8 @@ export function AddIncomeDialog({
   saving: boolean;
   handlers: IncomePlanHandlers;
 }) {
-  const t = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = messages[language];
   const resourceLabels = usePyroxeneResourceLabels();
   const tabNames: Record<AddTab, string> = { buy: t.buy, monthly: t.monthlyPackage, ap: t.apPackage, other: t.otherGain };
   const open = tab !== null;
@@ -849,7 +856,7 @@ export function AddIncomeDialog({
               <label htmlFor={`${idPrefix}-${key}`} className="min-w-0 flex-1 text-sm text-v2-fg">
                 {resourceLabels[key]}
               </label>
-              <div className="w-40">
+              <div className={language === "en" ? "w-40 max-w-[45%]" : "w-40"}>
                 <NumberInput
                   id={`${idPrefix}-${key}`}
                   grouped

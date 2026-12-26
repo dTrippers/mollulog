@@ -155,6 +155,7 @@ function EventIdentity({ event, planned }: { event: Props["event"]; planned: boo
   const language = useSiteLanguage();
   const t = messages[language];
   const runTypeLabel = eventRunTypeLabel(event.runType, language);
+  const endDate = event.endAt ? formatApShortDate(event.endAt, language) : "";
   return (
     <div className="flex min-w-0 items-start gap-3">
       <PlannerEventThumbnail
@@ -168,8 +169,14 @@ function EventIdentity({ event, planned }: { event: Props["event"]; planned: boo
         <div className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-muted-foreground">
           <span className="whitespace-nowrap">
             {runTypeLabel ? `${runTypeLabel} · ` : ""}
-            {formatApShortDate(event.startAt, language)} ~ {event.endAt ? formatApShortDate(event.endAt, language) : ""}
+            {formatApShortDate(event.startAt, language)} ~{language === "en" ? null : ` ${endDate}`}
           </span>
+          {language === "en" && endDate ? (
+            <span className="-ml-1.5 whitespace-nowrap">
+              {"\u00a0"}
+              {endDate}
+            </span>
+          ) : null}
           {event.exchangeUntil ? (
             <span className="whitespace-nowrap">
               · {t.exchangeUntil({ date: formatApDate(event.exchangeUntil, language) })}

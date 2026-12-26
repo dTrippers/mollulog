@@ -11,6 +11,7 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { cn } from "~/lib/utils";
 import { messages } from "~/messages/event-shop/shop-mobile-result-bar";
+import { messages as resultMessages } from "~/messages/event-shop/shop-result-panel";
 import { resourceShortfalls, resultSlotState, stageRunRows } from "./shop/shop-model";
 import { formatCount, NamedText, Pill } from "./shop/shop-ui";
 
@@ -45,6 +46,9 @@ export function ShopMobileResultBar({
           aria-haspopup="dialog"
           aria-expanded={sheetPanelId === "result"}
           aria-label={t.openResult}
+          aria-description={
+            slot.kind === "ready" && short.length === 0 && plan.collectableResources.length > 0 ? t.allEnough : undefined
+          }
           onClick={() => openSheet("result")}
           className={cn(
             "flex w-full items-center gap-3 rounded-[14px] bg-v2-popover-surface px-3.5 py-3 text-left shadow-lg backdrop-blur-md",
@@ -75,7 +79,12 @@ export function ShopMobileResultBar({
                   ) : short.length > 1 ? (
                     <Pill tone="danger">{t.shortCurrencies({ count: short.length })}</Pill>
                   ) : plan.collectableResources.length > 0 ? (
-                    <Pill tone="success">{t.allEnough}</Pill>
+                    <span className={cn("flex", language === "en" && "@container/coverage min-w-0 grow")}>
+                      <Pill tone="success">
+                        <span className="hidden @max-[9rem]/coverage:inline">{resultMessages[language].enough}</span>
+                        <span className="@max-[9rem]/coverage:hidden">{t.allEnough}</span>
+                      </Pill>
+                    </span>
                   ) : null}
                 </span>
                 <span className="mt-0.5 block text-xs text-v2-fg-tertiary">

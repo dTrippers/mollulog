@@ -699,7 +699,8 @@ function StackedStudentCard({
   removeDialog: ReactNode;
 }) {
   const { student, row, name, showSteps } = context;
-  const t = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = messages[language];
   const { name: mainName, variant } = splitVisibleStudentName(student.name);
   const groups = tab.groups.map(getGrowthGroup);
   const showEquipmentNames = tab.key === "equipment";
@@ -713,9 +714,19 @@ function StackedStudentCard({
       <div className="flex min-h-8 items-center gap-2">
         {reorder ? <DragHandle name={name} reorder={reorder} /> : null}
         <StudentThumbnail student={student} size="stacked" />
-        <span lang={student.nameLanguage} className="min-w-0 flex-1 truncate text-sm font-semibold text-v2-fg">
+        <span
+          lang={student.nameLanguage}
+          className={cn(
+            "min-w-0 flex-1 text-sm font-semibold text-v2-fg",
+            language === "en" ? "flex flex-wrap items-baseline gap-x-1 wrap-anywhere" : "truncate",
+          )}
+        >
           {mainName}
-          {variant ? <span className="ml-1 text-xs font-normal text-v2-fg-tertiary">{variant}</span> : null}
+          {variant ? (
+            <span className={cn("text-xs font-normal text-v2-fg-tertiary", language !== "en" && "ml-1")}>
+              {variant}
+            </span>
+          ) : null}
         </span>
         {reorder ? (
           <span className="flex shrink-0 gap-1">

@@ -407,12 +407,12 @@ export default function PlannerQuickEdit({
         </h3>
       </div>
 
-      <form className="space-y-4" onSubmit={(event) => void handleSubmit(event)}>
+      <form className="@container space-y-4" onSubmit={(event) => void handleSubmit(event)}>
         {kind === "package" ? (
           <fieldset className="space-y-2">
             <legend className="text-sm font-medium">{t.packageProduct}</legend>
             <input type="hidden" name="packageType" value={packageType} />
-            <div className="grid gap-2 sm:grid-cols-3">
+            <div className={`grid gap-2 ${language === "en" ? "@[40rem]:grid-cols-3" : "sm:grid-cols-3"}`}>
               {(
                 [
                   ["half", "하프 패키지"],
@@ -482,7 +482,7 @@ export default function PlannerQuickEdit({
           )}
         </div>
         {kind === "other" ? (
-          <div className="grid gap-3 sm:grid-cols-3">
+          <div className={`grid gap-3 ${language === "en" ? "@[31rem]:grid-cols-3" : "sm:grid-cols-3"}`}>
             {(["pyroxene", "oneTimeTicket", "tenTimeTicket"] as const).map((resource) => (
               <label key={resource} className="block space-y-1 text-sm">
                 <span>{resourceLabel(resource, language)}</span>

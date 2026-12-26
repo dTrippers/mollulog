@@ -41,7 +41,7 @@ export function CardGamePlanSummary({
         </Button>
       }
     >
-      <div className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3.5">
+      <div className="@container grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-3.5">
         {plan.games.map((game, index) => {
           const after = isAfterFullClear(plan.games, total, index);
           const label = t.game(index + 1);
@@ -50,7 +50,9 @@ export function CardGamePlanSummary({
             // biome-ignore lint/suspicious/noArrayIndexKey: a game has no identity beyond its place in the plan
             <div key={index} className="col-span-full grid grid-cols-subgrid items-center">
               <span className="text-[0.8125rem] whitespace-nowrap text-v2-fg-secondary">{label}</span>
-              <div className="min-w-0">
+              <div
+                className={cn("min-w-0", language === "en" && "@max-[26rem]:col-span-full @max-[26rem]:row-start-2")}
+              >
                 <CardGameProgressBar
                   floors={floors}
                   progress={game.progress}
@@ -59,7 +61,12 @@ export function CardGamePlanSummary({
                   tone={game.done ? "done" : after ? "after" : "default"}
                 />
               </div>
-              <span className="inline-flex items-center justify-end gap-1.5 text-[0.8125rem] whitespace-nowrap">
+              <span
+                className={cn(
+                  "inline-flex items-center justify-end gap-1.5 text-[0.8125rem] whitespace-nowrap",
+                  language === "en" && "@max-[26rem]:col-span-2 @max-[26rem]:flex-wrap @max-[26rem]:gap-1",
+                )}
+              >
                 {game.done ? (
                   <span className="inline-flex items-center gap-0.5 text-xs font-semibold text-v2-success">
                     <CheckIcon className="size-3" aria-hidden="true" />

@@ -121,7 +121,8 @@ export function OwnedResourcesDialog({
   onClose: () => void;
   onSubmit: (values: OwnedResourceValues, received: ReadonlySet<string>) => void;
 }) {
-  const t = messages[useSiteLanguage()];
+  const language = useSiteLanguage();
+  const t = messages[language];
   const resourceLabels = usePyroxeneResourceLabels();
   const stackLabels = useRecruitmentStackLabels();
   const [values, setValues] = useState<DraftValues>(initialValues ?? EMPTY_DRAFT);
@@ -163,7 +164,7 @@ export function OwnedResourcesDialog({
             <label htmlFor={`${idPrefix}-${key}`} className="min-w-0 flex-1 text-sm text-v2-fg">
               {resourceLabels[key]}
             </label>
-            <div className="w-44">
+            <div className={language === "en" ? "w-44 max-w-[45%]" : "w-44"}>
               <NumberInput
                 id={`${idPrefix}-${key}`}
                 grouped
@@ -192,7 +193,7 @@ export function OwnedResourcesDialog({
             <label htmlFor={`${idPrefix}-${scope}`} className="min-w-0 flex-1 text-sm text-v2-fg">
               {stackLabels[scope]}
             </label>
-            <div className="w-44">
+            <div className={language === "en" ? "w-44 max-w-[45%]" : "w-44"}>
               <NumberInput
                 id={`${idPrefix}-${scope}`}
                 grouped
