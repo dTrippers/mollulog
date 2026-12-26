@@ -6,7 +6,7 @@ jest.mock("~/lib/preference-submission.client", () => ({ submitPreference: jest.
 jest.mock("~/lib/english-site", () => ({ isEnglishSiteOpen: jest.fn(() => true) }));
 
 import { act, fireEvent, render, renderHook, screen, within } from "@testing-library/react";
-import type { ReactNode } from "react";
+import { type ReactNode, StrictMode } from "react";
 import { renderToString } from "react-dom/server";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import NavigationBar from "~/components/v2/layout/navigation/NavigationBar";
@@ -232,7 +232,55 @@ describe("English hint", () => {
   });
 });
 
+describe("language switch from the hint", () => {
+  const layoutOnScreen = (placement: string) =>
+    jest.spyOn(Element.prototype, "getClientRects").mockImplementation(function (this: Element) {
+      return (this.getAttribute("data-settings-placement") === placement ? [{}] : []) as unknown as DOMRectList;
+    });
+
+  afterEach(() => {
+    jest.restoreAllMocks();
+    window.sessionStorage.clear();
+  });
+
+  it.each(["expanded", "rail", "mobile"])("opens the settings of the %s layout and marks English there", async (placement) => {
+    jest.useFakeTimers();
+    layoutOnScreen(placement);
+    setBrowserLanguages(["en-US"]);
+    render(navigation());
+
+    fireEvent.click(screen.getAllByRole("link", { name: "Switch" })[0]);
+
+    const dialog = screen.getByRole("dialog", { name: "설정" });
+    expect(dialog.closest("[data-settings-placement]")?.getAttribute("data-settings-placement")).toBe(placement);
+    expect(screen.queryByText(HINT_TEXT)).toBeNull();
+    const marked = () =>
+      within(dialog)
+        .getAllByRole("link")
+        .filter((link) => link.className.includes("font-semibold"))
+        .map((link) => link.textContent);
+    expect(marked()).toEqual(["한국어"]);
+    await act(async () => { jest.advanceTimersByTime(500); });
+    expect(marked()).toEqual(["English"]);
+  });
+
+  it.each(["expanded", "rail", "mobile"])("opens the settings once on the English page in the %s layout", (placement) => {
+    jest.useFakeTimers();
+    layoutOnScreen(placement);
+    window.sessionStorage.setItem("mollulog:show-language-setting", "en");
+    const first = render(<StrictMode>{navigation({ language: "en", settled: true })}</StrictMode>);
+    const dialog = screen.getByRole("dialog", { name: "Settings" });
+    expect(dialog.closest("[data-settings-placement]")?.getAttribute("data-settings-placement")).toBe(placement);
+
+    act(() => { jest.runOnlyPendingTimers(); });
+    first.unmount();
+    render(navigation({ language: "en", settled: true }));
+    expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
+  });
+});
+
 describe("useSiteLanguageChoice", () => {
+  const showSettings = jest.fn();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <SiteLanguageProvider value="ko">{children}</SiteLanguageProvider>
   );
@@ -246,7 +294,7 @@ describe("useSiteLanguageChoice", () => {
     let finishSave: () => void = () => undefined;
     const submit = jest.fn((_preference: unknown) => new Promise<void>((resolve) => { finishSave = resolve; }));
     const openAddress = jest.fn();
-    const { result } = renderHook(() => useSiteLanguageChoice(false, { submit, openAddress }), { wrapper });
+    const { result } = renderHook(() => useSiteLanguageChoice(false, showSettings, { submit, openAddress }), { wrapper });
     const event = linkClick();
 
     act(() => result.current.handleLanguageLinkClick(event as never));
@@ -259,18 +307,44 @@ describe("useSiteLanguageChoice", () => {
     expect(openAddress).toHaveBeenCalledWith("https://mollulog.net/en/students");
   });
 
+  it("shows the settings before a switch from the hint opens the address", async () => {
+    jest.useFakeTimers();
+    const openAddress = jest.fn();
+    const show = jest.fn();
+    const { result } = renderHook(
+      () => useSiteLanguageChoice(false, show, { submit: () => Promise.resolve(), openAddress }),
+      { wrapper },
+    );
+
+    await act(async () => result.current.handleHintSwitch(linkClick() as never));
+    expect(show).toHaveBeenCalledTimes(1);
+    expect(result.current.switchingTo).toBeNull();
+    await act(async () => { jest.advanceTimersByTime(500); });
+    expect(result.current.switchingTo).toBe("en");
+    expect(openAddress).not.toHaveBeenCalled();
+    await act(async () => { jest.advanceTimersByTime(500); });
+    expect(openAddress).toHaveBeenCalledWith("https://mollulog.net/en/students");
+    expect(window.sessionStorage.getItem("mollulog:show-language-setting")).toBe("en");
+    window.sessionStorage.clear();
+
+    const newTab = linkClick({ metaKey: true });
+    await act(async () => result.current.handleHintSwitch(newTab as never));
+    expect(newTab.preventDefault).not.toHaveBeenCalled();
+    expect(show).toHaveBeenCalledTimes(1);
+  });
+
   it("still opens the address when the save fails or hangs", async () => {
     jest.useFakeTimers();
     const openAddress = jest.fn();
     const failing = renderHook(
-      () => useSiteLanguageChoice(false, { submit: () => Promise.reject(new Error("offline")), openAddress }),
+      () => useSiteLanguageChoice(false, showSettings, { submit: () => Promise.reject(new Error("offline")), openAddress }),
       { wrapper },
     );
     await act(async () => failing.result.current.handleLanguageLinkClick(linkClick() as never));
     expect(openAddress).toHaveBeenCalledTimes(1);
 
     const hanging = renderHook(
-      () => useSiteLanguageChoice(false, { submit: () => new Promise(() => undefined), openAddress }),
+      () => useSiteLanguageChoice(false, showSettings, { submit: () => new Promise(() => undefined), openAddress }),
       { wrapper },
     );
     await act(async () => hanging.result.current.handleLanguageLinkClick(linkClick() as never));
@@ -281,7 +355,7 @@ describe("useSiteLanguageChoice", () => {
 
   it("leaves the link to the browser for a new tab and for the current language once it is settled", () => {
     const submit = jest.fn((_preference: unknown) => Promise.resolve());
-    const { result } = renderHook(() => useSiteLanguageChoice(false, { submit }), { wrapper });
+    const { result } = renderHook(() => useSiteLanguageChoice(false, showSettings, { submit }), { wrapper });
     const newTab = linkClick({ metaKey: true });
     act(() => result.current.handleLanguageLinkClick(newTab as never));
     expect(newTab.preventDefault).not.toHaveBeenCalled();
@@ -295,7 +369,7 @@ describe("useSiteLanguageChoice", () => {
 
   it("saves a language chosen after the first choice", () => {
     const submit = jest.fn((_preference: unknown) => Promise.resolve());
-    const { result } = renderHook(() => useSiteLanguageChoice(true, { submit, openAddress: jest.fn() }), { wrapper });
+    const { result } = renderHook(() => useSiteLanguageChoice(true, showSettings, { submit, openAddress: jest.fn() }), { wrapper });
 
     act(() => result.current.handleLanguageLinkClick(linkClick() as never));
     expect(submit).toHaveBeenCalledWith({ siteLanguageSettled: true, siteLanguage: "en" });

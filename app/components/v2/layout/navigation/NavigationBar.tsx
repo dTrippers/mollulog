@@ -106,6 +106,7 @@ type NavigationSettingsProps = {
   darkMode: boolean;
   onDarkModeChange: (darkMode: boolean) => void;
   onLanguageLinkClick: (event: ReactMouseEvent<HTMLAnchorElement>) => void;
+  switchingTo: SiteLanguage | null;
 };
 
 type NavigationSearchVariant = "desktop" | "mobile" | "rail";
@@ -450,7 +451,23 @@ export default function NavigationBar({
     group?: NavigationRailGroup;
   } | null>(null);
   const [openPopover, setOpenPopover] = useState<DesktopNavigationPopover | null>(null);
-  const { showHint, closeHint, handleLanguageLinkClick } = useSiteLanguageChoice(siteLanguageSettled);
+  const [isMobileSettingsOpen, setIsMobileSettingsOpen] = useState(false);
+  // All three layouts are in the document and CSS shows one of them, so the settings button on screen says which opens.
+  const showSettings = useCallback(() => {
+    const shown = [...document.querySelectorAll<HTMLElement>("[data-settings-placement]")].find(
+      (element) => element.getClientRects().length > 0,
+    );
+    const placement = shown?.dataset.settingsPlacement;
+    if (placement === "mobile") setIsMobileSettingsOpen(true);
+    if (placement === "expanded" || placement === "rail") {
+      setActiveFlyout(null);
+      setOpenPopover(`${placement}-settings`);
+    }
+  }, []);
+  const { showHint, closeHint, handleLanguageLinkClick, handleHintSwitch, switchingTo } = useSiteLanguageChoice(
+    siteLanguageSettled,
+    showSettings,
+  );
 
   useEffect(() => {
     setLocalUnreadNotificationCount(unreadNotificationCount);
@@ -538,6 +555,7 @@ export default function NavigationBar({
     darkMode,
     onDarkModeChange: (next) => setDarkMode(() => next),
     onLanguageLinkClick: handleLanguageLinkClick,
+    switchingTo,
   };
 
   const accountFooter = (
@@ -763,7 +781,7 @@ export default function NavigationBar({
         </div>
         {showHint ? (
           <SiteLanguageHint
-            onSwitch={handleLanguageLinkClick}
+            onSwitch={handleHintSwitch}
             onClose={closeHint}
             className="bottom-3 left-full ml-3"
           />
@@ -779,7 +797,10 @@ export default function NavigationBar({
         siteBanner={siteBanner}
         onDismissSiteBanner={onDismissSiteBanner}
         settingsProps={settingsProps}
+        isSettingsOpen={isMobileSettingsOpen}
+        setIsSettingsOpen={setIsMobileSettingsOpen}
         showLanguageHint={showHint}
+        onLanguageHintSwitch={handleHintSwitch}
         onCloseLanguageHint={closeHint}
       />
 
@@ -1031,7 +1052,10 @@ function MobileBrandHeader({
   siteBanner,
   onDismissSiteBanner,
   settingsProps,
+  isSettingsOpen,
+  setIsSettingsOpen,
   showLanguageHint,
+  onLanguageHintSwitch,
   onCloseLanguageHint,
 }: {
   currentUsername: string | null;
@@ -1042,13 +1066,15 @@ function MobileBrandHeader({
   siteBanner: SiteBannerData | null;
   onDismissSiteBanner: (uid: string) => void;
   settingsProps: NavigationSettingsProps;
+  isSettingsOpen: boolean;
+  setIsSettingsOpen: (isOpen: boolean) => void;
   showLanguageHint: boolean;
+  onLanguageHintSwitch: NavigationSettingsProps["onLanguageLinkClick"];
   onCloseLanguageHint: () => void;
 }) {
   const t = messages[useSiteLanguage()];
   const [isSearchOpen, setIsSearchOpen] = useState(false);
   const [isNotificationOpen, setIsNotificationOpen] = useState(false);
-  const [isSettingsOpen, setIsSettingsOpen] = useState(false);
   const bannerRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
@@ -1088,7 +1114,7 @@ function MobileBrandHeader({
     setIsSearchOpen(false);
     setIsNotificationOpen(false);
     setIsSettingsOpen(false);
-  }, [searchResetKey]);
+  }, [searchResetKey, setIsSettingsOpen]);
 
   return (
     <header
@@ -1167,7 +1193,7 @@ function MobileBrandHeader({
 
       {showLanguageHint && !isSearchOpen ? (
         <SiteLanguageHint
-          onSwitch={settingsProps.onLanguageLinkClick}
+          onSwitch={onLanguageHintSwitch}
           onClose={onCloseLanguageHint}
           className="top-full right-3 mt-1"
         />

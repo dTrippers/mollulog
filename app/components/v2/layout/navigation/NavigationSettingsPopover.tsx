@@ -23,6 +23,8 @@ type NavigationSettingsPopoverProps = {
   darkMode: boolean;
   onDarkModeChange: (darkMode: boolean) => void;
   onLanguageLinkClick: (event: MouseEvent<HTMLAnchorElement>) => void;
+  // The language the page is about to change to, marked as chosen before the new page loads.
+  switchingTo: SiteLanguage | null;
   isOpen: boolean;
   onOpenChange: (isOpen: boolean) => void;
 };
@@ -40,6 +42,7 @@ export function NavigationSettingsPopover({
   darkMode,
   onDarkModeChange,
   onLanguageLinkClick,
+  switchingTo,
   isOpen,
   onOpenChange,
 }: NavigationSettingsPopoverProps) {
@@ -122,7 +125,7 @@ export function NavigationSettingsPopover({
               <span className="min-w-0 flex-1 text-sm text-v2-fg" aria-hidden="true">
                 {t.language}
               </span>
-              <LanguageLinks label={t.language} onLinkClick={onLanguageLinkClick} />
+              <LanguageLinks label={t.language} switchingTo={switchingTo} onLinkClick={onLanguageLinkClick} />
             </div>
           ) : null}
         </NavigationPopoverSurface>
@@ -134,9 +137,11 @@ export function NavigationSettingsPopover({
 // The languages have different router basenames, so these are plain links that load the page again.
 function LanguageLinks({
   label,
+  switchingTo,
   onLinkClick,
 }: {
   label: string;
+  switchingTo: SiteLanguage | null;
   onLinkClick: (event: MouseEvent<HTMLAnchorElement>) => void;
 }) {
   const currentLanguage = useSiteLanguage();
@@ -144,17 +149,17 @@ function LanguageLinks({
   return (
     <nav aria-label={label} className="inline-flex shrink-0 gap-0.5 rounded-md bg-v2-inset p-0.5">
       {SITE_LANGUAGES.map((language) => {
-        const isCurrent = language === currentLanguage;
+        const isMarked = language === (switchingTo ?? currentLanguage);
         return (
           <a
             key={language}
             href={localizedPath(`${pathname}${search}`, language)}
             lang={language}
             hrefLang={language}
-            aria-current={isCurrent ? "page" : undefined}
+            aria-current={language === currentLanguage ? "page" : undefined}
             className={cn(
               "inline-flex min-h-6 items-center rounded-md px-2 text-xs whitespace-nowrap v2-interaction-transition",
-              isCurrent
+              isMarked
                 ? "bg-v2-elevated font-semibold text-v2-fg shadow-sm"
                 : "font-medium text-v2-fg-secondary hover:text-v2-fg",
               v2FocusRing,
