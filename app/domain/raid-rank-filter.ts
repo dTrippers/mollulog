@@ -81,6 +81,19 @@ export function mergeFilteredStudents(
   return results;
 }
 
+/**
+ * Adds one tier of a student to the exclusions and keeps the tiers excluded before it. A student already excluded at
+ * any tier stays so.
+ */
+export function addExcludedStudentTier(
+  prev: RaidRankStudentFilter[],
+  { uid, tier }: { uid: string; tier: number },
+): RaidRankStudentFilter[] {
+  const tiers = prev.find((student) => student.uid === uid)?.tiers;
+  if (tiers && (tiers.length === 0 || tiers.includes(tier))) return prev;
+  return mergeFilteredStudents(prev, { uid, tiers: [...(tiers ?? []), tier] });
+}
+
 type RaidRankApiStudentFilter = {
   uid: string;
   tiers: Array<[number] | [number, number]>;

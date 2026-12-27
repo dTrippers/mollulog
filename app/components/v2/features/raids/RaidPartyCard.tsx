@@ -128,7 +128,7 @@ function PartySlot({
                   {...getV2LinkTransitionProps("forward", () => setOpen(false))}
                 >
                   <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">{action.label}</span>
+                  <span className="min-w-0 flex-1 text-balance break-keep">{action.label}</span>
                   <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                 </Link>
               ) : (
@@ -142,7 +142,7 @@ function PartySlot({
                   }}
                 >
                   <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">{action.label}</span>
+                  <span className="min-w-0 flex-1 text-balance break-keep">{action.label}</span>
                 </button>
               ),
             )

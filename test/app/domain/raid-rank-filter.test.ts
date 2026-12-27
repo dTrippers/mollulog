@@ -1,6 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
 import { buildRaidPartyStudentMap, isRepresentativeStudent, type RaidPartyStudentMap } from "~/domain/raid-party";
 import {
+  addExcludedStudentTier,
   buildRaidRankApiFilter,
   difficultyScoreRange,
   formationMatchesFilter,
@@ -173,6 +174,20 @@ describe("merging a filtered student", () => {
     const one = mergeFilteredStudents([], { uid: "a", tiers: [8] });
     expect(one).toEqual([{ uid: "a", tiers: [8] }]);
     expect(mergeFilteredStudents(one, { uid: "a", tiers: [9] })).toEqual([{ uid: "a", tiers: [9] }]);
+  });
+});
+
+describe("excluding a tier of a student", () => {
+  it("keeps the tiers excluded before", () => {
+    const one = addExcludedStudentTier([], { uid: "a", tier: 7 });
+    expect(one).toEqual([{ uid: "a", tiers: [7] }]);
+    expect(addExcludedStudentTier(one, { uid: "a", tier: 8 })).toEqual([{ uid: "a", tiers: [7, 8] }]);
+    expect(addExcludedStudentTier(one, { uid: "a", tier: 7 })).toEqual(one);
+  });
+
+  it("does not narrow a student excluded at any tier", () => {
+    const any = [{ uid: "a", tiers: [] }];
+    expect(addExcludedStudentTier(any, { uid: "a", tier: 7 })).toEqual(any);
   });
 });
 

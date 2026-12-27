@@ -11,6 +11,7 @@ import {
   RaidPartyCard,
   type RaidPartyStudentAction,
 } from "~/components/v2/features/raids/RaidPartyCard";
+import { tierMeaning } from "~/components/v2/features/students/TierFace";
 import { PanelAction, PanelSheet } from "~/components/v2/layout";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
@@ -24,6 +25,7 @@ import { EXACT_PARTY_SEARCH_PARAM, parseExactParties } from "~/domain/raid-exact
 import { canClearWithRecruitedTiers } from "~/domain/raid-formation";
 import { buildRaidPartyStudentMap, type PartySlotView, partySlotsFromRank } from "~/domain/raid-party";
 import {
+  addExcludedStudentTier,
   buildRaidRankApiFilter,
   difficultyScoreRange,
   mergeFilteredStudents,
@@ -266,21 +268,26 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
     return canClearWithRecruitedTiers(slots, recruitedStudentTiers, studentForms) ? <FormationTierBadge /> : null;
   };
 
+  // A student's growth differs between parties, so each condition comes for the student at any tier and, when the record
+  // has it, for the tier of the tapped slot.
   const getStudentActions = (slot: PartySlotView): RaidPartyStudentAction[] => {
-    const uid = slot.uid;
+    const { uid, tier } = slot;
     if (!uid) return [];
-    const tiers = slot.tier ? [slot.tier] : [];
-    return [
-      {
-        key: "include",
-        label: text.onlyWith,
-        Icon: INCLUDE_ACTION_ICON,
-        onSelect: () =>
-          setFilterState((previous) => ({
-            ...previous,
-            includeStudents: mergeFilteredStudents(previous.includeStudents, { uid, tiers }),
-          })),
-      },
+    const include = (tiers: number[]) =>
+      setFilterState((previous) => ({
+        ...previous,
+        includeStudents: mergeFilteredStudents(previous.includeStudents, { uid, tiers }),
+      }));
+    const actions: (RaidPartyStudentAction | null)[] = [
+      { key: "include", label: text.onlyWith, Icon: INCLUDE_ACTION_ICON, onSelect: () => include([]) },
+      tier
+        ? {
+            key: "include-tier",
+            label: text.onlyWithTier({ tier: tierMeaning(tier, language) }),
+            Icon: INCLUDE_ACTION_ICON,
+            onSelect: () => include([tier]),
+          }
+        : null,
       {
         key: "exclude",
         label: text.onlyWithout,
@@ -288,10 +295,23 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
         onSelect: () =>
           setFilterState((previous) => ({
             ...previous,
-            excludeStudents: mergeFilteredStudents(previous.excludeStudents, { uid, tiers }),
+            excludeStudents: mergeFilteredStudents(previous.excludeStudents, { uid, tiers: [] }),
           })),
       },
+      tier
+        ? {
+            key: "exclude-tier",
+            label: text.onlyWithoutTier({ tier: tierMeaning(tier, language) }),
+            Icon: EXCLUDE_ACTION_ICON,
+            onSelect: () =>
+              setFilterState((previous) => ({
+                ...previous,
+                excludeStudents: addExcludedStudentTier(previous.excludeStudents, { uid, tier }),
+              })),
+          }
+        : null,
     ];
+    return actions.filter((action) => action !== null);
   };
 
   const filtersApplied = hasAppliedRaidRankFilterSettings(settings, signedIn) || partyCount !== null;
