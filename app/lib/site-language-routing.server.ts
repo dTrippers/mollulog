@@ -27,11 +27,11 @@ export function createTrailingSlashResponse(request: Request): Response | null {
  * other request, which then goes to the request handler of its language.
  */
 export function createClosedJapaneseSiteResponse(request: Request): Response | null {
-  // An action must run where it was sent.
-  if (request.method !== "GET" && request.method !== "HEAD") return null;
   const url = new URL(request.url);
   const { language, sitePath } = parseSiteAddress(url.pathname);
   if (language !== "ja" || isJapaneseSiteOpen()) return null;
+  // No page of the closed site sends an action, and a redirect would drop its body.
+  if (request.method !== "GET" && request.method !== "HEAD") return new Response(null, { status: 404 });
 
   const isDataRequest = sitePath.endsWith(".data");
   const pagePath = isDataRequest ? dataRequestPagePath(sitePath) : sitePath;
@@ -52,8 +52,9 @@ function redirectToKorean(location: string, isDataRequest: boolean): Response {
   return new Response(null, { status: 204, headers });
 }
 
-/** `/register.data` loads `/register`, and `/register/_.data` loads `/register/`. */
+/** `/_root.data` loads `/`, `/register.data` loads `/register`, and `/register/_.data` loads `/register/`. */
 function dataRequestPagePath(sitePath: string): string {
+  if (sitePath === "/_root.data") return "/";
   if (sitePath.endsWith("/_.data")) return sitePath.slice(0, -"_.data".length);
   return sitePath.slice(0, -".data".length);
 }

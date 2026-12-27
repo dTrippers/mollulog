@@ -355,7 +355,7 @@ describe("the language of the consent page", () => {
     expect((result as Response).headers.get("X-Remix-Reload-Document")).toBe("true");
     expect((result as Response).headers.get("Cache-Control")).toBe("private, no-store");
 
-    for (const requestHeaders of [{}, { "Accept-Language": "ko-KR,en;q=0.9" }, { "Accept-Language": "*" }]) {
+    for (const requestHeaders of [{}, { "Accept-Language": "ko-KR,en;q=0.9" }, { "Accept-Language": "ko;q=1,en;q=0.9" }, { "Accept-Language": "*" }]) {
       expect(location(await open(koreanUrl, requestHeaders as Record<string, string>))).toBeNull();
     }
   });

@@ -34,8 +34,16 @@ describe("the site while its Japanese part is closed", () => {
     expect(response?.headers.get("X-Remix-Reload-Document")).toBe("true");
   });
 
+  it("sends the data request of the home page to the Korean home page", () => {
+    expect(respond("/ja/_root.data")?.headers.get("X-Remix-Redirect")).toBe("https://mollulog.net/");
+  });
+
   it("leaves every other request to the site", () => {
     for (const path of ["/", "/students", "/en", "/en/students", "/japan"]) expect(respond(path)).toBeNull();
-    expect(respond("/ja/students", "POST")).toBeNull();
+    expect(respond("/students", "POST")).toBeNull();
+  });
+
+  it("runs no action of the closed site", () => {
+    expect(respond("/ja/oauth/authorize", "POST")?.status).toBe(404);
   });
 });

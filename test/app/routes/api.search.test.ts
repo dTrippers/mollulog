@@ -1,5 +1,6 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import type { GameText } from "~/lib/game-text";
 import { getSenseiChatAccess } from "~/models/sensei";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
@@ -68,6 +69,13 @@ jest.mock("~/models/timeline-content.server", () => ({
 
 jest.mock("~/models/timeline-dates.server", () => ({
   applyTimelineDateRule: jest.fn((_env: unknown, contents: unknown) => Promise.resolve(contents)),
+}));
+
+const mockContentNames: Record<string, GameText> = {};
+jest.mock("~/models/content-namer", () => ({
+  createNameReader: jest.fn(() => ({
+    everyNamer: async () => (row: { contentUid: string }) => [mockContentNames[row.contentUid] ?? "Name unavailable"],
+  })),
 }));
 
 const env = { KV_CACHE: {} } as Env;
@@ -196,17 +204,36 @@ describe("api.search", () => {
       expect(await names("events")).toEqual(["Events"]);
     });
 
-    it("keeps the Korean name of a content and marks its language", async () => {
-      const content = { uid: "event-a", contentUid: "a", contentType: "event", startAt: "2026-01-01T00:00:00.000Z" };
-      mockedGetAllTimelineContentsMeta.mockResolvedValueOnce([{ ...content, name: "여름 하늘의 Promise" }] as never);
-      const context = { cloudflare: { env: { KV_CACHE: {} } } };
-      const search = async (language: string) => {
-        const request = new Request(`https://mollulog.net/api/search?q=${encodeURIComponent("여름")}${language}`);
+    describe("for a content", () => {
+      const search = async (q: string, language: string) => {
+        const row = { uid: "event-a", contentUid: "a", contentType: "event", startAt: "2026-01-01T00:00:00.000Z" };
+        mockedGetAllTimelineContentsMeta.mockResolvedValue([{ ...row, name: "여름 하늘의 약속" }] as never);
+        const request = new Request(`https://mollulog.net/api/search?q=${encodeURIComponent(q)}&language=${language}`);
+        const context = { cloudflare: { env: { KV_CACHE: {} } } };
         return (await loader({ request, context, params: {} } as never)).results.map((result) => result.name);
       };
 
-      expect(await search("&language=en")).toEqual([{ value: "여름 하늘의 Promise", language: "ko" }]);
-      expect(await search("")).toEqual(["여름 하늘의 Promise"]);
+      afterEach(() => {
+        delete mockContentNames.a;
+        mockedGetAllTimelineContentsMeta.mockResolvedValue([]);
+      });
+
+      it("finds it by the name of the page's language and by the Korean one", async () => {
+        mockContentNames.a = "夏空のやくそく";
+        expect(await search("夏空", "ja")).toEqual(["夏空のやくそく"]);
+        expect(await search("여름", "ja")).toEqual(["夏空のやくそく"]);
+        expect(await search("夏空", "ko")).toEqual([]);
+      });
+
+      it("marks a name in another language", async () => {
+        mockContentNames.a = { value: "夏空のやくそく", language: "ja" };
+        expect(await search("여름", "en")).toEqual([{ value: "夏空のやくそく", language: "ja" }]);
+      });
+
+      it("keeps the Korean name where the game data has none", async () => {
+        expect(await search("여름", "en")).toEqual([{ value: "여름 하늘의 약속", language: "ko" }]);
+        expect(await search("여름", "ko")).toEqual(["여름 하늘의 약속"]);
+      });
     });
 
     it("does not read the English directory for a Korean search", async () => {
