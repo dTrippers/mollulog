@@ -18,6 +18,8 @@ import { StartingSkillBadge } from "../walkthroughs/walkthrough-parts";
 export type RaidPartyStudentAction = {
   key: string;
   label: string;
+  /** The tier that the label names. The row draws it as its icon and number; the label stays the accessible name. */
+  tier?: number;
   Icon: ElementType;
   to?: string;
   onSelect?: () => void;
@@ -38,6 +40,22 @@ function AssistMark() {
       className="pointer-events-none absolute bottom-0 left-0 z-10 flex size-4 items-center justify-center rounded-tr rounded-bl-md bg-v2-attr-blue text-[0.625rem] leading-none font-bold text-v2-on-media"
     >
       A
+    </span>
+  );
+}
+
+function ActionLabel({ label, tier }: Pick<RaidPartyStudentAction, "label" | "tier">) {
+  const language = useSiteLanguage();
+  if (tier === undefined) return <span className="min-w-0 flex-1">{label}</span>;
+  const [before, after] = label.split(tierMeaning(tier, language));
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true" className="inline-flex items-center whitespace-pre">
+        {before}
+        <TierFace tier={tier} />
+        {after}
+      </span>
     </span>
   );
 }
@@ -128,7 +146,7 @@ function PartySlot({
                   {...getV2LinkTransitionProps("forward", () => setOpen(false))}
                 >
                   <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 text-balance break-keep">{action.label}</span>
+                  <ActionLabel label={action.label} tier={action.tier} />
                   <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                 </Link>
               ) : (
@@ -142,7 +160,7 @@ function PartySlot({
                   }}
                 >
                   <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1 text-balance break-keep">{action.label}</span>
+                  <ActionLabel label={action.label} tier={action.tier} />
                 </button>
               ),
             )

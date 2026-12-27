@@ -284,6 +284,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
         ? {
             key: "include-tier",
             label: text.onlyWithTier({ tier: tierMeaning(tier, language) }),
+            tier,
             Icon: INCLUDE_ACTION_ICON,
             onSelect: () => include([tier]),
           }
@@ -302,6 +303,7 @@ function RaidRanksContent({ page, season }: { page: RaidPageContext; season: num
         ? {
             key: "exclude-tier",
             label: text.onlyWithoutTier({ tier: tierMeaning(tier, language) }),
+            tier,
             Icon: EXCLUDE_ACTION_ICON,
             onSelect: () =>
               setFilterState((previous) => ({
