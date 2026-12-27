@@ -225,13 +225,13 @@ describe("api.search", () => {
         expect(await search("夏空", "ko")).toEqual([]);
       });
 
-      it("marks a name in another language", async () => {
+      it("shows a Japanese name where the game data has no English one", async () => {
         mockContentNames.a = { value: "夏空のやくそく", language: "ja" };
-        expect(await search("여름", "en")).toEqual([{ value: "夏空のやくそく", language: "ja" }]);
+        expect(await search("여름", "en")).toEqual(["夏空のやくそく"]);
       });
 
       it("keeps the Korean name where the game data has none", async () => {
-        expect(await search("여름", "en")).toEqual([{ value: "여름 하늘의 약속", language: "ko" }]);
+        expect(await search("여름", "en")).toEqual(["여름 하늘의 약속"]);
         expect(await search("여름", "ko")).toEqual(["여름 하늘의 약속"]);
       });
     });

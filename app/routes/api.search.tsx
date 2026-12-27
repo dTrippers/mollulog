@@ -9,7 +9,7 @@ import {
   searchGlobalIndex,
   studentSearchTerms,
 } from "~/domain/global-search";
-import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
+import { type GameText, gameTextValue } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
 import { DEFAULT_SITE_LANGUAGE, isSiteLanguage, isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { createNameReader } from "~/models/content-namer";
@@ -44,7 +44,8 @@ type StudentSearchResult = {
 
 type EventSearchResult = {
   type: "event";
-  name: GameText;
+  /** On a translated site it can hold words in Japanese or Korean, which the screen marks. */
+  name: string;
   uid: string;
   to: string;
   contentType: SearchableTimelineContentType;
@@ -187,7 +188,7 @@ async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<Searc
   return prepareGlobalSearchEntries([...studentEntries, ...eventEntries]);
 }
 
-function contentSearchResult(content: SearchableTimelineContent, name: GameText): EventSearchResult {
+function contentSearchResult(content: SearchableTimelineContent, name: string): EventSearchResult {
   return {
     type: "event",
     name,
@@ -198,12 +199,10 @@ function contentSearchResult(content: SearchableTimelineContent, name: GameText)
   };
 }
 
-/** A content's title in the language of the page, and in Korean, marked as such, where the game data has none. */
-function translatedContentName(content: SearchableTimelineContent, segments: ContentNameSegments): GameText {
-  const value = contentNameText(segments).replace(/\s+/g, " ");
-  if (isNameUnavailable(value)) return { value: content.name, language: "ko" };
-  const language = segments.map((segment) => gameTextLang(segment)).find(Boolean);
-  return language ? { value, language } : value;
+/** A content's title in the language of the page, or the Korean one where the game data has none. */
+function translatedContentName(content: SearchableTimelineContent, segments: ContentNameSegments): string {
+  const name = contentNameText(segments);
+  return isNameUnavailable(name) ? content.name : name;
 }
 
 /**
@@ -274,7 +273,7 @@ async function buildTranslatedSearchIndex(env: Env, language: TranslatedLanguage
     contents.map((content): GlobalSearchEntry<SearchResult> => {
       const name = translatedContentName(content, nameContent(content));
       return {
-        terms: { names: [...new Set([gameTextValue(name), content.name])], longNames: [] },
+        terms: { names: [...new Set([name, content.name])], longNames: [] },
         result: contentSearchResult(content, name),
       };
     }),

@@ -283,7 +283,7 @@ async function readerLanguage(env: Env, request: Request): Promise<SiteLanguage>
   const { siteLanguage } = await getPreference(env, request);
   if (siteLanguage && openSiteLanguages().includes(siteLanguage)) return siteLanguage;
   // The first of `ko;q=1, en;q=0.9`, without its weight.
-  const [browserLanguage] = (request.headers.get("Accept-Language") ?? "").split(/[,;]/);
+  const [browserLanguage] = (request.headers.get("Accept-Language") ?? "").split(/[,;]/).map((tag) => tag.trim());
   return /^[a-z]/i.test(browserLanguage) ? siteLanguageOfTag(browserLanguage) : DEFAULT_SITE_LANGUAGE;
 }
 

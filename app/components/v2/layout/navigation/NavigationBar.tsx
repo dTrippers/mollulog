@@ -13,6 +13,7 @@ import { Link, useLocation, useMatches, useNavigate } from "react-router";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
 import { FeatureHint } from "~/components/v2/features/feature-hint";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { GameTextSpan } from "~/components/v2/primitives/GameTextSpan";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -299,7 +300,13 @@ function SearchResultPopup({
                 <div className="text-xs text-v2-fg-tertiary">{getSearchResultLabel(result, language)}</div>
               ) : null}
               <div className="whitespace-pre-line">
-                {result.name === null ? t.nameUnavailable : <GameTextSpan text={result.name} />}
+                {result.type === "event" ? (
+                  <ForeignText>{result.name}</ForeignText>
+                ) : result.name === null ? (
+                  t.nameUnavailable
+                ) : (
+                  <GameTextSpan text={result.name} />
+                )}
               </div>
             </div>
           </Link>
