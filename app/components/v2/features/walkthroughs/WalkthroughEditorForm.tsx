@@ -20,6 +20,7 @@ import {
 import { useBlocker, useLocation, useNavigation, useSubmit } from "react-router";
 import { type GuideBody, InvalidGuideBodyError, isGuideBodyEmpty, parseGuideBody } from "~/domain/guide-body";
 import type { RaidRecordSnapshot } from "~/domain/raid-record";
+import type { TimelineExtractionVideo } from "~/domain/timeline-extraction";
 import {
   isWalkthroughTimelineVisibility,
   parseWalkthroughTimelineDocument,
@@ -51,6 +52,7 @@ import { Select } from "../../primitives/Select";
 import { Skeleton } from "../../primitives/Skeleton";
 import { StatusNotice } from "../../primitives/StatusNotice";
 import { FeedbackSheet } from "../feedback/FeedbackSheet";
+import { TimelineSourceVideoSection } from "../timeline-extraction/TimelineSourceVideo";
 import type { RaidPartyEditorContext } from "../raid-records/RaidPartyEditor";
 import type { GuideMentionContext } from "./GuideMentionChip";
 import { WalkthroughBossSelect } from "./WalkthroughBossSelect";
@@ -187,6 +189,7 @@ export function WalkthroughEditorForm({
   recruitedSnapshots,
   draftStorageKey,
   actionError,
+  sourceVideo,
 }: {
   pageTitle: string;
   initialValue: WalkthroughEditorValue;
@@ -195,6 +198,8 @@ export function WalkthroughEditorForm({
   recruitedSnapshots: Readonly<Record<string, RaidRecordSnapshot>>;
   draftStorageKey: string;
   actionError: string | null;
+  // The video the timeline was extracted from, shown above the parties.
+  sourceVideo?: TimelineExtractionVideo | null;
 }) {
   const id = useId();
   const submit = useSubmit();
@@ -543,6 +548,8 @@ export function WalkthroughEditorForm({
               </Checkbox>
             </div>
           </section>
+
+          {sourceVideo ? <TimelineSourceVideoSection video={sourceVideo} /> : null}
 
           <section aria-labelledby={`${id}-parties`} className="flex flex-col gap-3">
             <h2 id={`${id}-parties`} className="text-base font-semibold text-v2-fg">

@@ -112,7 +112,6 @@ const migratedRouteFiles: string[] = [
   "routes/chat._components/AnswerBlocks.tsx",
   "routes/chat._components/AnswerFeedback.tsx",
   "routes/chat._components/AnswerLinks.tsx",
-  "routes/chat._components/ChatAurora.tsx",
   "routes/chat._components/ChatHistoryPanel.tsx",
   "routes/chat._components/QuestionChat.tsx",
   "routes/chat._components/chat-client.ts",

@@ -12,6 +12,7 @@ import { defenseTypeLocale, terrainLocale } from "~/locales/ko";
 import { bossImageUrl } from "~/models/assets";
 import { raidVideoScoreLabel, raidVideoScoreRangeLabel } from "~/models/raid-videos";
 import { DefenseTypeLabel } from "../raid-records/RaidRecordBits";
+import { CreateTimelineLink } from "../timeline-extraction/CreateTimelineLink";
 import { StudentThumb } from "../students/StudentThumb";
 import { StudentThumbList } from "../students/StudentThumbList";
 import { splitVisibleStudentName } from "../students/split-student-name";
@@ -374,11 +375,18 @@ function videoFacts(video: RaidFormationCardVideo, timeZone: string) {
 // the same three columns, each name over its value: 점수, 순위, and 게시일 each keep their column in every row, and a
 // fact a video lacks leaves its column empty, so the eye runs down a column across the rows (owner: alignment across
 // rows over closing empty cells).
-export function FormationVideoRow({ video }: { video: RaidFormationCardVideo }) {
+export function FormationVideoRow({
+  video,
+  createTimelinePath,
+}: {
+  video: RaidFormationCardVideo;
+  // Adds "타임라인 만들기" under the row, which goes here. The row itself still opens YouTube.
+  createTimelinePath?: string;
+}) {
   const timeZone = useDisplayTimeZone();
   const raidType = RAID_TYPE_LABEL[video.raidType] ?? null;
   const facts = videoFacts(video, timeZone);
-  return (
+  const row = (
     <a
       href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
       target="_blank"
@@ -430,6 +438,13 @@ export function FormationVideoRow({ video }: { video: RaidFormationCardVideo }) 
         </dl>
       ) : null}
     </a>
+  );
+  if (!createTimelinePath) return row;
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      <div className="flex w-full min-w-0 flex-col">{row}</div>
+      <CreateTimelineLink to={createTimelinePath} />
+    </div>
   );
 }
 
