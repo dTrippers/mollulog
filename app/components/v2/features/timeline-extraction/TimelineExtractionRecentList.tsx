@@ -64,7 +64,7 @@ export function TimelineExtractionRecentList({
                   src={extractionThumbnailUrl(summary.video.youtubeId)}
                   alt=""
                   loading="lazy"
-                  className="size-full object-cover"
+                  className="absolute inset-0 size-full object-cover"
                 />
               </span>
               <span className="flex min-w-0 flex-col gap-1 p-3">

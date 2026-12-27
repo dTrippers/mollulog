@@ -1,5 +1,6 @@
 import { ArrowRightIcon, ChevronRightIcon, ExclamationTriangleIcon, StarIcon } from "@heroicons/react/16/solid";
 import type { ReactNode } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   isWalkthroughStrikerSlot,
   type TimelineAction,
@@ -8,7 +9,6 @@ import {
   type WalkthroughTimelineDocument,
   type WalkthroughUnit,
 } from "~/domain/walkthrough-timeline";
-import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { EmptyPartySlot, PartySlotGroups, partySlotWidthClassName } from "../raid-records/PartySlotGroups";
@@ -206,6 +206,12 @@ export function timelineMarkerText(step: Pick<TimelineStep, "marker">): string {
   return step.marker.value ?? "";
 }
 
+// Whether a timeline needs the wide timing column: a remaining time with a cost ("03:52.967 · 2.5코") stays on one line
+// there. A timeline with short timings keeps the room for its actions.
+export function hasLongTimelineMarker(steps: readonly Pick<TimelineStep, "marker">[]): boolean {
+  return steps.some((step) => timelineMarkerText(step).length > 10);
+}
+
 // What a reader of a video could not make out about one action.
 export type TimelineActionMark = {
   // A skill was used, but by whom could not be read.
@@ -365,10 +371,7 @@ function TimedStepRow({
     </>
   );
   return (
-    <li
-      id={row.anchorId}
-      className={cn("scroll-mt-[calc(var(--mobile-header-height,0px)+1rem)]", row.className)}
-    >
+    <li id={row.anchorId} className={cn("scroll-mt-[calc(var(--mobile-header-height,0px)+1rem)]", row.className)}>
       {row.onSelect ? (
         <button
           type="button"
@@ -406,18 +409,15 @@ export function WalkthroughTimelineSteps({
   // Lists the last step on top. Each step keeps its number.
   newestFirst?: boolean;
 }) {
-  const ordered = [...steps]
-    .sort((left, right) => left.order - right.order)
-    .map((step, index) => ({ step, index }));
+  const ordered = [...steps].sort((left, right) => left.order - right.order).map((step, index) => ({ step, index }));
   if (newestFirst) ordered.reverse();
+  const wideMarker = hasLongTimelineMarker(steps);
   return (
     <ol aria-label={label} className="flex list-none flex-col gap-1">
       {ordered.map(({ step, index }) => {
         const row = stepRow?.(step);
         if (row) {
-          return (
-            <TimedStepRow key={step.uid} step={step} number={index + 1} row={row} studentsByUid={studentsByUid} />
-          );
+          return <TimedStepRow key={step.uid} step={step} number={index + 1} row={row} studentsByUid={studentsByUid} />;
         }
         return step.kind === "divider" ? (
           <li key={step.uid} className="flex min-h-9 items-center gap-3 px-3">
@@ -427,7 +427,12 @@ export function WalkthroughTimelineSteps({
         ) : (
           <li
             key={step.uid}
-            className="grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md bg-v2-inset px-3 py-2 sm:grid-cols-[1rem_8.75rem_minmax(0,1fr)_minmax(0,0.6fr)]"
+            className={cn(
+              "grid min-h-11 items-center gap-x-3 gap-y-1 rounded-md bg-v2-inset px-3 py-2",
+              wideMarker
+                ? "grid-cols-[minmax(0,8.75rem)_minmax(0,1fr)] max-[345px]:grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[1rem_8.75rem_minmax(0,1fr)_minmax(0,0.6fr)]"
+                : "grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[1rem_5.5rem_minmax(0,1fr)_minmax(0,0.6fr)]",
+            )}
           >
             <span className="hidden text-xs text-v2-fg-tertiary tabular-nums sm:block">{index + 1}</span>
             <span className="text-sm font-semibold [overflow-wrap:anywhere] text-v2-link tabular-nums">
