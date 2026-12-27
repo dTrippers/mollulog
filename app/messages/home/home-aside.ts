@@ -83,9 +83,9 @@ export const messages = defineMessages({
     },
     otherPostType: "攻略",
     tags: {
-      performance: "性能が強い",
-      universal: "汎用的に活躍",
-      growth: "低レアでも十分",
+      performance: "性能が高い",
+      universal: "汎用性が高い",
+      growth: "低レアで十分",
       love: "推し",
     },
     studentInfo: ({ name }: { name: string | number }) => `${name}の情報`,

@@ -571,7 +571,7 @@ export default function StudentBasicInfo({
 function SectionHeading({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
-      <h2 className="text-base leading-[1.4] font-semibold text-v2-fg" style={{ fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif' }}>{title}</h2>
+      <h2 className="text-base leading-[1.4] font-semibold text-v2-fg" style={{ fontFamily: "var(--font-sans)" }}>{title}</h2>
       {children}
     </div>
   );

@@ -60,7 +60,7 @@ export const messages = defineMessages({
     dragName: ({ name }: { name: string | number }) => `${name}の順番を移動`,
     moveUp: ({ name }: { name: string | number }) => `${name}を上へ`,
     moveDown: ({ name }: { name: string | number }) => `${name}を下へ`,
-    studentPage: "生徒名簿",
+    studentPage: "生徒情報",
     calculator: "絆ランク計算機",
     remove: "削除",
     menuName: ({ name }: { name: string | number }) => `${name}のメニュー`,

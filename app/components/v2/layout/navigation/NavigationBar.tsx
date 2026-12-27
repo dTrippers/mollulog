@@ -897,11 +897,13 @@ function DesktopNavigationGroup({
         <div className="space-y-0.5">{items.slice(0, primaryCount).map((item) => renderRow(item, false))}</div>
         {secondaryItems.length > 0 ? (
           // Two columns in reading order: the DOM and the keyboard order are the same as the order on screen.
-          // English names are longer, so the first column is wider there.
+          // Translated names are longer, so the first column is wider there.
           <div
             className={cn(
               "mt-0.5 grid gap-y-0.5 pl-7",
-              language === "en" ? "grid-cols-[6.25rem_minmax(0,1fr)]" : "grid-cols-[5.25rem_minmax(0,1fr)]",
+              language === "ko" ? "grid-cols-[5.25rem_minmax(0,1fr)]" : "grid-cols-[6.25rem_minmax(0,1fr)]",
+              // Kana take their own width, so the names fit.
+              language === "ja" && "[font-feature-settings:'palt']",
             )}
           >
             {secondaryItems.map((item) => renderRow(item, true))}

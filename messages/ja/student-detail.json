@@ -12,9 +12,9 @@
   },
   "studentGradingTagLabels": {
     "performance": "性能が高い",
-    "universal": "汎用的に活躍する",
+    "universal": "汎用性が高い",
     "growth": "低レアで十分",
-    "love": "推している"
+    "love": "推し"
   },
   "batchRow": {
     "notRecruited": "募集した生徒ではないため、保存できませんでした。",
@@ -210,7 +210,7 @@
     "level": "レベル",
     "levelShort": "Lv.",
     "equipment": "装備",
-    "equipmentLocked": "生徒Lv.{level}が必要",
+    "equipmentLocked": "Lv.{level}で開放",
     "tier": "Tier",
     "equipmentTier": "{name}のTier",
     "equipmentLevel": "{name}のレベル",

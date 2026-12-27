@@ -16,8 +16,8 @@ export const messages = defineMessages({
   },
   ja: {
     performance: "性能が高い",
-    universal: "汎用的に活躍する",
+    universal: "汎用性が高い",
     growth: "低レアで十分",
-    love: "推している",
+    love: "推し",
   },
 });

@@ -32,7 +32,7 @@ export const messages = defineMessages({
   },
   ja: {
     aside: {
-      scanner: "ゲーム画面スキャナー",
+      scanner: "ゲーム画面スキャン",
       import: "データのインポート",
       export: "データのエクスポート",
       history: "データ変更履歴",

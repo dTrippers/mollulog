@@ -166,7 +166,7 @@ export const messages = defineMessages({
     level: "レベル",
     levelShort: "Lv.",
     equipment: "装備",
-    equipmentLocked: ({ level }: { level: string | number }) => `生徒Lv.${level}が必要`,
+    equipmentLocked: ({ level }: { level: string | number }) => `Lv.${level}で開放`,
     tier: "Tier",
     equipmentTier: ({ name }: { name: string | number }) => `${name}のTier`,
     equipmentLevel: ({ name }: { name: string | number }) => `${name}のレベル`,

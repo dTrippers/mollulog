@@ -186,7 +186,7 @@ export const messages = defineMessages({
     students: "生徒一覧",
     profile: "プロフィール",
     review: "評価",
-    strongPerformance: "性能が強い",
+    strongPerformance: "性能が高い",
     growthGoal: "育成目標",
     neededResources: "必要リソース",
     amountByResource: "リソース別の数",

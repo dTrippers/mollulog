@@ -415,7 +415,7 @@ export const messages = defineMessages({
         mobileName: "家具図鑑",
       },
       products: {
-        name: "商品・パッケージ",
+        name: "パッケージ",
       },
       coupons: {
         name: "クーポン",
@@ -452,7 +452,7 @@ export const messages = defineMessages({
         mobileName: "絆計算機",
       },
       raidScoreCalculator: {
-        name: "総力戦スコア計算機",
+        name: "スコア計算機",
         mobileName: "スコア計算機",
       },
       profile: {
