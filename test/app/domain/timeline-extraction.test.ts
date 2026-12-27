@@ -138,7 +138,8 @@ describe("progress", () => {
 
 describe("raid conditions", () => {
   const bosses: TimelineExtractionBoss[] = [
-    { uid: "shirokuro", name: "시로&쿠로", terrains: ["street"], defenseTypes: ["special", "heavy"] },
+    { uid: "shirokuro", name: "시로&쿠로", terrains: ["street", "outdoor"], defenseTypes: ["special", "heavy"] },
+    { uid: "binah", name: "비나", terrains: ["outdoor"], defenseTypes: ["light", "elastic"] },
   ];
   const unknown: TimelineExtractionRaid = {
     raidType: null,
@@ -164,6 +165,12 @@ describe("raid conditions", () => {
     const state = resolveTimelineRaid(unknown, answers, bosses);
     expect(state.asked).toEqual(["bossUid", "terrain", "defenseType", "difficulty"]);
     expect(state.context).toEqual(answers);
+  });
+
+  it("does not ask for a condition the boss has only one of", () => {
+    const state = resolveTimelineRaid({ ...unknown, bossUid: "binah", difficulty: "insane" }, {}, bosses);
+    expect(state.asked).toEqual(["defenseType"]);
+    expect(state.values.terrain).toBe("outdoor");
   });
 
   it("drops an answer the chosen boss does not offer", () => {

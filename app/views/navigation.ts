@@ -46,6 +46,7 @@ export type NavigationBarContents = {
   hasUnreadFeedbackReplies: boolean;
   unreadNotificationCount: number;
   canUseChat: boolean;
+  canUseTimelineExtractor: boolean;
   menuBadgeOverrides: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
   nowCard: NavigationNowCard;
 };
@@ -224,6 +225,7 @@ export async function getNavigationBarContents(
           hasUnreadFeedbackReplies: false,
           unreadNotificationCount: 0,
           canUseChat: false,
+          canUseTimelineExtractor: false,
         }),
     getCachedNavigationMenuBadgeOverrides(publicReadEnv, nowDate, ctx),
     loadNowCardPart(
@@ -289,6 +291,7 @@ export async function getNavigationBarContents(
     hasUnreadFeedbackReplies: personalNavigation.hasUnreadFeedbackReplies,
     unreadNotificationCount: personalNavigation.unreadNotificationCount,
     canUseChat: personalNavigation.canUseChat,
+    canUseTimelineExtractor: personalNavigation.canUseTimelineExtractor,
     menuBadgeOverrides,
     nowCard: { now, event: nowEvent, raid: nowRaid },
   };

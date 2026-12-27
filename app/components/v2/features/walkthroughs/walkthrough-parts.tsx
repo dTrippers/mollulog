@@ -427,7 +427,7 @@ export function WalkthroughTimelineSteps({
         ) : (
           <li
             key={step.uid}
-            className="grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md bg-v2-inset px-3 py-2 sm:grid-cols-[1rem_5.5rem_minmax(0,1fr)_minmax(0,0.6fr)]"
+            className="grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md bg-v2-inset px-3 py-2 sm:grid-cols-[1rem_8.75rem_minmax(0,1fr)_minmax(0,0.6fr)]"
           >
             <span className="hidden text-xs text-v2-fg-tertiary tabular-nums sm:block">{index + 1}</span>
             <span className="text-sm font-semibold [overflow-wrap:anywhere] text-v2-link tabular-nums">

@@ -60,6 +60,7 @@ describe("global navigation catalog", () => {
     expect(namesById).toMatchObject({
       "integrated-planner": "통합 플래너",
       "ai-question": "AI 챗봇",
+      "timeline-extractor": "택틱 타임라인 추출기",
       "ap-planner": "AP 플래너",
       "resource-planner": "재화 플래너",
       "farming-calculator": "파밍 계산기",
@@ -87,7 +88,11 @@ describe("global navigation catalog", () => {
     const catalog = getNavigationCatalog({ ...guestOptions, pathname: "/ai/recruit" });
     const aiItems = catalog.filter(({ group }) => group === "ai");
 
-    expect(aiItems.map(({ menuId }) => menuId)).toEqual(["recruit-recommendation", "ai-question"]);
+    expect(aiItems.map(({ menuId }) => menuId)).toEqual([
+      "recruit-recommendation",
+      "ai-question",
+      "timeline-extractor",
+    ]);
     expect(aiItems[0]).toMatchObject({
       to: "/ai/recruit",
       name: "모집 추천 (β)",
@@ -138,6 +143,30 @@ describe("global navigation catalog", () => {
     expect(getMobileNavigationItems(guestOptions)).not.toContainEqual(
       expect.objectContaining({ menuId: "ai-question" }),
     );
+  });
+
+  it("offers the timeline extractor as the chatbot is offered, only to accounts with access", () => {
+    const find = (options: Parameters<typeof getDesktopNavigation>[0]) =>
+      getDesktopNavigation(options)
+        .groups.flatMap(({ items }) => items)
+        .find(({ to }) => to === "/timeline-extractor");
+    for (const options of [guestOptions, signedInOptions, adminOptions, { ...signedInOptions, canUseChat: true }]) {
+      expect(find(options)).toMatchObject({ name: "택틱 타임라인 추출기", disabled: true, badgeLabel: "준비중" });
+    }
+    const open = find({ ...signedInOptions, canUseTimelineExtractor: true });
+    expect(open).toMatchObject({ disabled: false, badgeLabel: undefined });
+    expect(
+      getNavigationCatalog({ ...guestOptions, pathname: "/timeline-extractor/abc" }).find(
+        ({ menuId }) => menuId === "timeline-extractor",
+      )?.isActive,
+    ).toBe(true);
+
+    const searchable = (canUseTimelineExtractor: boolean) =>
+      getSearchableMenuItems({ currentUsername: "sensei", canUseTimelineExtractor }).some(
+        ({ to }) => to === "/timeline-extractor",
+      );
+    expect(searchable(false)).toBe(false);
+    expect(searchable(true)).toBe(true);
   });
 
   it("exposes the public API screens in the personal group and marks nested pages active", () => {
@@ -299,7 +328,7 @@ describe("global navigation catalog", () => {
       "/utils/resources/farming",
       "/utils/raidscore",
     ]);
-    expect(itemsByGroup.ai).toEqual(["/ai/recruit", "/chat"]);
+    expect(itemsByGroup.ai).toEqual(["/ai/recruit", "/chat", "/timeline-extractor"]);
     expect(itemsByGroup.community).toEqual(["/timelines", "/community"]);
     expect(itemsByGroup.personal).toEqual(["/developers"]);
     expect(itemsByGroup.news).toEqual(["/news", "/contact"]);
@@ -383,9 +412,10 @@ describe("global navigation catalog", () => {
     expect(guestSections.find(({ id }) => id === "ai")?.items.map(({ to, disabled }) => [to, disabled])).toEqual([
       ["/ai/recruit", undefined],
       ["/chat", true],
+      ["/timeline-extractor", true],
     ]);
-    expect(signedInSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: true });
-    expect(chatSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: false });
+    expect(signedInSections.find(({ id }) => id === "ai")?.items.at(-2)).toMatchObject({ to: "/chat", disabled: true });
+    expect(chatSections.find(({ id }) => id === "ai")?.items.at(-2)).toMatchObject({ to: "/chat", disabled: false });
     expect(signedInSections.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",

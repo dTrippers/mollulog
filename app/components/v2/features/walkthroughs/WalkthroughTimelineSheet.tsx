@@ -540,7 +540,7 @@ function StepRow({
       {step.kind === "divider" ? (
         <TimelineDivider text={step.note ?? ""} />
       ) : (
-        <span className="grid min-w-0 flex-1 grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,0.6fr)]">
+        <span className="grid min-w-0 flex-1 grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[8.75rem_minmax(0,1fr)_minmax(0,0.6fr)]">
           <span
             className={cn(
               "text-sm font-semibold [overflow-wrap:anywhere] tabular-nums",
@@ -550,7 +550,13 @@ function StepRow({
             {marker || "시점 없음"}
           </span>
           <span className="flex min-w-0 items-center gap-1.5">
-            <TimelineActionSequence actions={step.actions} studentsByUid={studentsByUid} />
+            <TimelineActionSequence
+              actions={step.actions}
+              studentsByUid={studentsByUid}
+              marks={step.actions.map((action) => ({
+                studentUnread: action.kind === "student_ex" && !action.studentUid,
+              }))}
+            />
             {outside ? (
               <ExclamationTriangleIcon
                 className="size-4 shrink-0 text-v2-warning"

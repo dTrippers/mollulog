@@ -54,6 +54,9 @@ export const messages = defineMessages({
       aiQuestion: {
         name: "AI 챗봇",
       },
+      timelineExtractor: {
+        name: "택틱 타임라인 추출기",
+      },
       communityFeed: {
         name: "피드",
         mobileName: "피드",
@@ -219,6 +222,9 @@ export const messages = defineMessages({
       },
       aiQuestion: {
         name: "AI Chatbot",
+      },
+      timelineExtractor: {
+        name: "Tactic Timeline Extractor",
       },
       communityFeed: {
         name: "Feed",

@@ -25,6 +25,8 @@ import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
+import { offersTimelineExtraction } from "./timeline-extractor._components/entry-access.server";
+import { createTimelinePath } from "./timeline-extractor._components/extraction-view";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidVideosPanel from "./raids.$raidType.$seasonIndex._components/RaidVideosPanel";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
@@ -81,7 +83,10 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
     hasBattles ? loadRaidStudentNaming(env, language) : null,
     getActiveSensei(env, request),
   ]);
-  const recruitedStudentTiers = sensei ? await getRecruitedStudentTiers(env, sensei.id) : {};
+  const [recruitedStudentTiers, canCreateTimeline] = await Promise.all([
+    sensei ? getRecruitedStudentTiers(env, sensei.id) : ({} as Awaited<ReturnType<typeof getRecruitedStudentTiers>>),
+    offersTimelineExtraction(env, ctx, request, sensei),
+  ]);
   const students = buildRaidPartyStudentMap(rawAllStudents, studentForms);
   if (!nameStudents) {
     return {
@@ -90,6 +95,7 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
       allStudents: language === "ko" ? students : {},
       recruitedStudentTiers,
       hasRecruitedStudentData: sensei !== null,
+      canCreateTimeline,
     };
   }
   const allStudents = nameStudents(students);
@@ -114,6 +120,7 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
       allStudents,
       recruitedStudentTiers,
       hasRecruitedStudentData: sensei !== null,
+      canCreateTimeline,
     };
   } catch {
     throw createErrorResponse("공략 영상을 불러오는 중 오류가 발생했어요", 500);
@@ -131,7 +138,8 @@ export default function RaidVideos() {
     timelinesUrl,
     youtubeSearchUrl,
   } = useOutletContext<RaidPageContext>();
-  const { initialData, allStudents, recruitedStudentTiers, hasRecruitedStudentData } = useLoaderData<typeof loader>();
+  const { initialData, allStudents, recruitedStudentTiers, hasRecruitedStudentData, canCreateTimeline } =
+    useLoaderData<typeof loader>();
   const text = messages[useSiteLanguage()];
   const [searchParams, setSearchParams] = useSearchParams();
   const { allVideos, hasMore, isLoading, loadingRef, difficulty, setDifficulty, sort, setSort } = useRaidVideosFeed({
@@ -259,6 +267,7 @@ export default function RaidVideos() {
           raidType={currentRaid.raidType}
           tierBadgeFor={hasRecruitedStudentData ? tierBadgeFor : undefined}
           emptyText={exactParties.length > 0 ? text.noExactVideos : onlyWithParty ? text.noTeamVideos : undefined}
+          createTimelinePath={canCreateTimeline ? createTimelinePath : undefined}
         />
       </section>
     </RaidSeasonFrame>

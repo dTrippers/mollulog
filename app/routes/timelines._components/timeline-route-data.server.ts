@@ -85,11 +85,17 @@ export function walkthroughReferencedStudentUids(
 }
 
 export async function loadTimelineEditorOptions(env: Env, userId: number) {
-  const [students, raids, recruitedSnapshots] = await Promise.all([
+  const [students, bosses, recruitedSnapshots] = await Promise.all([
     getAllStudents(env, true),
-    getKoreanRaidSchedules(env),
+    loadTimelineBosses(env),
     getRaidRecordRecruitedSnapshots(env, userId),
   ]);
+  return { students: students.map(toWalkthroughRouteStudent), bosses, recruitedSnapshots };
+}
+
+// The bosses a timeline can be written for, with the terrains, defense types and party size of their seasons.
+export async function loadTimelineBosses(env: Env) {
+  const raids = await getKoreanRaidSchedules(env);
   const bossesByUid = new Map<
     string,
     {
@@ -124,31 +130,27 @@ export async function loadTimelineEditorOptions(env: Env, userId: number) {
     if (raid.seasonIndex !== null) boss.schedules.push({ key: `${raid.raidType}:${raid.seasonIndex}`, terrain });
     bossesByUid.set(boss.uid, boss);
   }
-  return {
-    students: students.map(toWalkthroughRouteStudent),
-    // A boss is picked by its name, so one BAQL has no name for in any language is not offered.
-    bosses: [...bossesByUid.values()]
-      .flatMap((boss) =>
-        boss.defenseTypes.size > 0 && boss.terrains.size > 0 && boss.name !== null ? [{ ...boss, name: boss.name }] : [],
-      )
-      .map((boss) => {
-        if (boss.partySizes.size !== 1) {
-          throw new Error(`${boss.name}의 파티 인원 정보를 하나로 결정할 수 없어요.`);
-        }
-        const [partySize] = boss.partySizes;
-        if (!partySize) throw new Error(`${boss.name}의 파티 인원 정보가 없어요.`);
-        return {
-          uid: boss.uid,
-          name: boss.name,
-          defenseTypes: [...boss.defenseTypes],
-          terrains: [...boss.terrains],
-          partySize,
-          schedules: boss.schedules,
-        };
-      })
-      .sort((left, right) => left.name.localeCompare(right.name, "ko")),
-    recruitedSnapshots,
-  };
+  // A boss is picked by its name, so one BAQL has no name for in any language is not offered.
+  return [...bossesByUid.values()]
+    .flatMap((boss) =>
+      boss.defenseTypes.size > 0 && boss.terrains.size > 0 && boss.name !== null ? [{ ...boss, name: boss.name }] : [],
+    )
+    .map((boss) => {
+      if (boss.partySizes.size !== 1) {
+        throw new Error(`${boss.name}의 파티 인원 정보를 하나로 결정할 수 없어요.`);
+      }
+      const [partySize] = boss.partySizes;
+      if (!partySize) throw new Error(`${boss.name}의 파티 인원 정보가 없어요.`);
+      return {
+        uid: boss.uid,
+        name: boss.name,
+        defenseTypes: [...boss.defenseTypes],
+        terrains: [...boss.terrains],
+        partySize,
+        schedules: boss.schedules,
+      };
+    })
+    .sort((left, right) => left.name.localeCompare(right.name, "ko"));
 }
 
 // How a body mention and the feed text name a student: "시로코(테러)".

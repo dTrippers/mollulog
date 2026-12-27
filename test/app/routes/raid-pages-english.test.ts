@@ -194,6 +194,7 @@ describe("an English season page", () => {
       allStudents: {},
       recruitedStudentTiers: {},
       hasRecruitedStudentData: false,
+      canCreateTimeline: false,
     });
     expect(operationsRead()).toEqual([]);
     expect(mockedNames).not.toHaveBeenCalled();

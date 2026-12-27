@@ -6,6 +6,7 @@ import {
   CameraIcon as CameraIconOutline,
   ChatBubbleLeftRightIcon as ChatBubbleLeftRightIconOutline,
   CircleStackIcon as CircleStackIconOutline,
+  ClockIcon as ClockIconOutline,
   CodeBracketIcon as CodeBracketIconOutline,
   EllipsisHorizontalCircleIcon as EllipsisHorizontalCircleIconOutline,
   EnvelopeIcon as EnvelopeIconOutline,
@@ -32,6 +33,7 @@ import {
   CameraIcon as CameraIconSolid,
   ChatBubbleLeftRightIcon as ChatBubbleLeftRightIconSolid,
   CircleStackIcon as CircleStackIconSolid,
+  ClockIcon as ClockIconSolid,
   CodeBracketIcon as CodeBracketIconSolid,
   EllipsisHorizontalCircleIcon as EllipsisHorizontalCircleIconSolid,
   EnvelopeIcon as EnvelopeIconSolid,
@@ -128,6 +130,7 @@ export type NavigationCatalogOptions = {
   isSignedIn: boolean;
   isAdmin?: boolean;
   canUseChat?: boolean;
+  canUseTimelineExtractor?: boolean;
   currentUsername?: string | null;
   hasRecentNews?: boolean;
   hasUnreadFeedbackReplies?: boolean;
@@ -239,6 +242,8 @@ function itemIsActive(menuId: NavigationMenuId, pathname: string, currentUsernam
       return normalizedPathname === "/ai" || normalizedPathname.startsWith("/ai/recruit");
     case "ai-question":
       return pathname === "/chat" || pathname.startsWith("/chat/");
+    case "timeline-extractor":
+      return pathname === "/timeline-extractor" || pathname.startsWith("/timeline-extractor/");
     case "integrated-planner":
       return pathname.startsWith("/planner");
     case "pyroxene-planner":
@@ -306,6 +311,7 @@ export function getNavigationCatalog({
   hasOngoingRaid,
   hasUnconsumedCoupons,
   canUseChat = false,
+  canUseTimelineExtractor = false,
   currentUsername = null,
   hasRecentNews = false,
   hasUnreadFeedbackReplies = false,
@@ -371,6 +377,19 @@ export function getNavigationCatalog({
       OutlineIcon: ChatBubbleLeftRightIconOutline,
       SolidIcon: ChatBubbleLeftRightIconSolid,
       isActive: itemIsActive("ai-question", pathname, currentUsername),
+    },
+    {
+      menuId: "timeline-extractor",
+      group: "ai",
+      // Opens like the chatbot: admins and selected accounts, coming soon for everyone else, and search leaves it out.
+      surfaces: canUseTimelineExtractor ? ["desktop", "more", "search"] : ["desktop", "more"],
+      to: "/timeline-extractor",
+      name: t.menus.timelineExtractor.name,
+      disabled: !canUseTimelineExtractor,
+      badgeLabel: canUseTimelineExtractor ? undefined : t.badges.comingSoon,
+      OutlineIcon: ClockIconOutline,
+      SolidIcon: ClockIconSolid,
+      isActive: itemIsActive("timeline-extractor", pathname, currentUsername),
     },
     {
       menuId: "community-feed",
@@ -827,7 +846,7 @@ const DESKTOP_MENU_PLACEMENT: Partial<Record<NavigationGroup["id"], DesktopMenuP
     primary: ["profile", "my-students", "pickup-history", "raid-records", "screen-scanner", "mollulog-api"],
     secondary: [],
   },
-  ai: { primary: ["recruit-recommendation", "ai-question"], secondary: [] },
+  ai: { primary: ["recruit-recommendation", "ai-question", "timeline-extractor"], secondary: [] },
   community: { primary: ["community-timelines", "community-feed"], secondary: [] },
   news: { primary: ["news", "contact"], secondary: [] },
 };
@@ -989,6 +1008,7 @@ export function getSearchableMenuItems({
   isSignedIn = currentUsername !== null,
   isAdmin = false,
   canUseChat = false,
+  canUseTimelineExtractor = false,
   menuBadgeOverrides,
   language,
 }: {
@@ -996,6 +1016,7 @@ export function getSearchableMenuItems({
   isSignedIn?: boolean;
   isAdmin?: boolean;
   canUseChat?: boolean;
+  canUseTimelineExtractor?: boolean;
   menuBadgeOverrides?: Partial<Record<NavigationMenuId, ResolvedMenuBadgeOverride>>;
   language?: SiteLanguage;
 } = {}): SearchableMenuItem[] {
@@ -1007,6 +1028,7 @@ export function getSearchableMenuItems({
     isSignedIn,
     isAdmin,
     canUseChat,
+    canUseTimelineExtractor,
     currentUsername,
     menuBadgeOverrides,
     language,

@@ -97,6 +97,7 @@ export default function MoreIndexPage() {
       isSignedIn: account !== null,
       isAdmin,
       canUseChat: navigationBarContents.canUseChat,
+      canUseTimelineExtractor: navigationBarContents.canUseTimelineExtractor,
       currentUsername: account?.username ?? null,
     }),
   );

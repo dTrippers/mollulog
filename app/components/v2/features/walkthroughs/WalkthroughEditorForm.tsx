@@ -28,6 +28,7 @@ import {
   type TimelineStep,
   WALKTHROUGH_TIMELINE_DIFFICULTIES,
   WALKTHROUGH_TIMELINE_LIMITS,
+  WALKTHROUGH_TIMELINE_TITLE_MAX_LENGTH,
   type WalkthroughParty,
   type WalkthroughSaveProblem,
   walkthroughSaveProblemMessage,
@@ -66,7 +67,6 @@ const GuideBodyEditor = lazy(() => import("./GuideBodyEditor"));
 // v1 drafts came from the 1.x editor and kept a plain-text description; v2 keeps the rich-text body.
 const DRAFT_VERSION = 2;
 const HISTORY_LIMIT = 50;
-const TITLE_MAX_LENGTH = 100;
 
 export type WalkthroughEditorStudent = WalkthroughStudent & ImportStudent;
 
@@ -120,7 +120,7 @@ function readDraft(key: string, fallback: WalkthroughEditorValue): WalkthroughEd
         : fallback.body
       : parseGuideBody(draft.body, { limits: false });
   return {
-    title: draft.title.slice(0, TITLE_MAX_LENGTH),
+    title: draft.title.slice(0, WALKTHROUGH_TIMELINE_TITLE_MAX_LENGTH),
     body,
     visibility: draft.visibility,
     isAuto: typeof draft.isAuto === "boolean" ? draft.isAuto : fallback.isAuto,
@@ -468,7 +468,7 @@ export function WalkthroughEditorForm({
                   ref={titleRef}
                   id={`${id}-title`}
                   value={title}
-                  maxLength={TITLE_MAX_LENGTH}
+                  maxLength={WALKTHROUGH_TIMELINE_TITLE_MAX_LENGTH}
                   aria-invalid={titleProblem || undefined}
                   aria-describedby={titleProblem ? `${id}-title-error` : undefined}
                   onChange={(event) => {

@@ -234,7 +234,10 @@ export function extractionStageRatios(progress: Pick<TimelineExtractionProgress,
 export function extractionFailureText(code: TimelineExtractionErrorCode): { title: string; detail: string | null } {
   switch (code) {
     case "video_unavailable":
-      return { title: "영상을 받지 못했어요", detail: "비공개이거나 유튜브에서 막은 영상일 수 있어요." };
+      return {
+        title: "영상을 받지 못했어요",
+        detail: "삭제·비공개되었거나 유튜브에서 접근이 제한된 영상일 수 있어요.",
+      };
     case "no_battle":
       return {
         title: "전투 장면을 찾지 못했어요",
@@ -298,6 +301,10 @@ function oneOf<T extends string>(options: readonly T[], value: string | null | u
   return options.find((option) => option === value);
 }
 
+function onlyOption<T>(options: readonly T[] | undefined): T | undefined {
+  return options?.length === 1 ? options[0] : undefined;
+}
+
 export function resolveTimelineRaid(
   raid: TimelineExtractionRaid,
   answers: TimelineRaidAnswers,
@@ -307,9 +314,10 @@ export function resolveTimelineRaid(
   const boss = bosses.find((candidate) => candidate.uid === bossUid);
   const terrainOptions = boss?.terrains ?? WALKTHROUGH_TIMELINE_TERRAINS;
   const defenseTypeOptions = boss?.defenseTypes ?? WALKTHROUGH_TIMELINE_DEFENSE_TYPES;
+  // A boss with one terrain or one defense type leaves nothing to ask.
   const known = {
-    terrain: oneOf(WALKTHROUGH_TIMELINE_TERRAINS, raid.terrain),
-    defenseType: oneOf(WALKTHROUGH_TIMELINE_DEFENSE_TYPES, raid.defenseType),
+    terrain: oneOf(WALKTHROUGH_TIMELINE_TERRAINS, raid.terrain) ?? onlyOption(boss?.terrains),
+    defenseType: oneOf(WALKTHROUGH_TIMELINE_DEFENSE_TYPES, raid.defenseType) ?? onlyOption(boss?.defenseTypes),
     difficulty: oneOf(WALKTHROUGH_TIMELINE_DIFFICULTIES, raid.difficulty),
   };
   const values: TimelineRaidAnswers = {

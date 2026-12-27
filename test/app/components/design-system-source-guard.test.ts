@@ -370,6 +370,17 @@ const migratedRouteFiles: string[] = [
   "routes/notifications._components/NotificationGroups.tsx",
   "routes/notifications._components/notification-autosave.ts",
   "routes/notifications._components/useNotificationAutosave.ts",
+  "routes/timeline-extractor._index.tsx",
+  "routes/timeline-extractor.$uid.tsx",
+  "routes/timeline-extractor._components/extraction-view.ts",
+  "routes/timeline-extractor._components/use-extraction-view.ts",
+  "routes/timeline-extractor._components/editor-draft.server.ts",
+  "routes/timeline-extractor._components/entry-access.server.ts",
+  "routes/timeline-extractor._components/route-data.server.ts",
+  "routes/timeline-extractor._components/source-video.server.ts",
+  "routes/timeline-extractor._components/submit.server.ts",
+  "routes/timeline-extractor._components/worker-progress.server.ts",
+  "routes/timeline-extractor._components/worker-request.server.ts",
 ];
 // Allowed exceptions: the file, the line pattern, and the reason.
 const v2GuardExceptions: { file: string; pattern: RegExp; reason: string }[] = [

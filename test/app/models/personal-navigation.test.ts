@@ -30,6 +30,7 @@ describe("personal navigation query shape", () => {
       hasUnreadFeedbackReplies: true,
       unreadNotificationCount: 3,
       canUseChat: true,
+      canUseTimelineExtractor: false,
     });
     expect(query).toHaveBeenCalledTimes(1);
     const [statement, values] = query.mock.calls[0] as unknown as [string, unknown[]];

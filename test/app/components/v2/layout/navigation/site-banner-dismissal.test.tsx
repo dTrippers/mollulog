@@ -95,6 +95,7 @@ describe("mobile header banner height", () => {
           currentUsername={null}
           isAdmin={false}
           canUseChat={false}
+          canUseTimelineExtractor={false}
           currentProfileStudentId={null}
           favoriteNavigationIds={[]}
           mobileNavigationIds={["feed", "students"]}

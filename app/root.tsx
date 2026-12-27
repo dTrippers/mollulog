@@ -529,6 +529,7 @@ export default function App() {
               currentUsername={currentUsername}
               isAdmin={isAdmin}
               canUseChat={navigationBarContents.canUseChat}
+              canUseTimelineExtractor={navigationBarContents.canUseTimelineExtractor}
               currentProfileStudentId={currentProfileStudentId}
               favoriteNavigationIds={favoriteNavigationIds}
               mobileNavigationIds={mobileNavigationIds}

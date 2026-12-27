@@ -131,7 +131,7 @@ export function TimelineExtractionWarningList({
       {warnings.partiesWithoutCast.map((party) => (
         <span key={party} className={warningClassName}>
           <WarningIcon />
-          {party}파티 EX를 찾지 못했어요
+          파티 {party}에서 EX 사용을 찾지 못했어요
         </span>
       ))}
     </>

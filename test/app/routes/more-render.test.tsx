@@ -35,6 +35,7 @@ const navigationBarContents: NavigationBarContents = {
   hasUnreadFeedbackReplies: false,
   unreadNotificationCount: 0,
   canUseChat: false,
+  canUseTimelineExtractor: false,
   menuBadgeOverrides: {},
   nowCard: { now: "2026-12-22T03:00:00.000Z", event: { status: "success", data: null }, raid: { status: "success", data: null } },
 };
