@@ -29,7 +29,7 @@ export const messages = defineMessages({
     needsCheckCount: ({ total }: { total: number }) => `要確認${total}件`,
     needsCheck: "要確認",
     calculating: "予想所持数を計算中",
-    enterResources: "所持数の入力が必要 · 入力する",
+    enterResources: "所持数を入力する",
     unavailableDetail: "予想所持数の増減を計算できません。入力内容を確認するか、もう一度お試しください。",
     unavailable: "予想所持数の計算に失敗",
   },

@@ -481,7 +481,7 @@ export default function StudentBasicInfo({
                 </span>
               </div>
               <div className="min-w-0">
-                <strong lang={student.catalog?.weapon.nameLang} className={`mb-1 block ${language === "en" ? "break-words hyphens-auto md:max-xl:text-xs" : "truncate"} text-sm leading-[1.43] font-semibold text-v2-fg`}>{student.catalog?.weapon.name}</strong>
+                <strong lang={student.catalog?.weapon.nameLang} className={`mb-1 block ${language === "ko" ? "truncate" : "break-words hyphens-auto md:max-xl:text-xs"} text-sm leading-[1.43] font-semibold text-v2-fg`}>{student.catalog?.weapon.name}</strong>
                 <div className="w-[129px] max-w-full [&>label]:!gap-0 [&_label_span]:!leading-[1.43]">
                   <RangeSlider className="!w-full" layout="stacked" label={t.levelShort} accessibleLabel={t.level} value={resolved.weaponLevel} min={resolved.weaponStar > 0 ? 1 : 0} max={getWeaponLevelMaxByTier(resolved.tier)} disabled={resolved.weaponStar === 0} disabledAppearance="track" onChange={(value) => updateState("weaponLevel", value)} />
                 </div>

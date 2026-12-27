@@ -3,7 +3,7 @@
     "privateProfile": "非公開プロフィール",
     "editProfile": "プロフィール管理",
     "scannerShortTitle": "データ連携",
-    "scannerDescription": "スクリーンショット・録画の読み取りと、外部データのインポート・エクスポート",
+    "scannerDescription": "画像・録画の読み取りと、データのインポート・エクスポート",
     "loadFailed": "プロフィールを読み込めませんでした",
     "privateTitle": "非公開プロフィールです",
     "privateDescription": "このプロフィールの情報と作成したコンテンツは、本人だけが閲覧できます。",

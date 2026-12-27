@@ -119,7 +119,7 @@ export const messages = defineMessages({
     pickupHistory: "募集履歴",
     pickupHistoryUnit: "件",
     coupons: "クーポン",
-    couponUnit: "件利用可能",
+    couponUnit: "件利用可",
     myPlans: "マイプラン",
     upcomingRecruitment: "今後の募集",
     scheduleToday: "今日",

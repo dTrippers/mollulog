@@ -98,9 +98,11 @@
 }
 
 /* `break-keep` keeps Korean words whole. Japanese has no spaces, so a game name shown in Japanese has to break between
-   its characters. */
-.break-keep:lang(ja) {
+   its characters. Browsers that know `auto-phrase` break it, and a Japanese title, between phrases where they fit. */
+.break-keep:lang(ja),
+:is(h1, h2, h3):lang(ja) {
   word-break: normal;
+  word-break: auto-phrase;
 }
 
 /*
