@@ -242,7 +242,7 @@ describe("language switch from the hint", () => {
 
   afterEach(() => {
     jest.restoreAllMocks();
-    window.sessionStorage.clear();
+    window.localStorage.clear();
   });
 
   it.each(["expanded", "rail", "mobile"])("opens the settings of the %s layout and marks English there", async (placement) => {
@@ -269,7 +269,7 @@ describe("language switch from the hint", () => {
   it.each(["expanded", "rail", "mobile"])("shows the notice, then the settings of the %s layout, once", (placement) => {
     jest.useFakeTimers();
     layoutOnScreen(placement);
-    window.sessionStorage.setItem(CHOSEN_ENGLISH_KEY, "hint");
+    window.localStorage.setItem(CHOSEN_ENGLISH_KEY, "hint");
     const first = render(<StrictMode>{navigation({ language: "en", settled: true })}</StrictMode>);
     expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
 
@@ -285,10 +285,10 @@ describe("language switch from the hint", () => {
 });
 
 describe("notice after English is chosen in the settings", () => {
-  afterEach(() => window.sessionStorage.clear());
+  afterEach(() => window.localStorage.clear());
 
   it("opens on the English page and leaves the settings closed", () => {
-    window.sessionStorage.setItem(CHOSEN_ENGLISH_KEY, "settings");
+    window.localStorage.setItem(CHOSEN_ENGLISH_KEY, "settings");
     render(navigation({ language: "en", settled: true }));
 
     fireEvent.click(within(screen.getByRole("dialog", { name: NOTICE_TITLE })).getByRole("button", { name: "Got it" }));
@@ -301,13 +301,15 @@ describe("notice after English is chosen in the settings", () => {
     expect(screen.queryByRole("dialog")).toBeNull();
     english.unmount();
 
-    window.sessionStorage.setItem(CHOSEN_ENGLISH_KEY, "settings");
+    window.localStorage.setItem(CHOSEN_ENGLISH_KEY, "settings");
     render(navigation({ settled: true }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
 describe("useSiteLanguageChoice", () => {
+  afterEach(() => window.localStorage.clear());
+
   const showSettings = jest.fn();
   const wrapper = ({ children }: { children: ReactNode }) => (
     <SiteLanguageProvider value="ko">{children}</SiteLanguageProvider>
@@ -333,8 +335,8 @@ describe("useSiteLanguageChoice", () => {
 
     await act(async () => finishSave());
     expect(openAddress).toHaveBeenCalledWith("https://mollulog.net/en/students");
-    expect(window.sessionStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("settings");
-    window.sessionStorage.clear();
+    expect(window.localStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("settings");
+    window.localStorage.clear();
   });
 
   it("shows the settings before a switch from the hint opens the address", async () => {
@@ -354,13 +356,15 @@ describe("useSiteLanguageChoice", () => {
     expect(openAddress).not.toHaveBeenCalled();
     await act(async () => { jest.advanceTimersByTime(500); });
     expect(openAddress).toHaveBeenCalledWith("https://mollulog.net/en/students");
-    expect(window.sessionStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("hint");
-    window.sessionStorage.clear();
+    expect(window.localStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("hint");
+    window.localStorage.clear();
 
     const newTab = linkClick({ metaKey: true });
     await act(async () => result.current.handleHintSwitch(newTab as never));
     expect(newTab.preventDefault).not.toHaveBeenCalled();
     expect(show).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("hint");
+    window.localStorage.clear();
   });
 
   it("still opens the address when the save fails or hangs", async () => {
@@ -390,6 +394,8 @@ describe("useSiteLanguageChoice", () => {
     act(() => result.current.handleLanguageLinkClick(newTab as never));
     expect(newTab.preventDefault).not.toHaveBeenCalled();
     expect(submit).toHaveBeenCalledTimes(1);
+    expect(window.localStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("settings");
+    window.localStorage.clear();
 
     const current = linkClick({ currentTarget: { href: "https://mollulog.net/students" } });
     act(() => result.current.handleLanguageLinkClick(current as never));

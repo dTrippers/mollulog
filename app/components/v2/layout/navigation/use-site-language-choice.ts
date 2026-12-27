@@ -9,7 +9,8 @@ import { isKoreanLanguageTag, parseSiteAddress, type SiteLanguage } from "~/lib/
 const MAX_SAVE_WAIT_MS = 1000;
 // How long the settings popover stands open before its language changes, and again before the page does.
 const SHOW_STEP_MS = 500;
-// Set just before the switch to English, to where the visitor chose it, so the English page opens with its notice.
+// Set when the visitor chooses English, to where they chose it, so the English page opens with its notice. It is in the
+// local storage because that page can be a new tab.
 const CHOSEN_ENGLISH_KEY = "mollulog:chosen-english";
 
 type EnglishChoicePlace = "settings" | "hint";
@@ -28,7 +29,7 @@ function opensElsewhere(event: MouseEvent<HTMLAnchorElement>) {
 // Storage can be unavailable; the English page then opens without its notice.
 function readChosenEnglish(): EnglishChoicePlace | null {
   try {
-    const place = window.sessionStorage.getItem(CHOSEN_ENGLISH_KEY);
+    const place = window.localStorage.getItem(CHOSEN_ENGLISH_KEY);
     return place === "settings" || place === "hint" ? place : null;
   } catch {
     return null;
@@ -37,8 +38,8 @@ function readChosenEnglish(): EnglishChoicePlace | null {
 
 function writeChosenEnglish(place: EnglishChoicePlace | null) {
   try {
-    if (place) window.sessionStorage.setItem(CHOSEN_ENGLISH_KEY, place);
-    else window.sessionStorage.removeItem(CHOSEN_ENGLISH_KEY);
+    if (place) window.localStorage.setItem(CHOSEN_ENGLISH_KEY, place);
+    else window.localStorage.removeItem(CHOSEN_ENGLISH_KEY);
   } catch {
     // See above.
   }
@@ -107,12 +108,10 @@ export function useSiteLanguageChoice(
       const chosen = parseSiteAddress(new URL(href).pathname).language;
       if (settled && chosen === language) return;
       const saved = settle(chosen);
+      if (chosen === "en" && language !== "en") writeChosenEnglish("settings");
       if (opensElsewhere(event)) return;
       event.preventDefault();
-      void Promise.race([saved, wait(MAX_SAVE_WAIT_MS)]).then(() => {
-        if (chosen === "en" && language !== "en") writeChosenEnglish("settings");
-        openAddress(href);
-      });
+      void Promise.race([saved, wait(MAX_SAVE_WAIT_MS)]).then(() => openAddress(href));
     },
     [language, openAddress, settle, settled],
   );
@@ -123,6 +122,7 @@ export function useSiteLanguageChoice(
       const { href } = event.currentTarget;
       const chosen = parseSiteAddress(new URL(href).pathname).language;
       const saved = settle(chosen);
+      writeChosenEnglish("hint");
       if (opensElsewhere(event)) return;
       event.preventDefault();
       showSettings();
@@ -130,10 +130,7 @@ export function useSiteLanguageChoice(
         setSwitchingTo(chosen);
         return wait(SHOW_STEP_MS);
       });
-      void Promise.all([Promise.race([saved, wait(MAX_SAVE_WAIT_MS)]), shown]).then(() => {
-        writeChosenEnglish("hint");
-        openAddress(href);
-      });
+      void Promise.all([Promise.race([saved, wait(MAX_SAVE_WAIT_MS)]), shown]).then(() => openAddress(href));
     },
     [openAddress, settle, showSettings],
   );
