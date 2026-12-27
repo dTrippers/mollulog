@@ -2,13 +2,12 @@ import { ChevronRightIcon, ExclamationCircleIcon } from "@heroicons/react/16/sol
 import { type CSSProperties, type ReactNode, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
-import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
+import { splitVisibleStudentName, joinStudentName } from "~/components/v2/features/students/split-student-name";
 
 // The name that identifies one student in an accessible name: with the variant, so 아루 and 아루(드레스) differ.
 function fullStudentName(rawName: string, language: SiteLanguage): string {
   const { name, variant } = splitVisibleStudentName(rawName);
-  if (!variant) return name;
-  return language === "en" ? `${name} (${variant})` : `${name}(${variant})`;
+  return joinStudentName(name, variant, language);
 }
 
 import { TierInput } from "~/components/v2/features/students/TierInput";

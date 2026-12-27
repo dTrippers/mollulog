@@ -35,7 +35,7 @@ import type { SiteBanner as SiteBannerData } from "~/domain/site-banner";
 import { parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
-import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
@@ -48,7 +48,6 @@ import {
   mobileNavigationTutorialStorageKey,
   useMobileNavigationSettingsArrival,
 } from "./mobile-navigation-tutorial";
-import { EnglishScopeDialog } from "./EnglishScopeDialog";
 import { NavigationAccountPopover } from "./NavigationAccountPopover";
 import { NavigationDotMark  } from "./NavigationDotMark";
 import { NavigationFlyout } from "./NavigationFlyout";
@@ -71,6 +70,7 @@ import {
 import { OverlayScrollArea } from "./OverlayScrollArea";
 import { SiteBanner, shouldRenderGlobalSiteBanner } from "./SiteBanner";
 import { SiteLanguageHint } from "./SiteLanguageHint";
+import { TranslationScopeDialog } from "./TranslationScopeDialog";
 import { useSiteLanguageChoice } from "./use-site-language-choice";
 
 type NavigationBarProps = {
@@ -466,13 +466,13 @@ export default function NavigationBar({
     }
   }, []);
   const {
-    showHint,
+    hintLanguage,
     closeHint,
     handleLanguageLinkClick,
     handleHintSwitch,
     switchingTo,
-    showEnglishNotice,
-    closeEnglishNotice,
+    showScopeNotice,
+    closeScopeNotice,
   } = useSiteLanguageChoice(siteLanguageSettled, showSettings);
 
   useEffect(() => {
@@ -785,8 +785,9 @@ export default function NavigationBar({
             </NavigationFlyout>
           ) : null}
         </div>
-        {showHint ? (
+        {hintLanguage ? (
           <SiteLanguageHint
+            language={hintLanguage}
             onSwitch={handleHintSwitch}
             onClose={closeHint}
             className="bottom-3 left-full ml-3"
@@ -805,7 +806,7 @@ export default function NavigationBar({
         settingsProps={settingsProps}
         isSettingsOpen={isMobileSettingsOpen}
         setIsSettingsOpen={setIsMobileSettingsOpen}
-        showLanguageHint={showHint}
+        languageHint={hintLanguage}
         onLanguageHintSwitch={handleHintSwitch}
         onCloseLanguageHint={closeHint}
       />
@@ -822,7 +823,7 @@ export default function NavigationBar({
         mobileNavigationIds={mobileNavigationIds}
         isSignedIn={currentUsername !== null}
       />
-      <EnglishScopeDialog open={showEnglishNotice} onClose={closeEnglishNotice} />
+      <TranslationScopeDialog open={showScopeNotice} onClose={closeScopeNotice} />
     </>
   );
 }
@@ -1061,7 +1062,7 @@ function MobileBrandHeader({
   settingsProps,
   isSettingsOpen,
   setIsSettingsOpen,
-  showLanguageHint,
+  languageHint,
   onLanguageHintSwitch,
   onCloseLanguageHint,
 }: {
@@ -1075,7 +1076,7 @@ function MobileBrandHeader({
   settingsProps: NavigationSettingsProps;
   isSettingsOpen: boolean;
   setIsSettingsOpen: (isOpen: boolean) => void;
-  showLanguageHint: boolean;
+  languageHint: TranslatedLanguage | null;
   onLanguageHintSwitch: NavigationSettingsProps["onLanguageLinkClick"];
   onCloseLanguageHint: () => void;
 }) {
@@ -1198,8 +1199,9 @@ function MobileBrandHeader({
         </div>
       ) : null}
 
-      {showLanguageHint && !isSearchOpen ? (
+      {languageHint && !isSearchOpen ? (
         <SiteLanguageHint
+          language={languageHint}
           onSwitch={onLanguageHintSwitch}
           onClose={onCloseLanguageHint}
           className="top-full right-3 mt-1"

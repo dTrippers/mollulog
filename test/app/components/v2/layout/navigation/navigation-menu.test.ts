@@ -730,16 +730,16 @@ describe("desktop menu layout", () => {
 });
 
 describe("English navigation", () => {
-  const englishOptions = { ...adminOptions, canUseChat: true, language: "en" } as const;
+  const translatedOptions = { ...adminOptions, canUseChat: true, language: "en" } as const;
 
   it("keeps every menu with the same address and names all of them in English", () => {
-    const korean = getNavigationCatalog({ ...englishOptions, language: "ko" });
-    const english = getNavigationCatalog(englishOptions);
+    const korean = getNavigationCatalog({ ...translatedOptions, language: "ko" });
+    const translation = getNavigationCatalog(translatedOptions);
 
-    expect(english.map(({ menuId, to, group }) => ({ menuId, to, group }))).toEqual(
+    expect(translation.map(({ menuId, to, group }) => ({ menuId, to, group }))).toEqual(
       korean.map(({ menuId, to, group }) => ({ menuId, to, group })),
     );
-    for (const { name, mobileLabel, railLabel, badgeLabel } of english) {
+    for (const { name, mobileLabel, railLabel, badgeLabel } of translation) {
       expect(name).toMatch(/\S/);
       expect([name, mobileLabel, railLabel, badgeLabel].join()).not.toMatch(/[가-힣]/);
     }
@@ -753,7 +753,7 @@ describe("English navigation", () => {
       students: { menuId: "students", labelMode: "custom", label: "새 학생", redDotMode: "show" },
     } as const;
     const label = (language: "ko" | "en") =>
-      getNavigationCatalog({ ...englishOptions, menuBadgeOverrides, language }).find(
+      getNavigationCatalog({ ...translatedOptions, menuBadgeOverrides, language }).find(
         ({ menuId }) => menuId === "students",
       )?.badgeLabel;
 

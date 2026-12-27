@@ -7,8 +7,8 @@ import { StudentStatisticsState } from "~/components/v2/features/raids/StudentSt
 import { IconButton } from "~/components/v2/primitives/IconButton";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
-import { englishName } from "~/domain/student-english-texts";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
+import { translatedName } from "~/domain/student-translation";
 import type { Defense } from "~/graphql/graphql";
 import { compareInstantAsc, compareInstantDesc, getInstantTime, type UtcIsoString } from "~/lib/date-time";
 import type { GameText, GameTextLanguage } from "~/lib/game-text";
@@ -17,13 +17,13 @@ import { getLogger } from "~/lib/observability.server";
 import { fetchRaidStatisticsByStudent, type RaidStatistics } from "~/lib/ranks/stats";
 import { fetchStudentAnalysis, type StudentAnalysisSynergyPartner } from "~/lib/ranks/student-analysis";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import { isSitePathReady, parseSiteAddress } from "~/lib/site-language";
+import { isSitePathReady, isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { messages } from "~/messages/student-detail/statistics";
 import type { RaidType, Terrain } from "~/models/content.d";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getRecruitedStudents } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
 import { formatStudentFullName } from "~/models/student-name";
 import type { StudentDetailPageContext, loader as studentDetailLoader } from "./students.$id";
 import { StudentRaidRecordList } from "./students.$id._components/StudentRaidRecordList";
@@ -75,18 +75,18 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const env = context.cloudflare.env;
   const { language } = parseSiteAddress(new URL(request.url).pathname);
   const logger = getLogger(env, context.cloudflare.ctx, { route: "students.$id.statistics.loader", studentUid: uid });
-  // A failed English read leaves only its names out, and the page says so.
+  // A failed read of the translated names leaves only its names out, and the page says so.
   let namesUnavailable = false;
-  const englishNamesPromise =
-    language === "en"
-      ? getEnglishStudentNamesByUid(env).catch((error: unknown) => {
-          logger.error("Failed to load English student names", error);
+  const translatedNamesPromise =
+    isTranslatedLanguage(language)
+      ? getTranslatedStudentNamesByUid(env, language).catch((error: unknown) => {
+          logger.error("Failed to load translated student names", error);
           namesUnavailable = true;
           return new Map<string, GameText | null>();
         })
       : Promise.resolve(null);
   const raidBossNamingPromise = loadRaidBossNamingOrUnavailable(env, language, (error) => {
-    logger.error("Failed to load English raid boss names", error);
+    logger.error("Failed to load translated raid boss names", error);
     namesUnavailable = true;
   });
   const currentUserPromise = getActiveSensei(env, request);
@@ -100,12 +100,12 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     studentFormsPromise,
   ]);
   const recruitedStudents = currentUser ? await getRecruitedStudents(env, currentUser.id) : [];
-  const [englishNames, nameRaidBoss] = await Promise.all([englishNamesPromise, raidBossNamingPromise]);
+  const [translatedNames, nameRaidBoss] = await Promise.all([translatedNamesPromise, raidBossNamingPromise]);
   const studentMeta = rawAllStudents[uid] ?? null;
-  /** A student's name on the page: the Korean one, or on the English site the directory's. */
+  /** A student's name on the page: the Korean one, or on a translated site the directory's. */
   const nameOf = (studentUid: string, koreanName: string): { name: string; nameLang?: GameTextLanguage } => {
-    if (!englishNames) return { name: koreanName };
-    const { name, lang } = englishName(englishNames.get(studentUid));
+    if (!translatedNames || !isTranslatedLanguage(language)) return { name: koreanName };
+    const { name, lang } = translatedName(translatedNames.get(studentUid), language);
     return { name, ...(lang ? { nameLang: lang } : {}) };
   };
 
@@ -115,8 +115,8 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       ? {
           uid: studentMeta.uid,
           ...nameOf(studentMeta.uid, studentMeta.name),
-          // The English site shows the given name alone, as the student list does.
-          familyName: englishNames ? null : studentMeta.familyName,
+          // A translated site shows the given name alone, as the student list does.
+          familyName: translatedNames ? null : studentMeta.familyName,
         }
       : null,
     primaryStudentUid: studentForms[uid]?.primaryUid ?? uid,
@@ -143,8 +143,8 @@ export const meta: MetaFunction<typeof loader, { "routes/students.$id": typeof s
   // lag behind a newly added student. Either one names the student.
   const parent = matches.find((match) => match?.id === "routes/students.$id")?.data;
   const parentStudent =
-    language === "en" && parent?.english
-      ? { name: englishName(parent.english.name).name, familyName: null }
+    isTranslatedLanguage(language) && parent?.translation
+      ? { name: translatedName(parent.translation.name, language).name, familyName: null }
       : parent?.student;
   const student = data?.studentMeta ?? parentStudent;
   if (!data || !student) {
@@ -324,7 +324,7 @@ export default function StudentStatisticsPage() {
           ? form
           : {
               ...form,
-              name: (allStudents[form.uid] ?? allStudents[student.studentVariant.primaryStudent.uid])?.name ?? NAME_UNAVAILABLE,
+              name: (allStudents[form.uid] ?? allStudents[student.studentVariant.primaryStudent.uid])?.name ?? NAME_UNAVAILABLE[language],
             },
       )
     : [];

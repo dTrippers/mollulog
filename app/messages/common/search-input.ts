@@ -12,4 +12,9 @@ export const messages = defineMessages({
     placeholder: "Name",
     clear: "Clear search",
   },
+  ja: {
+    label: "名前で検索",
+    placeholder: "生徒名",
+    clear: "検索語を消去",
+  },
 });

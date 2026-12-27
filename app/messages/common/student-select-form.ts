@@ -12,4 +12,9 @@ export const messages = defineMessages({
     selected: "Selected",
     noResults: "No results.",
   },
+  ja: {
+    search: "検索して探す...",
+    selected: "選択中",
+    noResults: "検索結果がありません",
+  },
 });

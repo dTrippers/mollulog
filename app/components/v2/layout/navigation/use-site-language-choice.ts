@@ -2,17 +2,17 @@ import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import type { PreferenceSubmission } from "~/auth/preference.server";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { submitPreference } from "~/lib/preference-submission.client";
-import { isKoreanLanguageTag, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage, siteLanguageOfTag, type TranslatedLanguage } from "~/lib/site-language";
 
 // A slow or failed save must not hold the visitor on the page they want to leave.
 const MAX_SAVE_WAIT_MS = 1000;
 // How long the settings popover stands open before its language changes, and again before the page does.
 const SHOW_STEP_MS = 500;
-// Set when the visitor chooses English, to where they chose it, so the English page opens with its notice. It is in the
-// local storage because that page can be a new tab.
-const CHOSEN_ENGLISH_KEY = "mollulog:chosen-english";
+// Set when the visitor chooses a translated language, to where they chose it, so the page in that language opens with its
+// notice. It is in the local storage because that page can be a new tab.
+const CHOSEN_TRANSLATION_KEY = "mollulog:chosen-translation";
 
-type EnglishChoicePlace = "settings" | "hint";
+type ChoicePlace = "settings" | "hint";
 
 type SiteLanguageChoiceDependencies = {
   submit?: (preference: PreferenceSubmission) => Promise<unknown>;
@@ -25,20 +25,20 @@ function opensElsewhere(event: MouseEvent<HTMLAnchorElement>) {
   return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
 
-// Storage can be unavailable; the English page then opens without its notice.
-function readChosenEnglish(): EnglishChoicePlace | null {
+// Storage can be unavailable; the translated page then opens without its notice.
+function readChosenPlace(): ChoicePlace | null {
   try {
-    const place = window.localStorage.getItem(CHOSEN_ENGLISH_KEY);
+    const place = window.localStorage.getItem(CHOSEN_TRANSLATION_KEY);
     return place === "settings" || place === "hint" ? place : null;
   } catch {
     return null;
   }
 }
 
-function writeChosenEnglish(place: EnglishChoicePlace | null) {
+function writeChosenPlace(place: ChoicePlace | null) {
   try {
-    if (place) window.localStorage.setItem(CHOSEN_ENGLISH_KEY, place);
-    else window.localStorage.removeItem(CHOSEN_ENGLISH_KEY);
+    if (place) window.localStorage.setItem(CHOSEN_TRANSLATION_KEY, place);
+    else window.localStorage.removeItem(CHOSEN_TRANSLATION_KEY);
   } catch {
     // See above.
   }
@@ -48,7 +48,7 @@ function openInThisTab(href: string) {
   window.location.assign(href);
 }
 
-// Whether the visitor has settled the site language, by choosing one or by closing the English hint. Either ends the
+// Whether the visitor has settled the site language, by choosing one or by closing the language hint. Either ends the
 // hint for good. The browser's language is known only on the client, so the hint is never part of the server's HTML.
 export function useSiteLanguageChoice(
   storedChoice: boolean,
@@ -57,29 +57,29 @@ export function useSiteLanguageChoice(
 ) {
   const language = useSiteLanguage();
   const [settled, setSettled] = useState(storedChoice);
-  const [prefersOtherLanguage, setPrefersOtherLanguage] = useState(false);
+  const [browserLanguage, setBrowserLanguage] = useState<SiteLanguage | null>(null);
   const [switchingTo, setSwitchingTo] = useState<SiteLanguage | null>(null);
-  const [englishNotice, setEnglishNotice] = useState<EnglishChoicePlace | null>(null);
+  const [scopeNotice, setScopeNotice] = useState<ChoicePlace | null>(null);
 
   useEffect(() => {
     const firstLanguage = navigator.languages?.[0] ?? navigator.language;
-    setPrefersOtherLanguage(Boolean(firstLanguage) && !isKoreanLanguageTag(firstLanguage));
+    setBrowserLanguage(firstLanguage ? siteLanguageOfTag(firstLanguage) : null);
   }, []);
 
   useEffect(() => {
-    const place = readChosenEnglish();
+    const place = readChosenPlace();
     if (!place) return;
-    if (language === "en") setEnglishNotice(place);
+    if (isTranslatedLanguage(language)) setScopeNotice(place);
     // Later than this effect, because StrictMode runs it twice.
-    const timer = setTimeout(() => writeChosenEnglish(null), 0);
+    const timer = setTimeout(() => writeChosenPlace(null), 0);
     return () => clearTimeout(timer);
   }, [language]);
 
   // The hint is gone after the switch, so the settings popover then shows where to change the language back.
-  const closeEnglishNotice = useCallback(() => {
-    setEnglishNotice(null);
-    if (englishNotice === "hint") showSettings();
-  }, [englishNotice, showSettings]);
+  const closeScopeNotice = useCallback(() => {
+    setScopeNotice(null);
+    if (scopeNotice === "hint") showSettings();
+  }, [scopeNotice, showSettings]);
 
   // Going back can bring this page back as it was left, with the other language still marked.
   useEffect(() => {
@@ -107,7 +107,7 @@ export function useSiteLanguageChoice(
       const chosen = parseSiteAddress(new URL(href).pathname).language;
       if (settled && chosen === language) return;
       const saved = settle(chosen);
-      if (chosen === "en" && language !== "en") writeChosenEnglish("settings");
+      if (isTranslatedLanguage(chosen) && chosen !== language) writeChosenPlace("settings");
       if (opensElsewhere(event)) return;
       event.preventDefault();
       void Promise.race([saved, wait(MAX_SAVE_WAIT_MS)]).then(() => openAddress(href));
@@ -121,7 +121,7 @@ export function useSiteLanguageChoice(
       const { href } = event.currentTarget;
       const chosen = parseSiteAddress(new URL(href).pathname).language;
       const saved = settle(chosen);
-      writeChosenEnglish("hint");
+      writeChosenPlace("hint");
       if (opensElsewhere(event)) return;
       event.preventDefault();
       showSettings();
@@ -134,13 +134,17 @@ export function useSiteLanguageChoice(
     [openAddress, settle, showSettings],
   );
 
+  // A visitor on a Korean page is offered the language of their browser.
+  const hintLanguage: TranslatedLanguage | null =
+    language === "ko" && !settled && browserLanguage && isTranslatedLanguage(browserLanguage) ? browserLanguage : null;
+
   return {
-    showHint: language === "ko" && prefersOtherLanguage && !settled,
+    hintLanguage,
     closeHint,
     handleLanguageLinkClick,
     handleHintSwitch,
     switchingTo,
-    showEnglishNotice: englishNotice !== null,
-    closeEnglishNotice,
+    showScopeNotice: scopeNotice !== null,
+    closeScopeNotice,
   };
 }

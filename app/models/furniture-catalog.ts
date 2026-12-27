@@ -3,10 +3,10 @@ import { graphql } from "~/graphql";
 import type { FurnitureCatalogSourceQuery } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
-import { type GameText, toGameText } from "~/lib/game-text";
+import { GAME_TEXT_LANGUAGES, type GameText, toGameText } from "~/lib/game-text";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
 const FURNITURE_CATALOG_CACHE_KEY = cacheKey("source", "furniture-catalog", 2, "all");
-const ENGLISH_FURNITURE_CATALOG_CACHE_KEY = cacheKey("source", "furniture-catalog", 2, "all:en");
 
 const furnitureCatalogQuery = graphql(`
   query FurnitureCatalogSource {
@@ -40,11 +40,11 @@ const furnitureCatalogQuery = graphql(`
   }
 `);
 
-const englishFurnitureCatalogQuery = graphql(`
-  query EnglishFurnitureCatalogSource {
+const translatedFurnitureCatalogQuery = graphql(`
+  query TranslatedFurnitureCatalogSource($languages: [Language!]!) {
     furnitures {
       uid
-      localizedName(languages: [en, ja]) {
+      localizedName(languages: $languages) {
         language
         value
       }
@@ -55,7 +55,7 @@ const englishFurnitureCatalogQuery = graphql(`
       tags
       interactionStudents {
         uid
-        localizedName(languages: [en, ja]) {
+        localizedName(languages: $languages) {
           language
           value
         }
@@ -63,13 +63,13 @@ const englishFurnitureCatalogQuery = graphql(`
     }
     furnitureThemes {
       uid
-      localizedName(languages: [en, ja]) {
+      localizedName(languages: $languages) {
         language
         value
       }
       previews {
         uid
-        localizedTitle(languages: [en, ja]) {
+        localizedTitle(languages: $languages) {
           language
           value
         }
@@ -86,7 +86,7 @@ const englishFurnitureCatalogQuery = graphql(`
 type FurnitureCatalogFurnitureQueryItem = FurnitureCatalogSourceQuery["furnitures"][number];
 type FurnitureCatalogThemeQueryItem = FurnitureCatalogSourceQuery["furnitureThemes"][number];
 
-// `Name` is a string on the Korean page. On the English page it is the text in the language the game data has it in.
+// `Name` is a string on the Korean page. On a translated page it is the text in the language the game data has it in.
 export type FurnitureCatalogItemSource<Name extends GameText | null = string> = Omit<
   FurnitureCatalogFurnitureQueryItem,
   "name" | "category" | "rarity" | "interactionStudents"
@@ -154,16 +154,16 @@ export async function getFurnitureCatalogSource(env: Env, forceRefresh = false):
   );
 }
 
-/** The catalog of the English page. A Korean description, which the screen does not show, is left out. */
-export async function getEnglishFurnitureCatalogSource(
-  env: Env,
+/** The catalog of a translated page. A Korean description, which the screen does not show, is left out. */
+export async function getTranslatedFurnitureCatalogSource(
+  env: Env, language: TranslatedLanguage,
   forceRefresh = false,
 ): Promise<FurnitureCatalogSource<GameText | null>> {
   return fetchSourceCached(
     env,
-    ENGLISH_FURNITURE_CATALOG_CACHE_KEY,
+    cacheKey("source", "furniture-catalog", 2, `all:${language}`),
     async () => {
-      const { data, error } = await runQuery(englishFurnitureCatalogQuery, {});
+      const { data, error } = await runQuery(translatedFurnitureCatalogQuery, { languages: GAME_TEXT_LANGUAGES[language] });
       if (error) throw error;
       if (!data || !Array.isArray(data.furnitures) || !Array.isArray(data.furnitureThemes)) {
         throw new Error("BAQL furniture catalog response is missing furnitures or furniture themes");
@@ -174,20 +174,20 @@ export async function getEnglishFurnitureCatalogSource(
         if (!imageUrl) throw new Error(`BAQL furniture ${furniture.uid} is missing its image URL`);
         return {
           ...furniture,
-          name: toGameText(localizedName, "en"),
+          name: toGameText(localizedName, language),
           imageUrl,
           rarity: parseFurnitureRarity(furniture.rarity),
           category: parseFurnitureCategory(furniture.category),
           interactionStudents: interactionStudents.map((student) => ({
             uid: student.uid,
-            name: toGameText(student.localizedName, "en"),
+            name: toGameText(student.localizedName, language),
           })),
         };
       });
 
       const themes = data.furnitureThemes.map((theme) => ({
         uid: theme.uid,
-        name: toGameText(theme.localizedName, "en"),
+        name: toGameText(theme.localizedName, language),
         description: null,
         previews: theme.previews.map((preview) => {
           const imageUrl = preview.imageUrl.trim();
@@ -195,7 +195,7 @@ export async function getEnglishFurnitureCatalogSource(
           if (!imageUrl || !thumbnailUrl) {
             throw new Error(`BAQL furniture theme preview ${preview.uid} is missing required display data`);
           }
-          return { uid: preview.uid, title: toGameText(preview.localizedTitle, "en"), imageUrl, thumbnailUrl };
+          return { uid: preview.uid, title: toGameText(preview.localizedTitle, language), imageUrl, thumbnailUrl };
         }),
         furnitureUids: theme.furnitures.map(({ uid }) => uid),
       }));

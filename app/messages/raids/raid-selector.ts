@@ -12,4 +12,9 @@ export const messages = defineMessages({
     choose: "Choose a season",
     contentType: "Content type",
   },
+  ja: {
+    changeSeason: ({ season }: { season: string | number }) => `${season}、シーズンを変更`,
+    choose: "シーズンを選択",
+    contentType: "コンテンツの種類",
+  },
 });

@@ -30,4 +30,18 @@ export const messages = defineMessages({
     saveFailed: "Couldn't save your items. Please try again in a moment.",
     catalogFailed: "Couldn't load the General Blueprint data.",
   },
+  ja: {
+    title: "素材プランナー",
+    description: "各素材の所持数・必要数を管理します",
+    filter: "検索・絞り込み",
+    filterApplied: "（適用中）",
+    signInRequired: "ログインが必要です",
+    unsupportedMethod: "対応していないリクエスト方式です",
+    invalidRequest: "リクエストの形式が正しくありません",
+    itemsRequired: "保存する素材が必要です",
+    invalidItems: "保存する素材を確認してください",
+    nothingChanged: "変更された所持素材はありません",
+    saveFailed: "所持素材を保存できませんでした。しばらくしてから、もう一度お試しください。",
+    catalogFailed: "万能設計図の情報を読み込めませんでした。",
+  },
 });

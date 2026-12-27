@@ -25,4 +25,15 @@ export const messages = defineMessages({
     news: "MolluLog News",
     seeAll: "See all",
   },
+  ja: {
+    birthdaysFailed: "誕生日を読み込めませんでした",
+    noBirthdays: "30日以内に誕生日を迎える生徒はいません",
+    today: "今日",
+    inDays: ({ days }: { days: number }) => `${days}日後`,
+    newsFailed: "お知らせを読み込めませんでした",
+    noNews: "お知らせはまだありません",
+    birthdays: "もうすぐ誕生日",
+    news: "MolluLogのお知らせ",
+    seeAll: "すべて見る",
+  },
 });

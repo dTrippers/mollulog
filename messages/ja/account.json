@@ -1,0 +1,174 @@
+{
+  "sessionExpired": {
+    "unavailable": "一時的にログイン状態を確認できません。しばらくしてからもう一度お試しください。"
+  },
+  "discordProfileFeedback": {
+    "linked": "Discordログインアカウントを連携しました。",
+    "identityInUse": "このDiscordアカウントは、すでに別の先生のアカウントに連携されています。",
+    "signinRequired": "ログインしてからもう一度お試しください。",
+    "cancelled": "Discordログインをキャンセルしました。もう一度お試しください。",
+    "failed": "Discordアカウントの連携に失敗しました。もう一度お試しください。"
+  },
+  "discordSigninFeedback": {
+    "identityInUse": "このDiscordアカウントはすでに連携されています。別のアカウントでもう一度お試しください。",
+    "cancelled": "Discordログインをキャンセルしました。もう一度お試しください。",
+    "failed": "Discordログインに失敗しました。もう一度お試しください。"
+  },
+  "profileEditor": {
+    "profileStudent": "プロフィール生徒",
+    "profileStudentDescription": "生徒をプロフィール画像に設定できます",
+    "profileStudentPlaceholder": "プロフィール生徒を選択",
+    "studentSearch": "生徒の名前で検索",
+    "friendCode": "フレンドコード",
+    "friendCodeDescription": "英字8文字",
+    "friendCodePlaceholder": "[ソーシャル] > [フレンド] > [IDカード]で確認",
+    "username": "ユーザー名",
+    "usernameDescription": "4〜20文字の英数字と_",
+    "usernamePlaceholder": "ユーザー名を入力",
+    "bio": "自己紹介",
+    "bioDescription": "100文字まで入力できます",
+    "bioPlaceholder": "自己紹介を入力"
+  },
+  "signInBottomSheet": {
+    "title": "ログイン",
+    "close": "ログイン画面を閉じる",
+    "google": "Googleアカウントでログイン",
+    "discord": "Discordアカウントでログイン",
+    "github": "GitHubアカウントでログイン",
+    "passkey": "パスキーでログイン",
+    "description": "ログインして、生徒の情報や未来視の計画を管理しましょう。",
+    "passkeyUnavailable": "このブラウザではパスキーを使用できません。別の方法でログインしてください。",
+    "passkeyFailed": "パスキーの確認に失敗しました。別の方法でログインしてください。"
+  },
+  "notificationSettingsLink": {
+    "title": "通知設定",
+    "status": "Discord：{status}"
+  },
+  "edit": {
+    "title": "プロフィール管理",
+    "saving": "保存中…",
+    "saved": "保存済み",
+    "visibilityTitle": "プロフィールの公開範囲",
+    "visibilityDescription": "プロフィールと作成したコンテンツをほかの人に公開します。",
+    "visibilityToggle": "プロフィールを公開",
+    "growthTitle": "生徒の育成状況を公開",
+    "growthDescription": "募集した生徒の育成状況をほかの人に公開します。",
+    "growthToggle": "生徒の育成状況を公開",
+    "linked": "連携済み",
+    "link": "連携する",
+    "profileSection": "プロフィール情報",
+    "profileSectionDescription": "プロフィール情報と公開範囲を管理できます",
+    "saveProfile": "プロフィールを保存",
+    "opinionSection": "意見の表示設定",
+    "accountSection": "ブルーアーカイブのアカウント情報",
+    "accountSectionDescription": "アカウント情報はほかの人には確認できません",
+    "memberCode": "会員コード",
+    "memberCodeDescription": "ゲームのクーポン登録に使用できます",
+    "memberCodePlaceholder": "[メニュー] > [アカウント] > [お問い合わせ]で確認",
+    "saveAccount": "アカウント情報を保存",
+    "servicesSection": "連携サービス",
+    "servicesSectionDescription": "ログイン方法として使用できます",
+    "securitySection": "認証とセキュリティ",
+    "passkeys": "パスキー管理",
+    "passkeyCount": "{count}件登録済み",
+    "connectedApps": "連携アプリ",
+    "dataHistory": "データ変更履歴",
+    "signOut": "ログアウト",
+    "deleteAccount": "退会",
+    "authLinked": "ログインアカウントを連携しました。",
+    "authIdentityInUse": "このログインアカウントは、すでに別の先生のアカウントに連携されています。",
+    "authSigninRequired": "ログインしてからもう一度お試しください。",
+    "authFailed": "ログインアカウントの連携に失敗しました。もう一度お試しください。",
+    "unlinkFailed": "Discord通知の連携を解除できませんでした。",
+    "badRequest": "不正なリクエストです。もう一度お試しください。",
+    "badVisibility": "公開設定が正しくありません。",
+    "usernameRequired": "ユーザー名を入力してください。",
+    "invalidUsername": "使用できるのは、4〜20文字の英数字と_のみです。",
+    "longBio": "100文字以内で入力してください。",
+    "invalidFriendCode": "フレンドコードは英字8文字です。",
+    "takenUsername": "このユーザー名はすでに使用されています。",
+    "linkedAccount": "このログインアカウントは、すでに別のアカウントに連携されています。"
+  },
+  "connectedApps": {
+    "title": "連携アプリ",
+    "back": "プロフィール管理",
+    "loadError": "連携アプリを読み込めませんでした。",
+    "empty": "連携アプリはありません",
+    "connected": "{date}に連携",
+    "lastUsed": "最終使用：{date}",
+    "neverUsed": "まだ使用していません",
+    "disconnect": "連携解除",
+    "confirmLegend": "{app}の連携解除の確認",
+    "confirmNotice": "は、今後データにアクセスできなくなります。",
+    "cancel": "キャンセル",
+    "disconnecting": "解除中…",
+    "confirm": "解除",
+    "badRequest": "リクエストを確認できません。",
+    "notFound": "連携アプリが見つかりませんでした。",
+    "noConnection": "解除できる連携が見つかりませんでした。",
+    "failed": "連携を解除できませんでした。しばらくしてからもう一度お試しください。"
+  },
+  "accountLeaveNotice": {
+    "heading": "退会手続きを進めますか？",
+    "description": "退会するとすべてのデータにアクセスできなくなり、復元もできません。本当に進めますか？"
+  },
+  "leave": {
+    "title": "退会",
+    "back": "プロフィール管理",
+    "failed": "退会処理に失敗しました。しばらくしてからもう一度お試しください。",
+    "submit": "退会する",
+    "submitting": "退会処理中…"
+  },
+  "passkey": {
+    "title": "パスキー管理",
+    "profile": "プロフィール管理"
+  },
+  "page": {
+    "title": "先生登録",
+    "description": "プロフィール情報はほかの人に表示されます",
+    "username": "ユーザー名",
+    "usernameHint": "4〜20文字の英数字と_",
+    "usernamePlaceholder": "ユーザー名を入力",
+    "profileStudent": "プロフィール生徒",
+    "profileStudentPlaceholder": "プロフィール生徒を選択",
+    "friendCode": "フレンドコード",
+    "friendCodeHint": "英字8文字",
+    "friendCodePlaceholder": "[ソーシャル] > [フレンド] > [IDカード]で確認",
+    "bio": "自己紹介",
+    "bioHint": "100文字まで",
+    "bioPlaceholder": "自己紹介を入力",
+    "submit": "先生として登録",
+    "submitting": "登録中…",
+    "invalidUsername": "使用できるのは、4〜20文字の英数字と_のみです。",
+    "takenUsername": "このユーザー名はすでに使用されています。",
+    "longBio": "100文字以内で入力してください。",
+    "invalidFriendCode": "フレンドコードは英字8文字です。",
+    "failed": "先生の登録に失敗しました。",
+    "linkedAccount": "このログインアカウントは、すでに別のアカウントに連携されています。",
+    "unavailableDiscord": "Discordアカウントがすでに連携されているか、使用できないDiscordアカウントです。"
+  },
+  "passkeyDeleteConfirmation": {
+    "trigger": "このパスキーを削除",
+    "legend": "パスキー削除の確認",
+    "notice": "本当に削除しますか？削除したパスキーは復元できません。",
+    "cancel": "キャンセル",
+    "deleting": "削除中…",
+    "confirm": "削除"
+  },
+  "passkeyEdit": {
+    "name": "名前",
+    "saved": "パスキーの名前を保存しました。",
+    "saving": "保存中…",
+    "save": "名前を保存"
+  },
+  "unauthorized": {
+    "title": "ログインしてご利用ください。",
+    "signIn": "ログイン"
+  },
+  "passkeyList": {
+    "addFailed": "パスキーの追加中にエラーが発生しました。",
+    "today": "今日",
+    "daysAgo": "{days}日前",
+    "add": "パスキーを追加"
+  }
+}

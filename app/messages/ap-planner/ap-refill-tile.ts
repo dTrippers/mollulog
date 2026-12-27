@@ -21,4 +21,13 @@ export const messages = defineMessages({
     spareAfter: ({ ap }: { ap: string | number }) => `${ap} AP to spare if applied`,
     apply: "Apply",
   },
+  ja: {
+    periodTitle: ({ end, from, start, to }: { end: string | number; from: string | number; start: string | number; to: string | number }) => `${start}〜${end}の毎日AP回復：${from} → ${to}回`,
+    dayTitle: ({ count, date }: { count: number; date: string | number }) => `${date}のAP回復${count}回`,
+    applied: "適用済み",
+    undo: "元に戻す",
+    shortAfter: ({ ap }: { ap: string | number }) => `適用するとAP${ap}不足`,
+    spareAfter: ({ ap }: { ap: string | number }) => `適用するとAP${ap}余り`,
+    apply: "適用",
+  },
 });

@@ -85,4 +85,45 @@ export const messages = defineMessages({
       },
     },
   },
+  ja: {
+    gameContent: "ゲームコンテンツの通知",
+    mollulog: "MolluLogの通知",
+    timing: "通知のタイミング",
+    timingHint: "通知が届くまで、基準の時刻から数分かかることがあります",
+    hoursBefore: ({ hours }: { hours: number }) => `${hours}時間前`,
+    rows: {
+      eventStartEnabled: {
+        title: "イベント開始",
+        description: "新しいイベントの開始をお知らせ",
+      },
+      eventEndEnabled: {
+        title: "イベント終了",
+        description: "イベントのプレイ期間が終了するときにお知らせ",
+      },
+      rewardExchangeEndEnabled: {
+        title: "イベント報酬交換の終了",
+        description: "ショップやミッションなど、イベント報酬を獲得できる期間が終了するときにお知らせ",
+      },
+      recruitmentStartEnabled: {
+        title: "生徒の募集開始",
+        description: "お気に入り生徒の募集が始まるときにお知らせ",
+      },
+      shopResetEnabled: {
+        title: "ショップ更新の通知",
+        description: "毎月1日のショップ更新をお知らせ",
+      },
+      couponExpiryEnabled: {
+        title: "クーポンの期限切れ",
+        description: "使用済みとして記録していないクーポンの期限が切れるときにお知らせ",
+      },
+      feedbackReplyEnabled: {
+        title: "お問い合わせへの返信",
+        description: "ご意見・お問い合わせに回答が投稿されたらお知らせ",
+      },
+      eventOpinionReplyEnabled: {
+        title: "イベント意見への返信",
+        description: "自分のイベント意見に返信が投稿されたらお知らせ",
+      },
+    },
+  },
 });

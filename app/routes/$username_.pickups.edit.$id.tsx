@@ -22,7 +22,7 @@ import { foreignTextLang } from "~/components/v2/primitives/ForeignText";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import { timelineContentEventImage } from "~/domain/event-image";
 import { CALL_CHARGE_ANCHOR_TIMELINE_UID, getRecruitmentRuleSet } from "~/domain/recruitment-cost";
 import {

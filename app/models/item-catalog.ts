@@ -19,29 +19,29 @@ import { graphql } from "~/graphql";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
-import { type GameText, toGameText } from "~/lib/game-text";
+import { GAME_TEXT_LANGUAGES, type GameText, toGameText } from "~/lib/game-text";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
 const ITEM_CATALOG_RESOURCES_CACHE_KEY = cacheKey("source", "item-catalog", 1, "user-resource-inventory");
-const ENGLISH_ITEM_CATALOG_NAMES_CACHE_KEY = cacheKey("source", "item-catalog", 1, "user-resource-inventory:en");
 
-const englishItemCatalogNamesQuery = graphql(`
-  query EnglishItemCatalogNames {
+const translatedItemCatalogNamesQuery = graphql(`
+  query TranslatedItemCatalogNames($languages: [Language!]!) {
     items {
       uid type
-      localizedName(languages: [en, ja]) { language value }
+      localizedName(languages: $languages) { language value }
       japaneseName: localizedName(languages: [ja]) { language value }
     }
     equipments {
       uid type
-      localizedName(languages: [en, ja]) { language value }
+      localizedName(languages: $languages) { language value }
       japaneseName: localizedName(languages: [ja]) { language value }
     }
   }
 `);
 
-/** The names of one item or equipment for the English site. */
-export type EnglishItemCatalogName = {
-  /** The official English name, else the Japanese one, else null. */
+/** The names of one item or equipment for a translated site. */
+export type TranslatedItemCatalogName = {
+  /** The official name in the language of the site, else the Japanese one, else null. */
   name: GameText | null;
   /** Read by search only. */
   japaneseName: string | null;
@@ -117,21 +117,23 @@ export async function getItemCatalogResources(env: Env, forceRefresh = false): P
 }
 
 /** The English names of every item and equipment, by `type:uid`. An item and an equipment can have the same uid. */
-export async function getEnglishItemCatalogNames(
-  env: Env,
+export async function getTranslatedItemCatalogNames(
+  env: Env, language: TranslatedLanguage,
   forceRefresh = false,
-): Promise<Record<string, EnglishItemCatalogName>> {
+): Promise<Record<string, TranslatedItemCatalogName>> {
   return fetchSourceCached(
     env,
-    ENGLISH_ITEM_CATALOG_NAMES_CACHE_KEY,
+    cacheKey("source", "item-catalog", 1, `user-resource-inventory:${language}`),
     async () => {
-      const { data, error } = await runQuery(englishItemCatalogNamesQuery, {});
+      const { data, error } = await runQuery(translatedItemCatalogNamesQuery, {
+        languages: GAME_TEXT_LANGUAGES[language],
+      });
       if (error || !data) {
         throw error ?? new Error("BAQL returned no item names");
       }
       return Object.fromEntries(
         [...data.items, ...data.equipments].map((resource) => {
-          const name = toGameText(resource.localizedName, "en");
+          const name = toGameText(resource.localizedName, language);
           return [
             `${resource.type}:${resource.uid}`,
             {

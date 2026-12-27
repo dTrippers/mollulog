@@ -10,4 +10,8 @@ export const messages = defineMessages({
     selected: "Selected",
     raidInfo: "Raid info",
   },
+  ja: {
+    selected: "選択した予定",
+    raidInfo: "総力戦情報",
+  },
 });

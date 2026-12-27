@@ -12,4 +12,9 @@ export const messages = defineMessages({
     search: "Search by student name",
     noResults: "No results.",
   },
+  ja: {
+    add: "生徒を追加",
+    search: "生徒名で検索",
+    noResults: "検索結果がありません",
+  },
 });

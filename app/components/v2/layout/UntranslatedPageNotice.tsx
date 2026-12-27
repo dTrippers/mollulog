@@ -1,8 +1,12 @@
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useUntranslatedPage } from "~/contexts/SiteLanguageContext";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
-// Every screen exists in Korean, so English is the only language that needs the notice.
-const NOTICE = "This page isn't available in English yet.";
+// Every screen exists in Korean, so only the other languages need the notice.
+const NOTICES: Record<TranslatedLanguage, string> = {
+  en: "This page isn't available in English yet.",
+  ja: "このページはまだ日本語に対応していません。",
+};
 
 type UntranslatedPageNoticeProps = {
   // "title": under the page's title, which the shared page headers render. "content": above the content, which the root
@@ -19,7 +23,7 @@ export function UntranslatedPageNotice({ placement, className }: UntranslatedPag
   return (
     <div lang={page.addressLanguage} data-untranslated-notice={placement} className={className}>
       <StatusNotice tone="neutral" boxed>
-        {NOTICE}
+        {NOTICES[page.addressLanguage]}
       </StatusNotice>
     </div>
   );

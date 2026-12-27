@@ -8,7 +8,7 @@ import { v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
 import {
   parseStudentStateDraftValue,
   type StudentStateDraftCurrentValue,
@@ -33,15 +33,15 @@ import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { messages } from "~/messages/data-connection/import-draft";
 import { getStudentGearData } from "~/models/growth-resource";
-import { getEnglishItemCatalogNames, getItemCatalogResourceMap } from "~/models/item-catalog";
+import { getTranslatedItemCatalogNames, getItemCatalogResourceMap } from "~/models/item-catalog";
 import { getRecruitedStudents, getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
 import { getAllStudentsMap } from "~/models/student";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
 import { getStudentGrowths } from "~/models/student-growth";
 import {
   applySyncDraft,
@@ -306,7 +306,7 @@ function DraftMeta({ draft }: { draft: SyncDraft }) {
   const source = draft.toolName
     ? syncDraftToolName(draft.toolName, language)
     : syncDraftTypeLabel(draft.type, language);
-  const timestamp = formatDraftTimestamp(draft.createdAt, language === "en" ? timeZone : undefined);
+  const timestamp = formatDraftTimestamp(draft.createdAt, isTranslatedLanguage(language) ? timeZone : undefined);
   return (
     <>
       <span>
@@ -405,10 +405,10 @@ async function loadNamedDraftMetadata(
   const readNames = async (): Promise<NameOf | null> => {
     try {
       if (draft.type !== "item_inventory") {
-        const names = await getEnglishStudentNamesByUid(env);
+        const names = await getTranslatedStudentNamesByUid(env, language);
         return (entryKey) => names.get(entryKey) ?? null;
       }
-      const names = await getEnglishItemCatalogNames(env);
+      const names = await getTranslatedItemCatalogNames(env, language);
       return (_entryKey, { item }) => (item ? (names[`${item.type}:${item.uid}`]?.name ?? null) : null);
     } catch (error) {
       getLogger(env, ctx, { route: "connect.import.draft" }).error("english draft names unavailable", error);
@@ -423,7 +423,7 @@ async function loadNamedDraftMetadata(
         const name = nameOf?.(entryKey, metadata) ?? null;
         return [
           entryKey,
-          { ...metadata, label: gameTextValue(name) ?? NAME_UNAVAILABLE, nameLang: gameTextLang(name) },
+          { ...metadata, label: gameTextValue(name) ?? NAME_UNAVAILABLE[language], nameLang: gameTextLang(name) },
         ];
       }),
     ),

@@ -1,4 +1,4 @@
-import type { SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 
 export type Change = { key: string; group: string; label: string; before: unknown; after: unknown };
 
@@ -36,54 +36,105 @@ const goalFields: Array<{ key: string; label: string }> = [
   { key: "targetAbilityHeal", label: "치유력 해방" },
 ];
 
-// English of the group names and labels below. A gift row's label is its item uid, which the screen names.
-const ENGLISH_GROUPS: Readonly<Record<string, string>> = {
-  "모집 여부": "Recruitment",
-  "현재 성장도": "Current Growth",
-  "현재 인연": "Current Relationship",
-  "육성 목표": "Growth Goals",
-  "선물 계획": "Gift Plan",
+// Translations of the group names and labels below. A gift row's label is its item uid, which the screen names.
+const TRANSLATED_GROUPS: Record<TranslatedLanguage, Readonly<Record<string, string>>> = {
+  en: {
+    "모집 여부": "Recruitment",
+    "현재 성장도": "Current Growth",
+    "현재 인연": "Current Relationship",
+    "육성 목표": "Growth Goals",
+    "선물 계획": "Gift Plan",
+  },
+  ja: {
+    "모집 여부": "募集の有無",
+    "현재 성장도": "現在の育成状況",
+    "현재 인연": "現在の絆",
+    "육성 목표": "育成目標",
+    "선물 계획": "贈り物計画",
+  },
 };
 
-const ENGLISH_LABELS: Readonly<Record<string, string>> = {
-  recruited: "Recruitment Status",
-  tier: "Star Level",
-  weaponTier: "Exclusive Weapon Star Level",
-  level: "Level",
-  skillEx: "EX Skill",
-  skillNormal: "Basic Skill",
-  skillEnhanced: "Enhanced Skill",
-  skillSub: "Sub Skill",
-  equip1: "Equipment Slot 1 Tier",
-  equip2: "Equipment Slot 2 Tier",
-  equip3: "Equipment Slot 3 Tier",
-  equip1Level: "Equipment Slot 1 Level",
-  equip2Level: "Equipment Slot 2 Level",
-  equip3Level: "Equipment Slot 3 Level",
-  equipSpecial: "Unique Item Tier",
-  weaponLevel: "Exclusive Weapon Level",
-  abilityHp: "Talent Unlock Max HP",
-  abilityAtk: "Talent Unlock ATK",
-  abilityHeal: "Talent Unlock Healing",
-  bond: "Relationship Rank",
-  bondExp: "Relationship EXP",
-  targetTier: "Star Level",
-  targetWeaponTier: "Exclusive Weapon Star Level",
-  targetLevel: "Level",
-  targetSkillEx: "EX Skill",
-  targetSkillNormal: "Basic Skill",
-  targetSkillEnhanced: "Enhanced Skill",
-  targetSkillSub: "Sub Skill",
-  targetEquip1: "Equipment Slot 1 Tier",
-  targetEquip2: "Equipment Slot 2 Tier",
-  targetEquip3: "Equipment Slot 3 Tier",
-  targetEquipSpecial: "Unique Item Tier",
-  targetWeaponLevel: "Exclusive Weapon Level",
-  targetAbilityHp: "Talent Unlock Max HP",
-  targetAbilityAtk: "Talent Unlock ATK",
-  targetAbilityHeal: "Talent Unlock Healing",
-  relationshipTargetLevel: "Relationship Rank",
-  giftPlan: "Gifts",
+const TRANSLATED_LABELS: Record<TranslatedLanguage, Readonly<Record<string, string>>> = {
+  en: {
+    recruited: "Recruitment Status",
+    tier: "Star Level",
+    weaponTier: "Exclusive Weapon Star Level",
+    level: "Level",
+    skillEx: "EX Skill",
+    skillNormal: "Basic Skill",
+    skillEnhanced: "Enhanced Skill",
+    skillSub: "Sub Skill",
+    equip1: "Equipment Slot 1 Tier",
+    equip2: "Equipment Slot 2 Tier",
+    equip3: "Equipment Slot 3 Tier",
+    equip1Level: "Equipment Slot 1 Level",
+    equip2Level: "Equipment Slot 2 Level",
+    equip3Level: "Equipment Slot 3 Level",
+    equipSpecial: "Unique Item Tier",
+    weaponLevel: "Exclusive Weapon Level",
+    abilityHp: "Talent Unlock Max HP",
+    abilityAtk: "Talent Unlock ATK",
+    abilityHeal: "Talent Unlock Healing",
+    bond: "Relationship Rank",
+    bondExp: "Relationship EXP",
+    targetTier: "Star Level",
+    targetWeaponTier: "Exclusive Weapon Star Level",
+    targetLevel: "Level",
+    targetSkillEx: "EX Skill",
+    targetSkillNormal: "Basic Skill",
+    targetSkillEnhanced: "Enhanced Skill",
+    targetSkillSub: "Sub Skill",
+    targetEquip1: "Equipment Slot 1 Tier",
+    targetEquip2: "Equipment Slot 2 Tier",
+    targetEquip3: "Equipment Slot 3 Tier",
+    targetEquipSpecial: "Unique Item Tier",
+    targetWeaponLevel: "Exclusive Weapon Level",
+    targetAbilityHp: "Talent Unlock Max HP",
+    targetAbilityAtk: "Talent Unlock ATK",
+    targetAbilityHeal: "Talent Unlock Healing",
+    relationshipTargetLevel: "Relationship Rank",
+    giftPlan: "Gifts",
+  },
+  ja: {
+    recruited: "募集状態",
+    tier: "レアリティ",
+    weaponTier: "固有武器のレアリティ",
+    level: "レベル",
+    skillEx: "EXスキル",
+    skillNormal: "ノーマルスキル",
+    skillEnhanced: "パッシブスキル",
+    skillSub: "サブスキル",
+    equip1: "装備1 Tier",
+    equip2: "装備2 Tier",
+    equip3: "装備3 Tier",
+    equip1Level: "装備1 レベル",
+    equip2Level: "装備2 レベル",
+    equip3Level: "装備3 レベル",
+    equipSpecial: "愛用品 Tier",
+    weaponLevel: "固有武器レベル",
+    abilityHp: "能力解放 最大HP",
+    abilityAtk: "能力解放 攻撃力",
+    abilityHeal: "能力解放 治癒力",
+    bond: "絆ランク",
+    bondExp: "絆経験値",
+    targetTier: "レアリティ",
+    targetWeaponTier: "固有武器のレアリティ",
+    targetLevel: "レベル",
+    targetSkillEx: "EXスキル",
+    targetSkillNormal: "ノーマルスキル",
+    targetSkillEnhanced: "パッシブスキル",
+    targetSkillSub: "サブスキル",
+    targetEquip1: "装備1 Tier",
+    targetEquip2: "装備2 Tier",
+    targetEquip3: "装備3 Tier",
+    targetEquipSpecial: "愛用品 Tier",
+    targetWeaponLevel: "固有武器レベル",
+    targetAbilityHp: "能力解放 最大HP",
+    targetAbilityAtk: "能力解放 攻撃力",
+    targetAbilityHeal: "能力解放 治癒力",
+    relationshipTargetLevel: "絆ランク",
+    giftPlan: "贈り物",
+  },
 };
 
 export function getChangedValues(
@@ -142,11 +193,11 @@ export function getChangedValues(
   } else {
     add("giftPlan", "선물 계획", "선물", beforePlan, afterPlan);
   }
-  if (language === "ko") return changes;
+  if (!isTranslatedLanguage(language)) return changes;
   return changes.map((change) => ({
     ...change,
-    group: ENGLISH_GROUPS[change.group],
-    label: change.key.startsWith("gift:") ? change.label : ENGLISH_LABELS[change.key],
+    group: TRANSLATED_GROUPS[language][change.group],
+    label: change.key.startsWith("gift:") ? change.label : TRANSLATED_LABELS[language][change.key],
   }));
 }
 

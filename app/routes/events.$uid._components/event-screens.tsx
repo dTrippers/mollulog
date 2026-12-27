@@ -13,7 +13,7 @@ import type { SiteLanguage } from "~/lib/site-language";
 import { messages as entryPointLabels } from "~/messages/home/entry-point-labels";
 import { messages } from "~/messages/event-detail/event-screens";
 import type { PageSimulationAvailability } from "~/models/recruitment-pages.server";
-import type { EventPickerEvent } from "~/views/event-detail-english";
+import type { EventPickerEvent } from "~/views/event-detail-translation";
 import type { EventShopAvailability } from "./event-shop-availability";
 
 export type EventDetailTabKey =

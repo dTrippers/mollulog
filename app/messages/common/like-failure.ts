@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     likeFailed: "Couldn't save your like.",
   },
+  ja: {
+    likeFailed: "いいねを反映できませんでした。",
+  },
 });

@@ -873,7 +873,8 @@ describe("event rows that name their event only by shop_content_uid", () => {
     expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), {
       eventUid: "854",
       runType: RunTypeEnum.First,
-      english: false,
+      translated: false,
+      languages: [],
     });
   });
 });
@@ -1167,7 +1168,8 @@ describe("getEventShopContent", () => {
     expect(mockedRunQuery).toHaveBeenCalledWith(expect.any(Object), {
       eventUid: "linked-event",
       runType: "permanent",
-      english: false,
+      translated: false,
+      languages: [],
     });
   });
 

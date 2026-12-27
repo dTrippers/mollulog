@@ -37,8 +37,8 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, location, matche
     matches,
     pathname: location.pathname,
     koreanEventName: loaderData?.eventName,
-    titles: { ko: roadPuzzleMessages.ko.title, en: roadPuzzleMessages.en.title },
-    descriptions: { ko: roadPuzzleMessages.ko.menuDescription, en: roadPuzzleMessages.en.menuDescription },
+    titles: { ko: roadPuzzleMessages.ko.title, en: roadPuzzleMessages.en.title, ja: roadPuzzleMessages.ja.title },
+    descriptions: { ko: roadPuzzleMessages.ko.menuDescription, en: roadPuzzleMessages.en.menuDescription, ja: roadPuzzleMessages.ja.menuDescription },
   });
 
 export default function EventRoadPuzzleRoute() {

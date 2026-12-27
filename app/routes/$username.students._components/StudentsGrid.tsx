@@ -6,7 +6,7 @@ import { AttributeStripes } from "~/components/v2/features/students/AttributeStr
 import { tierMeaning } from "~/components/v2/features/students/TierFace";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { StudentThumbList } from "~/components/v2/features/students/StudentThumbList";
-import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
+import { splitVisibleStudentName, joinStudentName } from "~/components/v2/features/students/split-student-name";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { useV2Page } from "~/components/v2/layout/V2Page";
@@ -136,7 +136,7 @@ function StudentCell({
   const recruited = student.tier !== null;
   const panelOpen = open && !stacked;
   const sheetOpen = open && stacked;
-  const fullName = variant ? (language === "en" ? `${name} (${variant})` : `${name}(${variant})`) : name;
+  const fullName = joinStudentName(name, variant, language);
   const header = (
     <div>
       <p className="text-sm font-semibold text-v2-fg" lang={student.nameLanguage}>

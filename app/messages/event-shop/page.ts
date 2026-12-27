@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     title: "Event Shop Calculator",
   },
+  ja: {
+    title: "イベントショップ計算機",
+  },
 });

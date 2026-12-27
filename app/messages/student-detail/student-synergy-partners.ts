@@ -19,4 +19,12 @@ export const messages = defineMessages({
     myStudent: "My student:",
     notRecruited: "not recruited",
   },
+  ja: {
+    title: "一緒に使う生徒",
+    retry: "もう一度試す",
+    failed: "分析情報を読み込めませんでした",
+    together: ({ count }: { count: number }) => `一緒に編成${formatNumber(count)}回`,
+    myStudent: "自分の生徒",
+    notRecruited: "未募集",
+  },
 });

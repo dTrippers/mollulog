@@ -20,6 +20,7 @@ import { ShopReportDialog } from "./shop/ShopResultPanel";
 import { useShopEventRoute } from "./use-shop-event-route";
 import { useCardGamePlanPersistence } from "./useCardGamePlanPersistence";
 import { useJankenPlannerPersistence } from "./useJankenPlannerPersistence";
+import { isTranslatedLanguage } from "~/lib/site-language";
 
 export default function EventShopController() {
   const data = useLoaderData<typeof loader>();
@@ -206,7 +207,7 @@ function EventShopUnavailable({
               <ShopReportDialog
                 open={reportOpen}
                 onClose={() => setReportOpen(false)}
-                eventName={language === "en" ? route.eventName : eventName}
+                eventName={isTranslatedLanguage(language) ? route.eventName : eventName}
                 eventUid={eventUid}
                 buildPayload={() => ({ timestamp: nowUtcIso(), eventUid, status })}
               />

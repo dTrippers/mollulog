@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     currency: "Currency",
   },
+  ja: {
+    currency: "財貨",
+  },
 });

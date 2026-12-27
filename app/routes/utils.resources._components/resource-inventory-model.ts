@@ -42,7 +42,7 @@ import { filterResourceInventoryResources, type ResourceInventoryFilterState } f
 // shortage themselves.
 
 /** What an English screen adds to a resource; a Korean screen has none of them. */
-type EnglishResourceNames = {
+type TranslatedResourceNames = {
   /** Set when the name is not in the language of the page. */
   nameLanguage?: GameTextLanguage;
   /** The Korean name, so choice boxes are shared out in the same order whatever the page's language. */
@@ -51,7 +51,7 @@ type EnglishResourceNames = {
   searchNames?: string[];
 };
 
-export type InventoryCatalogResource = ItemCatalogResource & EnglishResourceNames & { inventoryUid?: string };
+export type InventoryCatalogResource = ItemCatalogResource & TranslatedResourceNames & { inventoryUid?: string };
 
 export type InventoryResource = InventoryCatalogResource & {
   requiredAmount: number;

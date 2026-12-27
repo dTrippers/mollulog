@@ -16,4 +16,11 @@ export const messages = defineMessages({
     notSelected: "not selected",
     aiRecommended: "AI recommended",
   },
+  ja: {
+    fullName: ({ name, variant }: { name: string | number; variant: string | number }) => `${name}（${variant}）`,
+    details: "詳細",
+    selected: "選択中",
+    notSelected: "未選択",
+    aiRecommended: "AIおすすめ",
+  },
 });

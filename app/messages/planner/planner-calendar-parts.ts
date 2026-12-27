@@ -16,4 +16,11 @@ export const messages = defineMessages({
     apPlanner: "AP Planner",
     shopCalculator: "Shop Calculator",
   },
+  ja: {
+    favoriteStudents: ({ names }: { names: string | number }) => `お気に入り生徒：${names}`,
+    noFavorite: "お気に入り生徒を選択していません。",
+    eventDetails: "イベント詳細",
+    apPlanner: "APプランナー",
+    shopCalculator: "ショップ計算機",
+  },
 });

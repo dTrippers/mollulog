@@ -10,4 +10,8 @@ export const messages = defineMessages({
     failed: "Couldn't load your records",
     retry: "Try again",
   },
+  ja: {
+    failed: "自分の記録を読み込めませんでした",
+    retry: "もう一度試す",
+  },
 });

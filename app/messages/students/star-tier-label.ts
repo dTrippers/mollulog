@@ -9,4 +9,7 @@ export const messages = defineMessages({
   en: {
     starUnit: ({ tier }: { tier: number }) => `${pluralForm("en", tier) === "one" ? ` star` : ` stars`}`,
   },
+  ja: {
+    starUnit: (_: { tier: number }) => `つ星`,
+  },
 });

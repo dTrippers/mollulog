@@ -30,4 +30,18 @@ export const messages = defineMessages({
       history: "History",
     },
   },
+  ja: {
+    aside: {
+      scanner: "ゲーム画面スキャナー",
+      import: "データのインポート",
+      export: "データのエクスポート",
+      history: "データ変更履歴",
+    },
+    tabs: {
+      scanner: "スキャン",
+      import: "インポート",
+      export: "エクスポート",
+      history: "変更履歴",
+    },
+  },
 });

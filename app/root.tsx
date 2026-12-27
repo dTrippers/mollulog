@@ -88,6 +88,7 @@ import { getNavigationBarContents } from "./views/navigation";
 import { excludeDismissedSiteBanner } from "./domain/site-banner";
 import { getSiteBanner } from "./views/site-banner";
 import { submitPreference } from "./lib/preference-submission.client";
+import { isTranslatedLanguage } from "~/lib/site-language";
 
 const SignInBottomSheet = lazy(() => import("./components/features/auth/SignInBottomSheet"));
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : useLayoutEffect;
@@ -347,7 +348,7 @@ export default function App() {
     (matches.at(-1)?.id.startsWith("routes/$username") ?? false) && !isSenseiProfilePath(pathname);
   const isUntranslated = !isSitePathReady(pathname, language) && !isUnknownAddress;
   const untranslatedPage = useMemo<UntranslatedPage | null>(
-    () => (isUntranslated ? { addressLanguage: language, sitePath: pathname } : null),
+    () => (isUntranslated && isTranslatedLanguage(language) ? { addressLanguage: language, sitePath: pathname } : null),
     [isUntranslated, language, pathname],
   );
   const isOAuthAuthorizeRoute = matches.some((match) => match.id === "routes/oauth.authorize");

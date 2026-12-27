@@ -1,5 +1,6 @@
-import { englishName } from "~/domain/student-english-texts";
+import { translatedName } from "~/domain/student-translation";
 import type { GameText, GameTextLanguage } from "~/lib/game-text";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
 /** A JP relationship story row as BAQL's `StudentVariant.relationshipStories(region: jp)` returns it. */
 export type RelationshipStoryRow = {
@@ -24,14 +25,15 @@ export type StudentRelationshipStory = {
 };
 
 /**
- * The episodes of the English site. A title that exists only in Japanese keeps its language, and an episode without an
- * English or Japanese title says so.
+ * The episodes of a translated site. A title that exists only in Japanese keeps its language, and an episode without a
+ * title for the page says so.
  */
-export function buildEnglishStudentRelationshipStories(
+export function buildTranslatedStudentRelationshipStories(
   rows: readonly (Omit<RelationshipStoryRow, "title"> & { title: GameText | null })[],
+  language: TranslatedLanguage,
 ): StudentRelationshipStory[] {
   return rows.map((row) => {
-    const { name, lang } = englishName(row.title);
+    const { name, lang } = translatedName(row.title, language);
     return {
       uid: row.uid,
       episode: row.episode,

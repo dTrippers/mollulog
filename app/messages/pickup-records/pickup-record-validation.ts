@@ -19,4 +19,12 @@ export const messages = defineMessages({
     tier3Students: ({ needed, selected }: { needed: number; selected: string | number }) => `Choose ${needed} ★3 ${pluralForm("en", needed) === "one" ? `student` : `students`} (${selected} selected).`,
     exchangedStudents: ({ limit }: { limit: number }) => `You can choose up to ${limit} ${pluralForm("en", limit) === "one" ? `student` : `students`} for the Recruitment Point exchange.`,
   },
+  ja: {
+    event: "募集イベントを選択してください。",
+    totalCount: "総募集回数を入力してください。",
+    tier3Count: "★3の獲得数を入力してください。",
+    tier3OverTotal: "★3の獲得数は総募集回数を超えられません。",
+    tier3Students: ({ needed, selected }: { needed: number; selected: string | number }) => `募集した★3生徒を${needed}人選択してください。現在${selected}人を選択しています。`,
+    exchangedStudents: ({ limit }: { limit: number }) => `呼び出しポイント交換の生徒は${limit}人まで選択できます。`,
+  },
 });

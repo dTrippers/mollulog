@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     adaptation: ({ rank }: { rank: string | number }) => `Adaptation ${rank}`,
   },
+  ja: {
+    adaptation: ({ rank }: { rank: string | number }) => `適性${rank}`,
+  },
 });

@@ -16,4 +16,11 @@ export const messages = defineMessages({
     owned: "Owned",
     quantityLabel: ({ name }: { name: string | number }) => `Owned quantity of ${name}`,
   },
+  ja: {
+    shortageSuffix: "個不足",
+    surplusSuffix: "個余り",
+    required: "必要",
+    owned: "所持",
+    quantityLabel: ({ name }: { name: string | number }) => `${name}の所持数`,
+  },
 });

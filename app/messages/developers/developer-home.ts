@@ -88,4 +88,47 @@ export const messages = defineMessages({
       description: "Each with their own API key",
     },
   },
+  ja: {
+    pageTitle: "MolluLog開発者センター",
+    heroFirst: "MolluLogのデータを",
+    heroSecond: "ほかのツールと連携しよう。",
+    heroDescription: "個人用のツールからみんなで使うサービスまで、APIでMolluLogのデータを取得・編集できます。",
+    createKey: "APIキーを作成",
+    signInForKey: "ログインしてキーを発行",
+    viewDocs: "APIドキュメントを見る",
+    useCasesTitle: "こんな使い方ができます",
+    useData: {
+      title: "データの活用",
+      description: "必要なデータを取得して、好きな形に整理できます。",
+    },
+    automate: {
+      title: "作業の自動化",
+      description: "外部ツールと連携して、繰り返しの取得や更新を自動化できます。",
+    },
+    share: {
+      title: "みんなで使うツール",
+      description: "自作のツールにAPI連携機能を追加すれば、ほかの人も利用できます。",
+    },
+    noticeTitle: "利用上のご案内",
+    noticeUnofficial: "MolluLog APIはブルーアーカイブの公式APIではなく、ゲームの開発・運営会社とは関係ありません。",
+    noticePurpose: "MolluLogに記録した個人データを閲覧・管理するためにのみ使用するもので、ゲーム内データの提供を目的としていません。",
+    noticeLimits: "過度なリクエストなど、サービス運営に支障をきたすおそれのあるリクエストは制限されることがあります。",
+    noticeFreeUse: "ほかのユーティリティやサービスでも自由に使用できます。どんどん活用してください。",
+    feedbackBefore: "機能追加などのご意見は",
+    feedbackLink: "ご意見・お問い合わせ",
+    feedbackAfter: "ページからお知らせください。",
+    figureLabel: "MolluLog APIで連携できるツールの例",
+    spreadsheet: {
+      title: "スプレッドシート",
+      description: "データの整理",
+    },
+    dashboard: {
+      title: "個人ダッシュボード",
+      description: "好きな形で表示",
+    },
+    sharedTool: {
+      title: "みんなで使うツール",
+      description: "各自のAPIキーで接続",
+    },
+  },
 });

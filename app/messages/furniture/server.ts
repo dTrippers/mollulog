@@ -18,4 +18,12 @@ export const messages = defineMessages({
     furnitureNotFound: "That furniture item isn't in the catalog.",
     saveFailed: "Couldn't save the quantity. Try again in a moment.",
   },
+  ja: {
+    loadError: "家具図鑑を読み込めませんでした。",
+    invalidRequest: "リクエストを確認できません。",
+    signInToSave: "所持数を保存するにはログインしてください。",
+    invalidSaveRequest: "保存リクエストを確認できません。",
+    furnitureNotFound: "図鑑に該当する家具がありません。",
+    saveFailed: "家具の所持数を保存できませんでした。しばらくしてからもう一度お試しください。",
+  },
 });

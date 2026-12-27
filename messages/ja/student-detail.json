@@ -1,0 +1,287 @@
+{
+  "validation": {
+    "integer": "{label}は整数で入力してください。",
+    "tierRange": "★は★{initialTier}から固有武器{maxWeaponTier}までの範囲で選んでください。",
+    "weaponBeforeEquip": "固有武器Lvは、固有武器を装備してから入力できます。",
+    "weaponMax": "固有武器★{weaponTier}では、固有武器Lvは{max}まで入力できます。",
+    "abilityBeforeEquip": "能力解放は固有武器を装備してから入力できます。",
+    "notApplicable": "{label}はこの生徒には入力できません。",
+    "equipmentUnknown": "装備{slot}の情報を確認できませんでした。",
+    "equipmentRange": "装備{slot}のLvは{min}から{max}の範囲で入力してください。",
+    "range": "{label}は{min}〜{max}の範囲で入力してください。"
+  },
+  "studentGradingTagLabels": {
+    "performance": "性能が高い",
+    "universal": "汎用的に活躍する",
+    "growth": "低レアで十分",
+    "love": "推している"
+  },
+  "batchRow": {
+    "notRecruited": "募集した生徒ではないため、保存できませんでした。",
+    "invalidValue": "保存する値が正しくありません。",
+    "bondRequired": "絆ランクは空欄にできません。"
+  },
+  "studentRaidSummaryModel": {
+    "insufficient": {
+      "value": "データ不足",
+      "description": "判断するための情報が足りません"
+    },
+    "assist": {
+      "value": "助っ人中心",
+      "description": "助っ人でクリアした割合が高めです"
+    },
+    "even": {
+      "value": "自前・助っ人半々",
+      "description": "自前と助っ人が同じくらい使われています"
+    },
+    "own": {
+      "value": "自前中心",
+      "description": "自前の生徒で編成した割合が高めです"
+    }
+  },
+  "studentDetailErrorBoundary": {
+    "list": "生徒一覧",
+    "heading": "生徒情報",
+    "notFound": "該当する生徒の情報がありません",
+    "failed": "生徒情報を読み込めませんでした"
+  },
+  "page": {
+    "list": "生徒一覧",
+    "scanner": "ゲーム画面スキャン",
+    "scannerShort": "スキャン",
+    "info": "生徒情報",
+    "statistics": "編成・統計",
+    "gradings": "評価",
+    "fallbackTitle": "生徒情報",
+    "title": "{fullName} - ブルーアーカイブの生徒スキル・評価・統計",
+    "description": "ブルーアーカイブの{name}のプロフィール、スキル、育成度別の能力値と、日本版の総力戦・大決戦の統計や評価を確認できます。"
+  },
+  "studentRaidRecordList": {
+    "title": "総力戦・大決戦の詳細記録",
+    "empty": "100回を超えて編成された総力戦・大決戦の情報がありません",
+    "collapse": "閉じる",
+    "showMore": "もっと見る",
+    "form": "フォーム",
+    "formNumber": "フォーム{number}",
+    "currentForm": "（現在のフォーム）",
+    "mode": "集計対象",
+    "all": "すべて",
+    "own": "自前",
+    "assist": "助っ人",
+    "weapon": "固有{level}",
+    "people": "{count}人"
+  },
+  "usageBarChart": {
+    "empty": "表示できる記録が足りません",
+    "failed": "分析情報を読み込めませんでした",
+    "retry": "もう一度試す"
+  },
+  "studentBossUsageChart": {
+    "title": "ボス別の編成回数",
+    "empty": "編成の記録が足りません",
+    "times": "{count}回",
+    "collapse": "閉じる",
+    "showMore": "あと{count}件を表示"
+  },
+  "studentDifficultyUsageChart": {
+    "title": "難易度別の編成比率",
+    "empty": "編成の記録が足りません"
+  },
+  "studentRaidInvestmentChart": {
+    "title": "育成度別の編成比率",
+    "empty": "自前で編成した記録がありません。",
+    "includesFive": "★5を含む",
+    "orLower": "以下",
+    "myStudent": "自分の生徒",
+    "myGrowth": "自分の育成度",
+    "times": "{count}回",
+    "weapon": "固有武器",
+    "mostCommon": "{label}での編成が最多",
+    "fiveOrWeapon": "固有1",
+    "threeOrLower": "★3以下",
+    "needsHigh": "高い育成度が必要です",
+    "needsSome": "ある程度の育成が必要です",
+    "needsLittle": "育成度が低くても十分です"
+  },
+  "studentRaidSummaryCard": {
+    "title": "自前vs助っ人",
+    "ratio": "自前{own}、助っ人{assist}",
+    "own": "自前",
+    "assist": "助っ人",
+    "times": "{count}回"
+  },
+  "studentRaidUsageBarChart": {
+    "all": "すべて",
+    "own": "自前",
+    "assist": "助っ人",
+    "times": "{count}回"
+  },
+  "studentRaidUsageChart": {
+    "all": "すべて",
+    "title": "歴代の編成回数",
+    "empty": "表示できる総力戦・大決戦の統計がありません",
+    "label": "歴代の編成統計",
+    "defenseType": "防御タイプ",
+    "chartLabel": "総力戦・大決戦のシーズン別編成回数グラフ",
+    "legend": "★の凡例",
+    "caption": "総力戦・大決戦のシーズン別編成回数",
+    "season": "シーズン",
+    "own": "自前",
+    "assist": "助っ人"
+  },
+  "studentSynergyPartners": {
+    "title": "一緒に使う生徒",
+    "retry": "もう一度試す",
+    "failed": "分析情報を読み込めませんでした",
+    "together": "一緒に編成{count, number}回",
+    "myStudent": "自分の生徒",
+    "notRecruited": "未募集"
+  },
+  "statistics": {
+    "fallbackTitle": "生徒の統計",
+    "title": "{fullName} - 総力戦・大決戦の統計",
+    "description": "ブルーアーカイブの{name}の編成の推移、育成度、ボス別の活躍度と、一緒に編成される生徒を日本版の統計で確認できます。",
+    "scope": "日本版の総力戦・大決戦の統計のみです",
+    "scopeLabel": "統計の範囲について",
+    "scopeDetail": "制約解除決戦など他のコンテンツで活躍する生徒は、おすすめ度が低く表示されることがあります。日程はグローバル版です",
+    "mergedForms": "すべてのフォームの記録を合わせた統計です"
+  },
+  "growthEditorSheet": {
+    "saving": "反映中",
+    "reload": "再読み込み",
+    "retry": "もう一度試す",
+    "signInToUse": "ログインで利用可能",
+    "saved": "反映済み",
+    "title": "育成度",
+    "close": "閉じる",
+    "settings": "育成度の設定",
+    "star": "神秘解放",
+    "level": "レベル",
+    "bond": "絆ランク",
+    "abilityRelease": "能力解放",
+    "maxHp": "最大HP",
+    "attack": "攻撃力",
+    "heal": "治癒力",
+    "max": "最大{value}"
+  },
+  "studentBasicInfo": {
+    "skillSlots": {
+      "ex": "EXスキル",
+      "public": "ノーマルスキル",
+      "passive": "パッシブスキル",
+      "extra_passive": "サブスキル"
+    },
+    "conditions": {
+      "enemy": "敵に使用した場合",
+      "self": "自身に使用した場合"
+    },
+    "stats": {
+      "maxHp": "最大HP",
+      "attack": "攻撃力",
+      "defense": "防御力",
+      "heal": "治癒力"
+    },
+    "abilityNeedsWeapon": "能力解放は固有武器★1から設定できます",
+    "abilityNeedsLevel": "能力解放は生徒レベル90から設定できます",
+    "save": "プロフィールに反映",
+    "saving": "反映中",
+    "saved": "反映済み",
+    "signInToUse": "ログインで利用可能",
+    "stale": "ページが最新ではないため保存できませんでした。再読み込みしてから、もう一度入力してください。",
+    "statsTitle": "能力値",
+    "skillEffects": "スキル効果を反映",
+    "editGrowth": "育成度を編集",
+    "reload": "再読み込み",
+    "retry": "もう一度試す",
+    "knowledgeFailed": "用語の説明を読み込めませんでした。",
+    "skills": "スキル",
+    "skillsUnavailable": "現在の状態に合うスキル情報を読み込めませんでした",
+    "skillLevel": "{skill}レベル",
+    "materials": "素材",
+    "materialsRange": "Lv.{from} → {to}",
+    "materialsOf": "{skill}の素材（{range}）",
+    "cumulative": "累計",
+    "materialsFailed": "素材を読み込めませんでした",
+    "weaponEnhancement": "★{stage}強化",
+    "weaponEnhancementLabel": "固有武器★{stage}強化",
+    "weapon": "固有武器",
+    "weaponStars": "★{stars}",
+    "weaponLocked": "未開放",
+    "level": "レベル",
+    "levelShort": "Lv.",
+    "equipment": "装備",
+    "equipmentLocked": "生徒Lv.{level}が必要",
+    "tier": "Tier",
+    "equipmentTier": "{name}のTier",
+    "equipmentLevel": "{name}のレベル",
+    "gearApplies": "絆ランク{rank}から適用",
+    "reviewSummary": "生徒の評価まとめ",
+    "allReviews": "すべての評価を見る",
+    "additionalSkill": "追加",
+    "bond": "絆",
+    "abilityRelease": "能力解放",
+    "abilityHp": "HP",
+    "deepCounsel": "深層相談"
+  },
+  "studentAiSummaryCard": {
+    "title": "AI要約",
+    "disclaimer": "AIが韓国語で生成した内容です。正確でない場合があります"
+  },
+  "studentRelationshipStoryList": {
+    "unlock": {
+      "neutral": "絆ランク{rank}",
+      "met": "絆ランク{rank}達成",
+      "unmet": "絆ランク{rank}が必要"
+    },
+    "title": "絆ストーリー",
+    "failed": "絆ストーリーを読み込めませんでした。",
+    "episode": "{episode}話",
+    "memoryLobby": "メモリアルロビー",
+    "pyroxene": "青輝石"
+  },
+  "studentGradingChart": {
+    "recent": "最近の評価",
+    "mine": "自分の評価",
+    "edit": "自分の評価を編集",
+    "nobody": "まだ誰も評価していません",
+    "notYet": "まだ評価を書いていません",
+    "signIn": "ログインして生徒の評価を共有しましょう",
+    "first": "最初の評価を書いてみましょう！",
+    "write": "評価を書く"
+  },
+  "studentDeepCounsel": {
+    "sliderName": "深層相談の段階",
+    "step": "段階",
+    "stepValue": "{step}段階",
+    "range": "{from} → {to}段階",
+    "exSkillLevel": "Lv.{level}",
+    "rangeCost": "{range}の必要数",
+    "failed": "深層相談の情報を読み込めませんでした。",
+    "stats": {
+      "maxHp": "最大HP",
+      "attack": "攻撃力",
+      "defense": "防御力",
+      "heal": "治癒力",
+      "dodge": "回避値",
+      "costRecovery": "コスト回復力",
+      "healRate": "与える回復効果の強化率",
+      "exDamage": "与えるEXスキルダメージ量",
+      "basicsMastery": "通常熟練",
+      "sameAttackTypeDamage": "攻撃タイプが同じ味方のダメージ量",
+      "streetTerrain": "市街地戦闘力",
+      "outdoorTerrain": "屋外戦闘力",
+      "indoorTerrain": "屋内戦闘力",
+      "halfDamageReduction": "受けるダメージ半減",
+      "buffDuration": "バフ効果持続力",
+      "debuffDuration": "弱体状態持続力",
+      "crowdControlDuration": "CC状態持続力",
+      "obstacleDamageReduction": "召喚した遮蔽物の受けるダメージ軽減"
+    }
+  },
+  "overview": {
+    "reviewSummary": "生徒の評価まとめ",
+    "allReviews": "すべての評価を見る",
+    "history": "歴代の編成統計（日本版）",
+    "details": "詳しい統計を見る"
+  }
+}

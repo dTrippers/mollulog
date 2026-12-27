@@ -12,4 +12,9 @@ export const messages = defineMessages({
     failed: "Couldn't load the schedule",
     none: "No events are running right now",
   },
+  ja: {
+    events: "イベント",
+    failed: "日程を読み込めませんでした",
+    none: "開催中のイベントはありません",
+  },
 });

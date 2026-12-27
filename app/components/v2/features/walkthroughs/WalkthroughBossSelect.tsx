@@ -52,7 +52,7 @@ export function WalkthroughBossSelect({
   const selected = options.find((option) => option.uid === value) ?? null;
   const filtered = useMemo(() => {
     // Capital letters are part of how an English name is written, not of what a visitor types to find it.
-    const fold = (text: string) => (language === "en" ? text.toLowerCase() : text);
+    const fold = (text: string) => (language === "ko" ? text : text.normalize("NFKC").toLowerCase());
     return options.filter((option) => hangul.search(fold(gameTextValue(option.name)), fold(query.trim())) >= 0);
   }, [options, query, language]);
   const active = filtered[Math.min(activeIndex, filtered.length - 1)] ?? null;

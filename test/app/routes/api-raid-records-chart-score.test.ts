@@ -146,6 +146,7 @@ describe("api.raid-records.chart-score", () => {
       new InvalidRaidRecordError(
         "이 시즌에 없는 방어 타입의 점수예요.",
         "This season does not have that defense type.",
+        "このシーズンにない防御タイプのスコアです。",
       ),
     );
     await expect(callAction(validBody)).resolves.toEqual({

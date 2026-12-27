@@ -52,7 +52,7 @@ import { trackGoogleAnalyticsEvent, trackGoogleAnalyticsEventOncePerPage } from 
 import type { GameTextLanguage } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import { parseSiteAddress } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { messages } from "~/messages/relationship/page";
 import {
   getRelationshipLevels,
@@ -65,7 +65,7 @@ import { COMMON_FAVORITE_ITEM_UIDS, getAllStudentsFavoriteItems } from "~/models
 import { getAllStudents } from "~/models/student";
 import { formatVisibleName } from "~/models/student-name";
 import { getUserResourceInventoryMap } from "~/models/user-resource-inventory";
-import { loadEnglishResourceNaming, loadEnglishStudentNaming } from "~/views/planner-names";
+import { loadTranslatedResourceNaming, loadTranslatedStudentNaming } from "~/views/planner-names";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import {
   RELATIONSHIP_STUDENT_PATH,
@@ -133,8 +133,8 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     logger.error("Failed to load English relationship names", error);
   };
   const [studentNaming, resourceNaming] =
-    language === "en"
-      ? await Promise.all([loadEnglishStudentNaming(env, onNameError), loadEnglishResourceNaming(env, onNameError)])
+    isTranslatedLanguage(language)
+      ? await Promise.all([loadTranslatedStudentNaming(env, language, onNameError), loadTranslatedResourceNaming(env, language, onNameError)])
       : [null, null];
 
   let savedRelationships: Record<string, RelationshipLevel> = {};

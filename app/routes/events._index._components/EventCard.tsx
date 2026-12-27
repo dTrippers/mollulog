@@ -14,6 +14,7 @@ import { formatSchedulePeriod, getScheduleBadge, scheduleOrder } from "./event-s
 const scheduleRowClassName = {
   ko: "grid h-5 grid-cols-[2rem_minmax(0,1fr)_auto] items-center gap-x-2 text-xs",
   en: "grid h-5 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-2 text-xs",
+  ja: "grid h-5 grid-cols-[2.5rem_minmax(0,1fr)_auto] items-center gap-x-2 text-xs",
 };
 
 function ScheduleBadge({ schedule }: { schedule: EventListSchedule }) {

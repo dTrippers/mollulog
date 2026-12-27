@@ -499,7 +499,7 @@ export default function StudentBasicInfo({
               const availableEquipmentTiers = catalog.equipment.filter((equipment) => equipment.category === category);
               const maxTier = availableEquipmentTiers.length > 0 ? Math.max(...availableEquipmentTiers.map((equipment) => equipment.tier)) : null;
               const selectedEquipment = availableEquipmentTiers.find((equipment) => equipment.tier === resolved[key]);
-              const equipmentLabel = (language === "en" ? gameTerms.en.equipmentType : EQUIPMENT_TYPE_LABELS)[category] ?? t.equipment;
+              const equipmentLabel = (language === "ko" ? EQUIPMENT_TYPE_LABELS : gameTerms[language].equipmentType)[category] ?? t.equipment;
               const unlockLevel = getEquipmentSlotUnlockLevel(index);
               const locked = resolved.level < unlockLevel;
               return (

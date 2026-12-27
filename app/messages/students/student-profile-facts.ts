@@ -26,4 +26,16 @@ export const messages = defineMessages({
     furnitureCompact: "Furniture",
     showName: ({ name }: { name: string | number }) => `Show the name of ${name}`,
   },
+  ja: {
+    profile: "プロフィール",
+    club: "部活",
+    age: "年齢",
+    height: "身長",
+    hobby: "趣味",
+    unknown: "不明",
+    outfits: "別衣装",
+    furniture: "家具モーション",
+    furnitureCompact: "家具",
+    showName: ({ name }: { name: string | number }) => `${name}の名前を表示`,
+  },
 });

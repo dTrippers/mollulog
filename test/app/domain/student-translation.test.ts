@@ -1,10 +1,10 @@
 import { describe, expect, it } from "@jest/globals";
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
-import { localizeStudentDetail, localizeStudentHeader } from "~/domain/student-english-texts";
-import { buildEnglishStudentRelationshipStories } from "~/domain/student-relationship-stories";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
+import { buildTranslatedStudentRelationshipStories } from "~/domain/student-relationship-stories";
+import { localizeStudentDetail, localizeStudentHeader } from "~/domain/student-translation";
 
 const japanese = (value: string) => ({ value, language: "ja" as const });
-const english = (value: string) => ({ value, language: "en" as const });
+const translation = (value: string) => ({ value, language: "en" as const });
 
 describe("localizeStudentHeader", () => {
   const student = {
@@ -17,18 +17,22 @@ describe("localizeStudentHeader", () => {
   };
 
   it("replaces every Korean text and keeps the language of the Japanese ones", () => {
-    const { student: localized, languages } = localizeStudentHeader(student, {
-      name: "Aru",
-      clubName: { value: "便利屋68", language: "ja" },
-      profile: {
-        schoolYear: { value: "2年生", language: "ja" },
-        age: { value: "16歳", language: "ja" },
-        height: "160cm",
-        hobby: null,
+    const { student: localized, languages } = localizeStudentHeader(
+      student,
+      {
+        name: "Aru",
+        clubName: { value: "便利屋68", language: "ja" },
+        profile: {
+          schoolYear: { value: "2年生", language: "ja" },
+          age: { value: "16歳", language: "ja" },
+          height: "160cm",
+          hobby: null,
+        },
+        furnitureNames: { f1: "Sofa" },
+        variantNames: { "10013": "Aru (New Year)" },
       },
-      furnitureNames: { f1: "Sofa" },
-      variantNames: { "10013": "Aru (New Year)" },
-    });
+      "en",
+    );
     expect(localized).toEqual({
       uid: "10000",
       name: "Aru",
@@ -41,16 +45,20 @@ describe("localizeStudentHeader", () => {
   });
 
   it("says a name is unavailable instead of showing the Korean one", () => {
-    const { student: localized } = localizeStudentHeader(student, {
-      name: null,
-      clubName: null,
-      profile: { schoolYear: null, age: null, height: null, hobby: null },
-      furnitureNames: {},
-      variantNames: {},
-    });
-    expect(localized.name).toBe(NAME_UNAVAILABLE);
+    const { student: localized } = localizeStudentHeader(
+      student,
+      {
+        name: null,
+        clubName: null,
+        profile: { schoolYear: null, age: null, height: null, hobby: null },
+        furnitureNames: {},
+        variantNames: {},
+      },
+      "en",
+    );
+    expect(localized.name).toBe(NAME_UNAVAILABLE.en);
     expect(localized.club).toBeNull();
-    expect(localized.interactionFurnitures).toEqual([{ uid: "f1", name: NAME_UNAVAILABLE }]);
+    expect(localized.interactionFurnitures).toEqual([{ uid: "f1", name: NAME_UNAVAILABLE.en }]);
   });
 });
 
@@ -72,35 +80,39 @@ describe("localizeStudentDetail", () => {
         name: "Aru",
         weaponName: japanese("ワインレッド・アドマイアー"),
         gearName: undefined,
-        equipmentNames: new Map([["e1", english("Hat")]]),
+        equipmentNames: new Map([["e1", translation("Hat")]]),
         skills: new Map([["ex", { name: japanese("ハードボイルドショット"), description: japanese("説明") }]]),
       },
+      "en",
     );
     expect(localized.student).toEqual({
       name: "Aru",
       catalog: { weapon: { name: "ワインレッド・アドマイアー", nameLang: "ja" }, gear: null },
       skills: [
         { uid: "ex", name: "ハードボイルドショット", nameLang: "ja", description: "説明", descriptionLang: "ja" },
-        { uid: "normal", name: NAME_UNAVAILABLE, description: null },
+        { uid: "normal", name: NAME_UNAVAILABLE.en, description: null },
       ],
     });
     expect(localized.studentCatalog).toEqual({ equipment: [{ uid: "e1", name: "Hat" }] });
   });
 });
 
-describe("buildEnglishStudentRelationshipStories", () => {
+describe("buildTranslatedStudentRelationshipStories", () => {
   it("keeps the language of a Japanese title and says when there is none", () => {
     const row = { favorRank: 2, pyroxeneAmount: 40, memoryLobby: false };
     expect(
-      buildEnglishStudentRelationshipStories([
-        { ...row, uid: "1", episode: 1, title: "A Title" },
-        { ...row, uid: "2", episode: 2, title: { value: "題名", language: "ja" } },
-        { ...row, uid: "3", episode: 3, title: null },
-      ]).map(({ title, titleLang }) => [title, titleLang]),
+      buildTranslatedStudentRelationshipStories(
+        [
+          { ...row, uid: "1", episode: 1, title: "A Title" },
+          { ...row, uid: "2", episode: 2, title: { value: "題名", language: "ja" } },
+          { ...row, uid: "3", episode: 3, title: null },
+        ],
+        "en",
+      ).map(({ title, titleLang }) => [title, titleLang]),
     ).toEqual([
       ["A Title", undefined],
       ["題名", "ja"],
-      [NAME_UNAVAILABLE, undefined],
+      [NAME_UNAVAILABLE.en, undefined],
     ]);
   });
 });

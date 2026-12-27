@@ -20,7 +20,7 @@ import { useTrackGoogleAnalyticsSearch } from "~/lib/google-analytics-hooks";
 import type { GameTextLanguage } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { messages } from "~/messages/resource-planner/inventory";
 import { getGrowthPlannerCatalogResources, getItemCatalogResources } from "~/models/item-catalog";
 import { getRelationshipLevels } from "~/models/relationship-level";
@@ -29,7 +29,7 @@ import {
   parseUserResourceInventoryQuantity,
   upsertUserResourceInventories,
 } from "~/models/user-resource-inventory";
-import { loadEnglishResourceNaming, withResourceNames } from "~/views/planner-names";
+import { loadTranslatedResourceNaming, withResourceNames } from "~/views/planner-names";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import type { ResourcePlannerOutletContext } from "./utils.resources";
 import ResourceInventoryEditor from "./utils.resources._components/ResourceInventoryEditor";
@@ -77,8 +77,8 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     loadValidatedUniversalEquipmentCatalog(env, logger, language),
     getUserResourceInventoryMap(env, currentUser.id),
     getRelationshipLevels(env, currentUser.id),
-    language === "en"
-      ? loadEnglishResourceNaming(env, (error) => {
+    isTranslatedLanguage(language)
+      ? loadTranslatedResourceNaming(env, language, (error) => {
           namesUnavailable = true;
           logger.error("Failed to load English resource names", error);
         })

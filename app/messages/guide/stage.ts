@@ -46,4 +46,26 @@ export const messages = defineMessages({
       context: "The data you save carries straight into your next plan.",
     },
   },
+  ja: {
+    info: {
+      title: "ゲーム情報を確認しましょう",
+      context: "本格的に計画を立てる前に、必要な内容を確認しておきましょう。",
+    },
+    plan: {
+      title: "目標を決めて計画を立てましょう",
+      context: "目標に合わせて必要なリソースを計算し、日付ごとのスケジュールにまとめられます。",
+    },
+    farming: {
+      title: "必要なリソースを集めましょう",
+      context: "効率のよい入手ルートを計算し、すぐに受け取れる報酬もあわせて確認できます。",
+    },
+    strategy: {
+      title: "攻略の準備をしましょう",
+      context: "上位の編成や攻略動画を参考に戦略を立て、目標スコアも見積もってみましょう。",
+    },
+    record: {
+      title: "プレイ結果と所持状況を記録しましょう",
+      context: "残したデータは、次の計画を立てるときにそのまま活用できます。",
+    },
+  },
 });

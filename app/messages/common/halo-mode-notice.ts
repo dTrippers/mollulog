@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     notice: "Halo mode is on",
   },
+  ja: {
+    notice: "ヘイローモードがオンです",
+  },
 });

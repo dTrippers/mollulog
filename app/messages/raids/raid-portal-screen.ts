@@ -16,4 +16,11 @@ export const messages = defineMessages({
     clearTitle: "Platinum Clear Difficulty",
     usageTitle: "Student Usage Rate",
   },
+  ja: {
+    clearFailed: "プラチナクリア情報を読み込めませんでした",
+    clearPartial: "一部のシーズンのプラチナクリア情報を読み込めませんでした",
+    noCurrentSeason: "開催中または開催予定の総力戦・大決戦はありません",
+    clearTitle: "プラチナクリア難易度",
+    usageTitle: "生徒の編成率",
+  },
 });

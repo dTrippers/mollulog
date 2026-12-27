@@ -22,4 +22,14 @@ export const messages = defineMessages({
     first: "Write the first review",
     write: "Write a review",
   },
+  ja: {
+    recent: "最近の評価",
+    mine: "自分の評価",
+    edit: "自分の評価を編集",
+    nobody: "まだ誰も評価していません",
+    notYet: "まだ評価を書いていません",
+    signIn: "ログインして生徒の評価を共有しましょう",
+    first: "最初の評価を書いてみましょう！",
+    write: "評価を書く",
+  },
 });

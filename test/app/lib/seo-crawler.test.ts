@@ -97,7 +97,7 @@ describe("Google search crawler SEO containment", () => {
   });
 
   it("accepts an English document and rejects one in the wrong language", () => {
-    const english = {
+    const translation = {
       statusCode: 200,
       requestPath: "/en/students",
       routerPath: "/en/students",
@@ -112,11 +112,11 @@ describe("Google search crawler SEO containment", () => {
       .replace('name="mollulog:render-path" content="/futures"', 'name="mollulog:render-path" content="/students"')
       .replace('href="https://mollulog.net/futures"', 'href="https://mollulog.net/en/students"');
 
-    expect(validateSeoDocumentInvariant({ ...english, html })).toEqual([]);
-    expect(validateSeoDocumentInvariant({ ...english, html: html.replace('lang="en"', 'lang="ko"') })).toEqual([
+    expect(validateSeoDocumentInvariant({ ...translation, html })).toEqual([]);
+    expect(validateSeoDocumentInvariant({ ...translation, html: html.replace('lang="en"', 'lang="ko"') })).toEqual([
       "language:ko",
     ]);
-    expect(validateSeoDocumentInvariant({ ...english, html: html.replace(' lang="en"', "") })).toEqual([
+    expect(validateSeoDocumentInvariant({ ...translation, html: html.replace(' lang="en"', "") })).toEqual([
       "language:missing",
     ]);
   });

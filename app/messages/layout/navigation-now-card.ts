@@ -12,4 +12,9 @@ export const messages = defineMessages({
     event: "Event",
     raid: "Total Assault / Grand Assault",
   },
+  ja: {
+    failed: "日程を読み込めませんでした",
+    event: "イベント",
+    raid: "総力戦・大決戦",
+  },
 });

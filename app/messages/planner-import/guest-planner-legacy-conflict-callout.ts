@@ -12,4 +12,9 @@ export const messages = defineMessages({
     description: "Some items were changed differently on the old version and on this one. Nothing was overwritten, so review them and choose which values to use.",
     review: "Review",
   },
+  ja: {
+    title: "旧バージョンの画面で保存した計画があります",
+    description: "旧画面とこの画面で、同じ項目を異なる内容に変更しています。上書きはしていないので、内容を確認して使う値を選択してください。",
+    review: "内容確認",
+  },
 });

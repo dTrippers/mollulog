@@ -26,4 +26,16 @@ export const messages = defineMessages({
     rankRequired: "Enter a rank.",
     saveFailed: "Couldn't save. Please try again in a moment.",
   },
+  ja: {
+    stale: "別の場所で記録が変更されました。ページを再読み込みしてから、もう一度入力してください。",
+    invalidRequest: "リクエストを確認できませんでした。",
+    nothingToSave: "保存する記録がありません。",
+    tooMany: "一度に保存できる記録の数を超えています。",
+    seasonClosed: ({ season }: { season: string | number }) => `#${season}は記録できないシーズンです。`,
+    anyScoreRequired: "防御タイプのスコアを1つ以上入力してください。",
+    scoreRequired: "スコアを入力してください。",
+    totalScoreRequired: "合計スコアを入力してください。",
+    rankRequired: "順位を入力してください。",
+    saveFailed: "保存できませんでした。しばらくしてからもう一度お試しください。",
+  },
 });

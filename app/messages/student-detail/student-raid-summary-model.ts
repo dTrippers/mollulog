@@ -38,4 +38,22 @@ export const messages = defineMessages({
       description: "A high share of entries used an owned copy.",
     },
   },
+  ja: {
+    insufficient: {
+      value: "データ不足",
+      description: "判断するための情報が足りません",
+    },
+    assist: {
+      value: "助っ人中心",
+      description: "助っ人でクリアした割合が高めです",
+    },
+    even: {
+      value: "自前・助っ人半々",
+      description: "自前と助っ人が同じくらい使われています",
+    },
+    own: {
+      value: "自前中心",
+      description: "自前の生徒で編成した割合が高めです",
+    },
+  },
 });

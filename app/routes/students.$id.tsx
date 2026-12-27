@@ -25,18 +25,18 @@ import {
   V2Page,
 } from "~/components/v2/layout";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { type EnglishStudentHeader, englishName, localizeStudentHeader } from "~/domain/student-english-texts";
+import { type TranslatedStudentHeader, translatedName, localizeStudentHeader } from "~/domain/student-translation";
 import { isStudentNotFoundError } from "~/lib/baql/errors";
 import { toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import { isSitePathReady, parseSiteAddress } from "~/lib/site-language";
+import { isSitePathReady, isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { schoolNameLocale } from "~/locales/ko";
 import { messages } from "~/messages/student-detail/page";
 import { getStudentHeader } from "~/models/student";
-import { getEnglishStudentHeader } from "~/models/student-english.server";
+import { getTranslatedStudentHeader } from "~/models/student-translation.server";
 import { formatStudentFullName } from "~/models/student-name";
 import type { TimelineContent } from "~/models/timeline-content";
 import { findEventsForRecruitmentStudent, groupTimelineContentsByRecruitmentGroupUid } from "~/models/timeline-content";
@@ -92,15 +92,15 @@ export function getStudentRelevantTimelineContents(
   return [...byUid.values()];
 }
 
-// Under `/en` a Korean screen of this layout stays up without the English texts, so an English screen opened from it
+// Under a translated address a Korean screen of this layout stays up without the translated texts, so a translated screen opened from it
 // reads them again.
 export const shouldRevalidate: ShouldRevalidateFunction = ({ currentUrl, nextUrl, defaultShouldRevalidate }) => {
   const next = parseSiteAddress(nextUrl.pathname);
   return (
     defaultShouldRevalidate ||
-    (next.language === "en" &&
-      isSitePathReady(next.sitePath, "en") &&
-      !isSitePathReady(parseSiteAddress(currentUrl.pathname).sitePath, "en"))
+    (isTranslatedLanguage(next.language) &&
+      isSitePathReady(next.sitePath, next.language) &&
+      !isSitePathReady(parseSiteAddress(currentUrl.pathname).sitePath, next.language))
   );
 };
 
@@ -114,11 +114,12 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     route: "students.$id.loader",
     studentUid: uid,
   });
-  // The English texts follow the language of the address, whichever of its screens is open.
+  // The translated texts follow the language of the address, whichever of its screens is open.
   const address = parseSiteAddress(new URL(request.url).pathname);
-  const englishPromise =
-    address.language === "en"
-      ? getEnglishStudentHeader(env, uid).catch((error: unknown) => ({ error }))
+  const { language } = address;
+  const translatedPromise =
+    isTranslatedLanguage(language)
+      ? getTranslatedStudentHeader(env, language, uid).catch((error: unknown) => ({ error }))
       : Promise.resolve(null);
 
   let student: Awaited<ReturnType<typeof getStudentHeader>>;
@@ -140,16 +141,16 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     throw routeError(404, "student.not_found", "해당하는 학생 정보가 없어요");
   }
 
-  let english: EnglishStudentHeader | null = null;
-  const englishResult = await englishPromise;
-  if (englishResult && "error" in englishResult) {
-    logger.error("Failed to load English student header", englishResult.error);
+  let translation: TranslatedStudentHeader | null = null;
+  const translatedResult = await translatedPromise;
+  if (translatedResult && "error" in translatedResult) {
+    logger.error("Failed to load translated student header", translatedResult.error);
     // A screen that is still in Korean shows none of these texts, so it stays.
-    if (isSitePathReady(address.sitePath.replace(/\.data$/, ""), "en")) {
+    if (isSitePathReady(address.sitePath.replace(/\.data$/, ""), language)) {
       throw routeError(500, "student.load_failed", "학생 정보를 불러오지 못했어요");
     }
   } else {
-    english = englishResult;
+    translation = translatedResult;
   }
 
   return {
@@ -157,7 +158,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       ...student,
       releaseAt: student.releaseAt ? toUtcIso(student.releaseAt) : null,
     },
-    english,
+    translation,
   };
 };
 
@@ -169,10 +170,10 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =
     return [{ title: `${t.fallbackTitle} | ${SITE_NAMES[language]}` }];
   }
 
-  const { student, english } = data;
+  const { student, translation } = data;
   const names =
-    language === "en"
-      ? { fullName: englishName(english?.name).name, name: englishName(english?.name).name }
+    isTranslatedLanguage(language)
+      ? { fullName: translatedName(translation?.name, language).name, name: translatedName(translation?.name, language).name }
       : { fullName: formatStudentFullName(student), name: student.name };
   const title = t.title({ fullName: names.fullName });
   const description = t.description({ name: names.name });
@@ -193,23 +194,23 @@ export default function StudentDetailPage() {
   const { pathname } = useLocation();
   const language = useSiteLanguage();
   const t = messages[language];
-  if (language === "en" && !loaderData.english) return <StudentDetailErrorBoundary />;
+  if (isTranslatedLanguage(language) && !loaderData.translation) return <StudentDetailErrorBoundary />;
 
   const localized =
-    language === "en" && loaderData.english
-      ? localizeStudentHeader(loaderData.student, loaderData.english)
+    isTranslatedLanguage(language) && loaderData.translation
+      ? localizeStudentHeader(loaderData.student, loaderData.translation, language)
       : null;
   const student = localized?.student ?? loaderData.student;
   const languages = localized?.languages;
-  // The English site shows the given name alone, as the student list does.
-  const fullName = language === "en" ? student.name : formatStudentFullName(student);
+  // A translated site shows the given name alone, as the student list does.
+  const fullName = isTranslatedLanguage(language) ? student.name : formatStudentFullName(student);
   const title = (
     <span className="inline-flex min-w-0 flex-wrap items-center gap-x-[10px] gap-y-1">
       <span className="break-words" lang={languages?.name}>{student.name}</span>
       <StudentFormSwitch student={student} />
     </span>
   );
-  const school = language === "en" ? gameTerms.en.schoolShort[student.school] : schoolNameLocale[student.school];
+  const school = isTranslatedLanguage(language) ? gameTerms[language].schoolShort[student.school] : schoolNameLocale[student.school];
   const schoolYear = student.catalog?.profile.schoolYear;
   const headerMeta = (
     <div className="flex min-w-0 flex-col gap-1">

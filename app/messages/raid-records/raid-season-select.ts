@@ -20,4 +20,13 @@ export const messages = defineMessages({
     recorded: "Recorded",
     noResults: "No results.",
   },
+  ja: {
+    change: ({ boss, season }: { boss: string | number; season: string | number }) => `シーズン#${season} ${boss}を変更`,
+    changeWithoutBoss: ({ season }: { season: string | number }) => `シーズン#${season}を変更`,
+    choose: "シーズンを選択",
+    find: "シーズンを探す",
+    findPlaceholder: "シーズン番号・ボス名で検索",
+    recorded: "記録あり",
+    noResults: "検索結果がありません",
+  },
 });

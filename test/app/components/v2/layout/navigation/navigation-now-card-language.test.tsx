@@ -52,7 +52,7 @@ describe("language of the names on the navigation's now card", () => {
   });
 
   it("shows the raid boss in English on an English page, marked when only a Japanese name exists", () => {
-    const withRaid = (englishBossName: string | { value: string; language: "ja" }): NavigationNowCard => ({
+    const withRaid = (translatedBossName: string | { value: string; language: "ja" }): NavigationNowCard => ({
       ...card,
       raid: {
         status: "success",
@@ -61,7 +61,7 @@ describe("language of the names on the navigation's now card", () => {
           seasonIndex: 89,
           bossUid: "boss",
           bossName: "비나",
-          englishBossName,
+          translatedBossName,
           startAt: "2026-12-20T02:00:00.000Z",
           endAt: "2026-12-27T02:00:00.000Z",
           ongoing: true,
@@ -69,9 +69,9 @@ describe("language of the names on the navigation's now card", () => {
       },
     });
 
-    const english = show("en", withRaid("Binah"));
+    const translation = show("en", withRaid("Binah"));
     expect(screen.getByText("Binah").getAttribute("lang")).toBeNull();
-    english.unmount();
+    translation.unmount();
 
     const japanese = show("en", withRaid({ value: "悪夢急行", language: "ja" }));
     expect(screen.getByText("悪夢急行").getAttribute("lang")).toBe("ja");

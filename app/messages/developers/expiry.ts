@@ -15,4 +15,10 @@ export const messages = defineMessages({
     hours: ({ hours }: { hours: number }) => `${hours} ${pluralForm("en", hours) === "one" ? `hour` : `hours`} left`,
     days: ({ days }: { days: number }) => `${days} ${pluralForm("en", days) === "one" ? `day` : `days`} left`,
   },
+  ja: {
+    expired: "期限切れ",
+    underHour: "残り1時間未満",
+    hours: ({ hours }: { hours: number }) => `残り${hours}時間`,
+    days: ({ days }: { days: number }) => `残り${days}日`,
+  },
 });

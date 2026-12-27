@@ -18,4 +18,12 @@ export const messages = defineMessages({
     birthdays: "Upcoming Birthdays",
     news: "MolluLog News",
   },
+  ja: {
+    events: "イベント",
+    recruitment: "生徒募集",
+    raids: "レイド",
+    content: "その他のコンテンツ",
+    birthdays: "もうすぐ誕生日",
+    news: "MolluLogのお知らせ",
+  },
 });

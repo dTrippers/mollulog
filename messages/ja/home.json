@@ -1,0 +1,136 @@
+{
+  "entryPointLabels": {
+    "shop": "ショップ計算機",
+    "simulator": "募集シミュレーション",
+    "card-flip": "カードショップ",
+    "card-game": "カードゲーム",
+    "janken": "天下一蟹・武術大会",
+    "treasure-hunt": "宝探し",
+    "road-puzzle": "鉄道パズル"
+  },
+  "entryPointShortLabels": {
+    "shop": "ショップ計算機",
+    "simulator": "募集シミュレーション",
+    "card-flip": "カードショップ",
+    "card-game": "カードゲーム",
+    "janken": "天下一蟹・武術大会",
+    "treasure-hunt": "宝探し",
+    "road-puzzle": "鉄道パズル"
+  },
+  "recruitmentKindLabels": {
+    "recollect": "リコレクト募集",
+    "encore": "アンコール募集",
+    "pickupRerun": "復刻ピックアップ募集",
+    "pickup": "ピックアップ募集",
+    "other": "募集"
+  },
+  "timeChip": {
+    "ongoing": "開催中、",
+    "upcoming": "予定、",
+    "daysLeft": "残り{days}日",
+    "hoursLeft": "残り{hours}時間",
+    "startsInDays": "{days}日後に開始",
+    "startsToday": "今日開始",
+    "published": "{monthDay}公開"
+  },
+  "homePrimitives": {
+    "retry": "もう一度試す"
+  },
+  "homeAside": {
+    "channels": {
+      "kr": "韓国公式チャンネル",
+      "jp": "日本公式チャンネル"
+    },
+    "postTypes": {
+      "student_review": "生徒の評価",
+      "event_opinion": "イベントの意見",
+      "walkthrough_timeline": "攻略・タイムライン"
+    },
+    "otherPostType": "攻略",
+    "tags": {
+      "performance": "性能が強い",
+      "universal": "汎用的に活躍",
+      "growth": "低レアでも十分",
+      "love": "推し"
+    },
+    "studentInfo": "{name}の情報",
+    "pickupTargets": "ピックアップ対象",
+    "others": "他{count}人",
+    "usedStudents": "生徒{count}人",
+    "profile": "@{username}のプロフィール",
+    "unknownAuthor": "不明",
+    "feed": "最近のフィード",
+    "feedFailed": "最近のフィードを読み込めませんでした",
+    "noFeed": "最近の投稿はありません",
+    "more": "もっと見る",
+    "videos": "公式YouTubeの最新動画",
+    "videosFailed": "最新の動画を読み込めませんでした",
+    "noVideos": "最近の動画はありません",
+    "jpServer": "日本チャンネル",
+    "krServer": "韓国チャンネル",
+    "newWindow": "新しいウィンドウ"
+  },
+  "homeHeader": {
+    "title": "開催中のコンテンツ",
+    "schedule": "全日程（未来視）",
+    "leftTitle": "退会が完了しました",
+    "leftBody": "これまでご利用いただきありがとうございました。またいつでもお越しください！"
+  },
+  "homeBottomSection": {
+    "birthdaysFailed": "誕生日を読み込めませんでした",
+    "noBirthdays": "30日以内に誕生日を迎える生徒はいません",
+    "today": "今日",
+    "inDays": "{days}日後",
+    "newsFailed": "お知らせを読み込めませんでした",
+    "noNews": "お知らせはまだありません",
+    "birthdays": "もうすぐ誕生日",
+    "news": "MolluLogのお知らせ",
+    "seeAll": "すべて見る"
+  },
+  "homeContentSection": {
+    "failed": "日程を読み込めませんでした",
+    "drill": "合同火力演習",
+    "noDrill": "予定されているシーズンはありません",
+    "campaign": "キャンペーン",
+    "noCampaign": "予定されているキャンペーンはありません",
+    "campaignName": "{category}{multiplier}倍",
+    "mainStory": "メインストーリー",
+    "mainStoryFailed": "メインストーリーを読み込めませんでした",
+    "noMainStory": "公開中のメインストーリーはありません",
+    "otherContent": "その他のコンテンツ"
+  },
+  "homeEventSection": {
+    "events": "イベント",
+    "failed": "日程を読み込めませんでした",
+    "none": "開催中のイベントはありません"
+  },
+  "homeRaidSection": {
+    "noSeason": "予定されているシーズンはありません",
+    "seeForecast": "未来視で見る",
+    "failed": "日程を読み込めませんでした",
+    "raids": "レイド",
+    "total": "総力戦・大決戦",
+    "unlimit": "制約解除決戦"
+  },
+  "homeRecruitmentSection": {
+    "recruitment": "生徒募集",
+    "failed": "日程を読み込めませんでした",
+    "viewerFailed": "お気に入り生徒と募集記録を読み込めませんでした",
+    "none": "募集中の生徒はいません",
+    "next": "次の募集・{date}開始"
+  },
+  "homeSkeleton": {
+    "events": "イベント",
+    "recruitment": "生徒募集",
+    "raids": "レイド",
+    "content": "その他のコンテンツ",
+    "birthdays": "もうすぐ誕生日",
+    "news": "MolluLogのお知らせ"
+  },
+  "page": {
+    "metaTitle": "MolluLog - ブルーアーカイブの未来視・コンテンツ情報と便利ツール",
+    "metaDescription": "ブルーアーカイブのコンテンツ情報を確認して、各種ツールでさまざまな計画を管理しましょう。",
+    "feedTitle": "最近のフィード",
+    "youtubeTitle": "公式YouTubeの最新動画"
+  }
+}

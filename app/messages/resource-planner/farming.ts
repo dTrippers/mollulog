@@ -24,4 +24,15 @@ export const messages = defineMessages({
     highTierFirstDescription: "Weights each blueprint by its cost.",
     apply: "Apply",
   },
+  ja: {
+    title: "周回計算機",
+    description: "必要な装備を入手するためのステージを確認します",
+    settings: "計算設定",
+    difficulty: "ステージ難易度",
+    normal: "NORMAL",
+    hard: "HARD",
+    highTierFirst: "上位Tier優先",
+    highTierFirstDescription: "設計図の単価を反映して計算します",
+    apply: "適用",
+  },
 });

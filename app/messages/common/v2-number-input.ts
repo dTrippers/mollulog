@@ -20,4 +20,13 @@ export const messages = defineMessages({
     increaseLabel: ({ label }: { label: string | number }) => `${label}: increase`,
     maximumLabel: ({ label }: { label: string | number }) => `${label}: maximum`,
   },
+  ja: {
+    quantity: "数量",
+    minimum: "最小",
+    maximum: "最大",
+    minimumLabel: ({ label }: { label: string | number }) => `${label}：最小`,
+    decreaseLabel: ({ label }: { label: string | number }) => `${label}：減らす`,
+    increaseLabel: ({ label }: { label: string | number }) => `${label}：増やす`,
+    maximumLabel: ({ label }: { label: string | number }) => `${label}：最大`,
+  },
 });

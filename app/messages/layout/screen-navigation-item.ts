@@ -9,4 +9,7 @@ export const messages = defineMessages({
   en: {
     unavailable: ({ title }: { title: string | number }) => `${title} is unavailable`,
   },
+  ja: {
+    unavailable: ({ title }: { title: string | number }) => `${title}は利用できません`,
+  },
 });

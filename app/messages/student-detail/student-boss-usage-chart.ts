@@ -16,4 +16,11 @@ export const messages = defineMessages({
     collapse: "Show less",
     showMore: ({ count }: { count: string | number }) => `Show ${count} more`,
   },
+  ja: {
+    title: "ボス別の編成回数",
+    empty: "編成の記録が足りません",
+    times: ({ count }: { count: string | number }) => `${count}回`,
+    collapse: "閉じる",
+    showMore: ({ count }: { count: string | number }) => `あと${count}件を表示`,
+  },
 });

@@ -14,7 +14,7 @@ import { HintChip } from "~/components/v2/primitives/HintChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { type ContentNameSegments, contentNameForMeta } from "~/domain/english-content-name";
+import { type ContentNameSegments, contentNameForMeta } from "~/domain/content-name";
 import { groupEventRecruitments } from "~/domain/event-recruitment-groups";
 import { calendarDayDifference } from "~/domain/home-portal";
 import { getRecruitmentFavoriteKey, recruitmentEntryKey } from "~/domain/recruitment-identity";
@@ -25,7 +25,7 @@ import type { GameTextLanguage } from "~/lib/game-text";
 import { conjunctionParticle } from "~/lib/korean";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { DEFAULT_OPEN_GRAPH_IMAGE_URL, localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { messages } from "~/messages/event-detail/overview";
@@ -50,7 +50,7 @@ import {
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 import type { TimelineContent } from "~/models/timeline-content";
 import { getDatedRecruitmentGroupTimelineContents, getTimelineContent } from "~/models/timeline-dates.server";
-import { readEnglishEventOverview } from "~/views/event-detail-english";
+import { readTranslatedEventOverview } from "~/views/event-detail-translation";
 import { EventOpinions } from "./events.$uid._components/EventOpinions";
 import type { EventLayoutContext } from "./events.$uid._components/event-screens";
 import { type EventShopPortalData, getEventShopPortalData } from "./events.$uid._components/event-shop-availability";
@@ -186,21 +186,22 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     };
   });
 
-  const english =
-    parseSiteAddress(new URL(request.url).pathname).language === "en"
-      ? await readEnglishEventOverview(env, content, siblingEvents, recruitmentsWithFavorites, ctx)
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const translation =
+    isTranslatedLanguage(language)
+      ? await readTranslatedEventOverview(env, language, content, siblingEvents, recruitmentsWithFavorites, ctx)
       : null;
 
   // The English site adds the language of a name that has no English, and the runs of a title.
   const shownRecruitments: ((typeof recruitmentsWithFavorites)[number] & { studentNameLanguage?: GameTextLanguage })[] =
-    english ? (english.recruitments ?? []) : recruitmentsWithFavorites;
+    translation ? (translation.recruitments ?? []) : recruitmentsWithFavorites;
   const shownSiblings: { uid: string; name: string; nameSegments?: ContentNameSegments }[] =
-    english?.siblings ?? siblingEvents.map((sibling) => ({ uid: sibling.uid, name: sibling.name }));
+    translation?.siblings ?? siblingEvents.map((sibling) => ({ uid: sibling.uid, name: sibling.name }));
 
   return {
     eventContent: {
-      name: english?.content.name ?? content.name,
-      ...(english ? { nameSegments: english.content.nameSegments } : {}),
+      name: translation?.content.name ?? content.name,
+      ...(translation ? { nameSegments: translation.content.nameSegments } : {}),
       since: content.startAt,
       until: content.endAt,
       endless: content.endless,
@@ -227,7 +228,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     siblingEvents: shownSiblings,
     shopPortal,
     // Without the English names of its students the recruitment has nothing to show.
-    recruitmentUnavailable: recruitmentUnavailable || english?.recruitments === null,
+    recruitmentUnavailable: recruitmentUnavailable || translation?.recruitments === null,
     minigameType,
     minigameUnavailable,
   };
@@ -256,6 +257,7 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
 const RUN_TYPE_TITLES: Record<SiteLanguage, Record<string, string>> = {
   ko: { rerun: " 복각", permanent: " 상설화" },
   en: { rerun: " Rerun", permanent: " Recap" },
+  ja: { rerun: "（復刻）", permanent: "（常設化）" },
 };
 
 type TitledEvent = Pick<
@@ -263,8 +265,12 @@ type TitledEvent = Pick<
   "name" | "nameSegments" | "type" | "runType" | "since" | "confirmed"
 >;
 
-function englishTitleName({ name, nameSegments }: TitledEvent): string | null {
+function translatedTitleName({ name, nameSegments }: TitledEvent): string | null {
   return nameSegments ? contentNameForMeta(nameSegments) : name.replace(/\s+/g, " ");
+}
+
+function japaneseMonth(instant: string): string {
+  return formatInstant(instant, { timeZone: "Asia/Seoul", format: "YYYY年M月" });
 }
 
 function englishMonth(instant: string): string {
@@ -283,15 +289,31 @@ function eventPageTitle(event: TitledEvent, now: string, language: SiteLanguage)
   if (language === "en") {
     const month = `${forecast ? "Expected " : ""}${englishMonth(event.since)}`;
     const page = `Blue Archive ${recruitmentOnly ? "Recruitment" : "Event"} Info`;
-    const name = englishTitleName(event);
+    const name = translatedTitleName(event);
     return name ? `${name}${runType} (${month}) - ${page}` : `${page} (${month})`;
+  }
+  if (language === "ja") {
+    const month = `${japaneseMonth(event.since)}${forecast ? "予定" : ""}`;
+    const page = `ブルーアーカイブ ${recruitmentOnly ? "募集" : "イベント"}情報`;
+    const name = translatedTitleName(event);
+    return name ? `${name}${runType}（${month}） - ${page}` : `${page}（${month}）`;
   }
   const month = formatInstant(event.since, { timeZone: "Asia/Seoul", format: "YYYY년 M월" });
   return `${event.name.replace(/\s+/g, " ")}${runType}(${month}${forecast ? " 예상" : ""}) - 블루 아카이브 ${recruitmentOnly ? "모집" : "이벤트"} 정보`;
 }
 
-// The schedule is the Korean server's, and the description says so.
+// The schedule is the Global version's, and a translated description says so.
 function eventPageDescription(event: TitledEvent, now: string, language: SiteLanguage): string {
+  if (language === "ja") {
+    const schedule = !isInstantAfter(event.since, now)
+      ? "に開催"
+      : event.confirmed
+        ? "に開催決定"
+        : "に開催予定";
+    const name = translatedTitleName(event);
+    const subject = event.type === "pickup" ? "募集" : "イベント";
+    return `ブルーアーカイブの${name ? `${subject}「${name}」` : subject}（グローバル版：${japaneseMonth(event.since)}${schedule}）のピックアップと報酬を確認できます。`;
+  }
   if (language !== "en") return `블루 아카이브 "${event.name}" 이벤트의 픽업, 보상 정보를 확인해보세요.`;
   const month = englishMonth(event.since);
   const schedule = !isInstantAfter(event.since, now)
@@ -300,7 +322,7 @@ function eventPageDescription(event: TitledEvent, now: string, language: SiteLan
       ? `coming to the Global server in ${month}`
       : `expected on the Global server in ${month}`;
   const subject = event.type === "pickup" ? "recruitment" : "event";
-  const name = englishTitleName(event);
+  const name = translatedTitleName(event);
   return `Pick-Ups and rewards for ${name ? `the Blue Archive ${subject} "${name}"` : `a Blue Archive ${subject}`}, ${schedule}.`;
 }
 
@@ -603,7 +625,7 @@ function RecruitmentFacts({ data, now, timeZone }: { data: EventLoaderData; now:
           {text.sharedPointsBefore}
           {data.siblingEvents.map((sibling, index) => (
             <span key={sibling.uid}>
-              {index > 0 ? ", " : null}
+              {index > 0 ? (language === "ja" ? "、" : ", ") : null}
               <Link
                 to={`/events/${sibling.uid}`}
                 className="text-v2-accent underline decoration-transparent hover:decoration-current v2-interaction-transition"

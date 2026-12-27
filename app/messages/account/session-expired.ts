@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     unavailable: "We can't check your sign-in status right now. Please try again in a moment.",
   },
+  ja: {
+    unavailable: "一時的にログイン状態を確認できません。しばらくしてからもう一度お試しください。",
+  },
 });

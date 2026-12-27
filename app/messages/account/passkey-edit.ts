@@ -14,4 +14,10 @@ export const messages = defineMessages({
     saving: "Saving...",
     save: "Save name",
   },
+  ja: {
+    name: "名前",
+    saved: "パスキーの名前を保存しました。",
+    saving: "保存中…",
+    save: "名前を保存",
+  },
 });

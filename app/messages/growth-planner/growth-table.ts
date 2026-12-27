@@ -20,4 +20,13 @@ export const messages = defineMessages({
     student: "Student",
     setAll: "Set All",
   },
+  ja: {
+    empty: "上部の「生徒を追加」ボタンから、育成目標を管理する生徒を登録してください。",
+    addFailed: "生徒を追加できませんでした",
+    groupTabs: "育成状況のグループ",
+    reorderHint: "上下の矢印キーで順番を移動できます。",
+    table: "生徒の育成目標",
+    student: "生徒",
+    setAll: "一括適用",
+  },
 });

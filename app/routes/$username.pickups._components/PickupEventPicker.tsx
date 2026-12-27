@@ -9,7 +9,7 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import type { EventImage } from "~/domain/event-image";
 import { formatInstant } from "~/lib/date-time";
 import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/lib/future-spoilers";

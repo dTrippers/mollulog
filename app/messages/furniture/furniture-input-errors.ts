@@ -14,4 +14,10 @@ export const messages = defineMessages({
     exceedsMax: "The number is over the maximum of 2,147,483,647.",
     saveFailed: "Couldn't save.",
   },
+  ja: {
+    emptyRecorded: "記録した数は空欄にできません。",
+    notNonNegativeInteger: "0以上の整数のみ入力できます。",
+    exceedsMax: "最大数（2,147,483,647）を超えています。",
+    saveFailed: "保存できませんでした。",
+  },
 });

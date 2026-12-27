@@ -10,4 +10,8 @@ export const messages = defineMessages({
     title: "Recruitments (Global Server)",
     pickup: "Pick-Up",
   },
+  ja: {
+    title: "募集日程（グローバル版）",
+    pickup: "ピックアップ",
+  },
 });

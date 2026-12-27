@@ -2,9 +2,10 @@ import type { LoaderFunctionArgs } from "react-router";
 import { isStudentNotFoundError } from "~/lib/baql/errors";
 import { getLogger } from "~/lib/observability.server";
 import { getStudentFavoriteItems } from "~/models/resource";
-import { loadEnglishResourceNaming } from "~/views/planner-names";
+import { loadTranslatedResourceNaming } from "~/views/planner-names";
+import { isSiteLanguage, isTranslatedLanguage } from "~/lib/site-language";
 
-// The English screen asks with `?language=en`, because this address carries no language of its own.
+// A translated screen asks with `?language=en`, for example, because this address carries no language of its own.
 export const loader = async ({ params, context, request }: LoaderFunctionArgs) => {
   const uid = params.uid;
   if (!uid) {
@@ -36,13 +37,14 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       headers: { "Content-Type": "application/json" },
     });
   }
-  if (new URL(request.url).searchParams.get("language") !== "en") return student;
+  const language = new URL(request.url).searchParams.get("language") ?? "";
+  if (!isSiteLanguage(language) || !isTranslatedLanguage(language)) return student;
 
   let namesFailed = false;
-  const naming = await loadEnglishResourceNaming(context.cloudflare.env, (error) => {
+  const naming = await loadTranslatedResourceNaming(context.cloudflare.env, language, (error) => {
     namesFailed = true;
     getLogger(context.cloudflare.env, context.cloudflare.ctx, { route: "api.students.items" }).error(
-      "Failed to load English gift names",
+      "Failed to load translated gift names",
       error,
     );
   });

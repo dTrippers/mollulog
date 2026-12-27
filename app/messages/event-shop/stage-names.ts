@@ -22,4 +22,14 @@ export const messages = defineMessages({
     stage: ({ kind }: { kind: string | number }) => `${kind} stage`,
     numberedStage: ({ index, kind }: { index: string | number; kind: string | number }) => `${kind} ${index}`,
   },
+  ja: {
+    unreadable: "リクエストの内容を読み取れませんでした",
+    signInRequired: "ログインが必要です",
+    checkRequest: "ショップ計画のリクエストを確認してください",
+    story: "ストーリー",
+    quest: "クエスト",
+    challenge: "チャレンジ",
+    stage: ({ kind }: { kind: string | number }) => `${kind}ステージ`,
+    numberedStage: ({ index, kind }: { index: string | number; kind: string | number }) => `${kind}${index}`,
+  },
 });

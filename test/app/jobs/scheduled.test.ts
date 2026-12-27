@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { syncEventContentsList } from "~/models/event-content";
-import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getFurnitureCatalogSource, getTranslatedFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
 import { getItemCatalogResources } from "~/models/item-catalog";
 import { getMainStories } from "~/models/main-story";
@@ -21,7 +21,7 @@ import { warmActiveUpcomingEventContent } from "~/views/events";
 
 jest.mock("~/models/main-story", () => ({
   getMainStories: jest.fn(),
-  getEnglishMainStories: jest.fn(),
+  getTranslatedMainStories: jest.fn(),
 }));
 
 jest.mock("~/models/ocr-job", () => ({
@@ -60,31 +60,31 @@ jest.mock("~/models/event-content", () => ({
 }));
 
 jest.mock("~/views/events", () => ({
-  refreshEnglishEventShopContent: jest.fn(),
+  refreshTranslatedEventShopContent: jest.fn(),
   warmActiveUpcomingEventContent: jest.fn(),
 }));
 
 jest.mock("~/models/item-catalog", () => ({
   getItemCatalogResources: jest.fn(),
-  getEnglishItemCatalogNames: jest.fn(),
+  getTranslatedItemCatalogNames: jest.fn(),
 }));
 
 jest.mock("~/models/furniture-catalog", () => ({
   getFurnitureCatalogSource: jest.fn(),
-  getEnglishFurnitureCatalogSource: jest.fn(),
+  getTranslatedFurnitureCatalogSource: jest.fn(),
 }));
 
 jest.mock("~/models/raid", () => ({
-  getEnglishRaidBossNames: jest.fn(),
+  getTranslatedRaidBossNames: jest.fn(),
 }));
 
 jest.mock("~/models/timeline-content-names", () => ({
-  getEnglishTimelineContentNames: jest.fn(),
+  getTranslatedTimelineContentNames: jest.fn(),
 }));
 
 jest.mock("~/models/stage", () => ({
   getCampaignFarmingStages: jest.fn(),
-  getEnglishCampaignStageNames: jest.fn(),
+  getTranslatedCampaignStageNames: jest.fn(),
 }));
 
 jest.mock("~/models/recruit-ticket", () => ({
@@ -126,7 +126,7 @@ import { runScheduledJobs } from "~/jobs/scheduled";
 
 const SOURCE_WARM_MARKER_KEY = "source::cron-source-warm::v1::name=students-events";
 const SOURCE_FORCED_REFRESH_MARKER_KEY = "source::cron-source-refresh::v1::name=baql-sources";
-const ENGLISH_SOURCE_REFRESH_MARKER_KEY = "source::cron-source-refresh::v3::language=en::name=baql-sources";
+const TRANSLATED_SOURCE_REFRESH_MARKER_KEY = "source::cron-source-refresh::v3::language=en::name=baql-sources";
 
 const TIMELINE_AUTO_SYNC_MARKER_KEY = "source::cron-timeline-auto-sync::v1::name=timeline-contents";
 const YOUTUBE_SYNC_MARKER_KEY = "source::cron-youtube-sync::v1::name=youtube-community-posts";
@@ -277,7 +277,7 @@ describe("runScheduledJobs", () => {
       { expirationTtl: 30 * 24 * 60 * 60 },
     );
     expect(kv.put).toHaveBeenCalledWith(
-      ENGLISH_SOURCE_REFRESH_MARKER_KEY,
+      TRANSLATED_SOURCE_REFRESH_MARKER_KEY,
       JSON.stringify({ _ver: 2, data: true, cachedAt: now }),
       { expirationTtl: 30 * 24 * 60 * 60 },
     );
@@ -287,14 +287,14 @@ describe("runScheduledJobs", () => {
     const now = 1_800_000_000_000;
     jest.spyOn(Date, "now").mockReturnValue(now);
     jest.spyOn(console, "error").mockImplementation(() => {});
-    jest.mocked(getEnglishFurnitureCatalogSource).mockRejectedValueOnce(new Error("BAQL failed"));
+    jest.mocked(getTranslatedFurnitureCatalogSource).mockRejectedValueOnce(new Error("BAQL failed"));
     const { env, kv } = createEnv();
 
     await expect(runScheduledJobs(env, {} as ExecutionContext)).rejects.toThrow();
 
     const markers = kv.put.mock.calls.map(([key]) => key);
     expect(markers).toContain(SOURCE_FORCED_REFRESH_MARKER_KEY);
-    expect(markers).not.toContain(ENGLISH_SOURCE_REFRESH_MARKER_KEY);
+    expect(markers).not.toContain(TRANSLATED_SOURCE_REFRESH_MARKER_KEY);
   });
 
   it("skips per-uid source warming when its marker is fresh but still forces the hourly BAQL refresh", async () => {

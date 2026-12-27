@@ -27,4 +27,16 @@ export const messages = defineMessages({
     noExactVideos: "There are no raid videos for this comp.",
     noTeamVideos: "There are no raid videos with team details.",
   },
+  ja: {
+    filterAndSort: "フィルターと並び替え",
+    filter: "フィルター",
+    title: "収集した動画",
+    guides: "攻略・戦術動画 →",
+    youtube: "YouTube検索",
+    classifiedNote: "編成情報は自動判定のため、正確でない場合があります。",
+    exactMatch: ({ count }: { count: number }) => `${formatNumber(count)}部隊がすべて一致する動画`,
+    clearExact: "完全一致を解除",
+    noExactVideos: "この編成の攻略動画はありません",
+    noTeamVideos: "編成情報のある攻略動画はありません",
+  },
 });

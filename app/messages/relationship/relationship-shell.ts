@@ -14,4 +14,10 @@ export const messages = defineMessages({
     resourcePlanner: "Resource Planner",
     resourcePlannerDescription: "Manage how many of each item you own.",
   },
+  ja: {
+    byStudent: "生徒別",
+    byGift: "贈り物別",
+    resourcePlanner: "素材プランナー",
+    resourcePlannerDescription: "所持アイテムの数を管理できます",
+  },
 });

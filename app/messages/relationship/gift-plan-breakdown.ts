@@ -12,4 +12,9 @@ export const messages = defineMessages({
     heading: "Needed By",
     count: ({ count }: { count: string | number }) => `×${count}`,
   },
+  ja: {
+    label: "生徒ごとに必要な贈り物の数",
+    heading: "必要な生徒",
+    count: ({ count }: { count: string | number }) => `${count}個`,
+  },
 });

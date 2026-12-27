@@ -17,7 +17,7 @@ import { gameTerms } from "~/locales";
 import { messages } from "~/messages/growth-planner/farming-recommendation-panel";
 
 /** The names an English page shows in place of the Korean ones, by stage and equipment UID. */
-type EnglishNames = {
+type TranslatedNames = {
   stageNames?: Record<string, GameText | null>;
   equipmentNames?: Record<string, { name: string; nameLanguage?: GameTextLanguage }>;
 };
@@ -30,7 +30,7 @@ type FarmingRecommendationPanelProps = {
   showNormal: boolean;
   showHard: boolean;
   prioritizeHighTier: boolean;
-} & EnglishNames;
+} & TranslatedNames;
 
 export default function FarmingRecommendationPanel({
   managedStudentCount,
@@ -95,7 +95,7 @@ function StageRecommendationRow({
   recommendation,
   stageNames,
   equipmentNames,
-}: { recommendation: FarmingStageRecommendation } & EnglishNames) {
+}: { recommendation: FarmingStageRecommendation } & TranslatedNames) {
   const language = useSiteLanguage();
   const { stage, drops } = recommendation;
   const dropGroups = groupDropsByEquipmentType(drops, language);

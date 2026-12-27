@@ -14,4 +14,10 @@ export const messages = defineMessages({
     metaTitle: "Total / Grand Assault",
     loadFailed: "Couldn't load Total Assault and Grand Assault data",
   },
+  ja: {
+    title: "総力戦・大決戦",
+    description: "グローバル版の日程と、日本版のシーズン統計・上位編成、攻略動画をまとめて確認できます",
+    metaTitle: "総力戦・大決戦の情報",
+    loadFailed: "総力戦・大決戦の情報を読み込めませんでした",
+  },
 });

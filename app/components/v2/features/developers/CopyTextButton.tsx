@@ -62,9 +62,10 @@ export function CopyTextButton({
       : accessibleContext
         ? t.named({ context: accessibleContext, label: actionLabel })
         : actionLabel;
+  const contextFirst = language !== "en";
   // The spoken name of a text button reads the context on the side of the action that the language puts it.
   const context = accessibleContext ? (
-    <span className="sr-only">{language === "ko" ? `${accessibleContext} ` : ` ${accessibleContext}`}</span>
+    <span className="sr-only">{contextFirst ? `${accessibleContext} ` : ` ${accessibleContext}`}</span>
   ) : null;
 
   return (
@@ -77,7 +78,7 @@ export function CopyTextButton({
         />
       ) : (
         <Button type="button" variant={buttonVariant} onClick={copy}>
-          {language === "ko" ? context : null}
+          {contextFirst ? context : null}
           {status === "copied" ? (
             <>
               <CheckCircleIcon className="size-4" aria-hidden="true" /> {t.copiedText}
@@ -87,7 +88,7 @@ export function CopyTextButton({
               <ClipboardDocumentIcon className="size-4" aria-hidden="true" /> {actionLabel}
             </>
           )}
-          {language === "ko" ? null : context}
+          {contextFirst ? null : context}
         </Button>
       )}
     </div>

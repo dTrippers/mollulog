@@ -18,4 +18,12 @@ export const messages = defineMessages({
     timeToScore: "Time → Score",
     scoreToTime: "Score → Time",
   },
+  ja: {
+    title: "総力戦スコア計算機",
+    documentTitle: "総力戦・大決戦スコア計算機",
+    description: "総力戦・大決戦のタイムとスコアを相互に換算できます",
+    metaDescription: "ブルーアーカイブの総力戦・大決戦のタイムとスコアを相互に換算できます",
+    timeToScore: "タイム → スコア",
+    scoreToTime: "スコア → タイム",
+  },
 });

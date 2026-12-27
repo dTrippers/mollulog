@@ -52,14 +52,14 @@ jest.mock("~/models/student", () => ({
   ),
 }));
 
-const mockEnglishStudents = [
+const mockTranslatedStudents = [
   { uid: "10004", name: "Hina", familyName: "Sorasaki", altNames: ["ヒナ", "空崎"], order: 4 },
   { uid: "20099", name: "Hina (Swimsuit)", familyName: "空崎", altNames: ["ヒナ（水着）"], order: 3 },
   { uid: "10041", name: { value: "ミサキ", language: "ja" }, familyName: "戒野", altNames: [], order: 40 },
   { uid: "10002", name: null, familyName: null, altNames: [], order: 2 },
 ];
 jest.mock("~/models/student-directory", () => ({
-  getStudentDirectoryStudents: jest.fn(() => Promise.resolve(mockEnglishStudents)),
+  getStudentDirectoryStudents: jest.fn(() => Promise.resolve(mockTranslatedStudents)),
 }));
 
 jest.mock("~/models/timeline-content.server", () => ({
@@ -118,9 +118,9 @@ describe("api.search", () => {
   });
 
   it("names the menus in the language of the page that searches", async () => {
-    const english = { type: "menu", name: "Events", to: "/events" };
-    expect((await callLoader("Events", "en")).results).toContainEqual(english);
-    expect((await callLoader("Events")).results).not.toContainEqual(english);
+    const translation = { type: "menu", name: "Events", to: "/events" };
+    expect((await callLoader("Events", "en")).results).toContainEqual(translation);
+    expect((await callLoader("Events")).results).not.toContainEqual(translation);
     expect((await callLoader("이벤트", "fr")).results).toContainEqual({ type: "menu", name: "이벤트", to: "/events" });
   });
 

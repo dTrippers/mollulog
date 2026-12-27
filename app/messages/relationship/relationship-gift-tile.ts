@@ -22,4 +22,14 @@ export const messages = defineMessages({
     required: "Need",
     short: " (short)",
   },
+  ja: {
+    preferenceLevel: ({ level }: { level: string | number }) => `好み度${level}`,
+    target: "目標",
+    quantityLabel: ({ name }: { name: string | number }) => `${name}の数`,
+    used: "使用",
+    owned: "所持",
+    otherStudents: "他の生徒",
+    required: "必要",
+    short: "不足",
+  },
 });

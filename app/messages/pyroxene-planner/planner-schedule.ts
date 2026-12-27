@@ -28,4 +28,17 @@ export const messages = defineMessages({
     change: "Change",
     remaining: "Left",
   },
+  ja: {
+    collected: "受取済み",
+    delete: ({ label }: { label: string | number }) => `${label}を削除`,
+    schedule: "予定",
+    calculating: "計算中…",
+    hideUntargeted: "お気に入り生徒のいないイベントを隠す",
+    selectedMissing: "選択したイベントが現在の予定に見つかりません。",
+    empty: "表示する予定がありません。未来視でお気に入り生徒を登録するか、獲得の計画を追加してください。",
+    date: "日付",
+    content: "内容",
+    change: "増減",
+    remaining: "残りアイテム",
+  },
 });

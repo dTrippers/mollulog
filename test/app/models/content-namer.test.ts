@@ -1,7 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { contentNameText, type EnglishContentNameRow } from "~/domain/english-content-name";
+import { type ContentNameRow, contentNameText } from "~/domain/content-name";
 import { runQuery } from "~/lib/baql";
-import { createEnglishNameReader, getEnglishContentNamer } from "~/models/english-content-namer";
+import { createNameReader, getContentNamer } from "~/models/content-namer";
 
 jest.mock("~/lib/baql", () => ({ runQuery: jest.fn() }));
 
@@ -20,7 +20,7 @@ jest.mock("~/lib/cache", () => ({
 }));
 
 const ANSWERS: Record<string, unknown> = {
-  EnglishTimelineContentNames: {
+  TranslatedTimelineContentNames: {
     eventContents: [],
     miniStories: [{ uid: "m1", localizedTitle: { language: "en", value: "Road to the Palace" } }],
     miniEventContents: [],
@@ -34,7 +34,7 @@ const ANSWERS: Record<string, unknown> = {
       { uid: "m1", localizedTitle: { language: "en", value: "Road to the Palace" }, episodeCount: 1, schedules: [] },
     ],
   },
-  EnglishRaidBossNames: { raidBosses: { nodes: [] } },
+  TranslatedRaidBossNames: { raidBosses: { nodes: [] } },
   AllRaidSchedules: { raidSchedules: { nodes: [] } },
 };
 
@@ -51,8 +51,8 @@ beforeEach(() => {
 
 describe("English content names", () => {
   it("reads every name from a source the scheduled jobs refresh", async () => {
-    const name = await getEnglishContentNamer({} as Env);
-    const miniStory: EnglishContentNameRow = {
+    const name = await getContentNamer({} as Env, "en");
+    const miniStory: ContentNameRow = {
       contentType: "mini_story",
       contentUid: "m1",
       nameI18n: { ko: "용궁으로 가는 길" },
@@ -66,12 +66,12 @@ describe("English content names", () => {
 
   it("keeps the names of the other sources when one source fails, if the caller takes the failure", async () => {
     mockedRunQuery.mockImplementation((async (query: unknown) => {
-      if (operationName(query) === "EnglishRaidBossNames") throw new Error("failed");
+      if (operationName(query) === "TranslatedRaidBossNames") throw new Error("failed");
       return { data: ANSWERS[operationName(query)] };
     }) as never);
     const onSourceError = jest.fn();
 
-    const name = await createEnglishNameReader({} as Env).everyNamer(onSourceError);
+    const name = await createNameReader({} as Env, "en").everyNamer(onSourceError);
 
     expect(contentNameText(name({ contentType: "mini_story", contentUid: "m1", nameI18n: { ko: "용궁" } }))).toBe(
       "Road to the Palace",
@@ -80,6 +80,6 @@ describe("English content names", () => {
       "Name unavailable",
     );
     expect(onSourceError).toHaveBeenCalledTimes(1);
-    await expect(createEnglishNameReader({} as Env).everyNamer()).rejects.toThrow("failed");
+    await expect(createNameReader({} as Env, "en").everyNamer()).rejects.toThrow("failed");
   });
 });

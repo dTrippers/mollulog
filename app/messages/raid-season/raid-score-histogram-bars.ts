@@ -25,4 +25,15 @@ export const messages = defineMessages({
     retry: "Try again",
     empty: "No records in this range.",
   },
+  ja: {
+    scoreRange: ({ from, to }: { from: string | number; to: string | number }) => `${from}〜${to}点`,
+    people: ({ value }: { count: number; value: string | number }) => `${value}人`,
+    rank: ({ rank }: { rank: string | number }) => `${rank}位`,
+    ranks: ({ from, to }: { from: string | number; to: string | number }) => `${from}〜${to}位`,
+    binStep: ({ step }: { step: string | number }) => `${step}刻み`,
+    myScore: "自分のスコア",
+    loadFailed: "分布を読み込めませんでした",
+    retry: "もう一度試す",
+    empty: "この範囲の記録はありません",
+  },
 });

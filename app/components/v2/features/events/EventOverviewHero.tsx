@@ -14,7 +14,7 @@ import BlurhashPlaceholder from "~/components/media/BlurhashPlaceholder";
 import { ContentName } from "~/components/v2/features/futures/ContentName";
 import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import type { TimelineContentVideo } from "~/domain/timeline-content";
 import { gameTextLang } from "~/lib/game-text";
 import { cn } from "~/lib/utils";

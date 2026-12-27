@@ -1,16 +1,16 @@
 // The content and student names the planners show. A Korean page reads its names with the data itself, so it reads
 // nothing here.
-import { contentNameText, type EnglishContentNameRow, NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { contentNameText, type ContentNameRow, NAME_UNAVAILABLE } from "~/domain/content-name";
 import type { SiteLanguage } from "~/lib/site-language";
-import { createEnglishNameReader } from "~/models/english-content-namer";
-import { englishStudentName } from "~/models/english-recruitment-name";
+import { createNameReader } from "~/models/content-namer";
+import { translatedStudentName } from "~/models/recruitment-name";
 
 export type PlannerContentRow = {
   contentType: string;
   contentUid: string | null;
   /** The name a Korean page shows. */
   name: string;
-  nameI18n?: EnglishContentNameRow["nameI18n"];
+  nameI18n?: ContentNameRow["nameI18n"];
   /** The boss of a raid row. */
   raidBossUid?: string | null;
 };
@@ -36,7 +36,7 @@ export async function loadPlannerNamer(
 ): Promise<{ namer: PlannerNamer; namesUnavailable: boolean }> {
   if (language === "ko") return { namer: KOREAN_PLANNER_NAMER, namesUnavailable: false };
 
-  const reader = createEnglishNameReader(env);
+  const reader = createNameReader(env, language);
   let namesUnavailable = false;
   const onSourceError = (error: unknown) => {
     namesUnavailable = true;
@@ -63,7 +63,7 @@ export async function loadPlannerNamer(
         return contentNameText(segments).replace(/\s*\n\s*/g, " ");
       },
       student: (studentUid, koreanName) =>
-        students ? englishStudentName(studentUid, koreanName, students).studentName : NAME_UNAVAILABLE,
+        students ? translatedStudentName(studentUid, koreanName, students, language).studentName : NAME_UNAVAILABLE[language],
     },
     namesUnavailable,
   };

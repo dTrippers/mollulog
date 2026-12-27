@@ -67,16 +67,17 @@ describe("sitemap loader", () => {
     const alternates = [
       '<xhtml:link rel="alternate" hreflang="ko" href="https://mollulog.net/students"/>',
       '<xhtml:link rel="alternate" hreflang="en" href="https://mollulog.net/en/students"/>',
+      '<xhtml:link rel="alternate" hreflang="ja" href="https://mollulog.net/ja/students"/>',
       '<xhtml:link rel="alternate" hreflang="x-default" href="https://mollulog.net/en/students"/>',
     ];
 
     expect(xml).toContain('xmlns:xhtml="http://www.w3.org/1999/xhtml"');
-    for (const address of ["https://mollulog.net/students", "https://mollulog.net/en/students"]) {
+    for (const address of alternates.slice(0, 3).map((link) => /href="([^"]+)"/.exec(link)?.[1])) {
       const entry = entries.find((candidate) => candidate.includes(`<loc>${address}</loc>`));
       for (const alternate of alternates) expect(entry).toContain(alternate);
     }
-    // The screens of the sitemap that exist in English; every other one is Korean only.
-    const english = [
+    // The screens of the sitemap that are translated; every other one is Korean only.
+    const translation = [
       "/more",
       "/guide",
       "/guide/recruitment",
@@ -97,11 +98,14 @@ describe("sitemap loader", () => {
       "/raids/unlimit/29",
       "/utils/pyroxene",
     ];
-    expect(entries.filter((entry) => entry.includes("xhtml:link"))).toHaveLength(english.length * 2);
-    const englishLocations = (await sitemapLocations()).filter((location) =>
-      location.startsWith("https://mollulog.net/en"),
-    );
-    expect(englishLocations.sort()).toEqual(english.map((path) => `https://mollulog.net/en${path}`).sort());
+    expect(entries.filter((entry) => entry.includes("xhtml:link"))).toHaveLength(translation.length * 3);
+    const locations = await sitemapLocations();
+    for (const language of ["en", "ja"]) {
+      const prefix = `https://mollulog.net/${language}`;
+      expect(locations.filter((location) => location.startsWith(`${prefix}/`)).sort()).toEqual(
+        translation.map((path) => `${prefix}${path}`).sort(),
+      );
+    }
   });
 
   it("lists the guide and its recruitment topic", async () => {

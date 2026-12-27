@@ -22,4 +22,14 @@ export const messages = defineMessages({
     noMatch: "No events match these filters.",
     empty: "There are no events to show.",
   },
+  ja: {
+    metaTitle: "ブルーアーカイブのイベント",
+    title: "イベント",
+    description: "ブルーアーカイブのイベント開催日程を確認しましょう",
+    filterTitle: "イベントの絞り込み",
+    total: ({ total }: { total: string }) => `全${total}件`,
+    filtered: ({ shown, total }: { shown: string | number; total: string | number }) => `全${total}件中${shown}件を表示`,
+    noMatch: "絞り込み条件に合うイベントはありません。",
+    empty: "表示できるイベントがありません。",
+  },
 });

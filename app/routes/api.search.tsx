@@ -10,7 +10,7 @@ import {
 } from "~/domain/global-search";
 import { type GameText, gameTextValue } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
-import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, isSiteLanguage, isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { getSenseiChatAccess } from "~/models/sensei";
 import { getAllStudents } from "~/models/student";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
@@ -64,6 +64,7 @@ type SearchIndexCache = {
 const searchIndexCaches: Record<SiteLanguage, WeakMap<object, SearchIndexCache>> = {
   ko: new WeakMap(),
   en: new WeakMap(),
+  ja: new WeakMap(),
 };
 
 function isSearchableTimelineContent(
@@ -119,7 +120,7 @@ async function getSearchIndex(env: Env, language: SiteLanguage, ctx?: ExecutionC
 
   const nextCache: SearchIndexCache = {
     expiresAt: Number.POSITIVE_INFINITY,
-    promise: language === "en" ? buildEnglishSearchIndex(env, ctx) : buildSearchIndex(env, ctx),
+    promise: isTranslatedLanguage(language) ? buildTranslatedSearchIndex(env, language, ctx) : buildSearchIndex(env, ctx),
   };
 
   caches.set(cacheKey, nextCache);
@@ -191,25 +192,25 @@ async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<Searc
  * Letter case and the full-width forms of Japanese text do not matter in an English search. The single Korean letters
  * that the index is made of stay as they are, because NFKC would turn them into other characters.
  */
-function foldEnglishSearchText(text: string): string {
+function foldTranslatedSearchText(text: string): string {
   return text.replace(/[^\u3131-\u318e]+/g, (part) => part.normalize("NFKC")).toLowerCase();
 }
 
-function foldEnglishSearchEntry(entry: SearchIndexEntry): SearchIndexEntry {
+function foldTranslatedSearchEntry(entry: SearchIndexEntry): SearchIndexEntry {
   return {
     ...entry,
-    names: entry.names.map(foldEnglishSearchText),
-    longNames: entry.longNames.map(foldEnglishSearchText),
+    names: entry.names.map(foldTranslatedSearchText),
+    longNames: entry.longNames.map(foldTranslatedSearchText),
   };
 }
 
 /**
- * The index of the English pages. Students are named as in the English directory and are also found by their Korean
+ * The index of the pages of a translated site. Students are named as in the directory of its language and are also found by their Korean
  * names. Contents only have Korean names, so they come from the Korean index.
  */
-async function buildEnglishSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
+async function buildTranslatedSearchIndex(env: Env, language: TranslatedLanguage, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
   const [students, koreanIndex] = await Promise.all([
-    getStudentDirectoryStudents(env, true, "en"),
+    getStudentDirectoryStudents(env, true, language),
     getSearchIndex(env, "ko", ctx),
   ]);
   const koreanStudentEntries = new Map(
@@ -220,10 +221,10 @@ async function buildEnglishSearchIndex(env: Env, ctx?: ExecutionContext): Promis
   const studentEntries = [...students]
     .sort((a, b) => Number(isVariant(a.name)) - Number(isVariant(b.name)) || a.order - b.order)
     .map((student): SearchIndexEntry => {
-      const name = foldEnglishSearchText(gameTextValue(student.name) ?? "");
-      const familyName = foldEnglishSearchText(student.familyName ?? "");
-      const altNames = student.altNames.map(foldEnglishSearchText);
-      const [english] = prepareGlobalSearchEntries([
+      const name = foldTranslatedSearchText(gameTextValue(student.name) ?? "");
+      const familyName = foldTranslatedSearchText(student.familyName ?? "");
+      const altNames = student.altNames.map(foldTranslatedSearchText);
+      const [translation] = prepareGlobalSearchEntries([
         {
           terms: studentSearchTerms({
             name,
@@ -241,9 +242,9 @@ async function buildEnglishSearchIndex(env: Env, ctx?: ExecutionContext): Promis
       const [japaneseName = name, japaneseFamilyName = familyName] = altNames;
       return {
         // A student without a name has empty terms, which every search would find.
-        names: [...english.names, ...(korean?.names ?? [])].filter(Boolean),
-        longNames: [...english.longNames, ...altNames, `${japaneseFamilyName}${japaneseName}`, ...(korean?.longNames ?? [])].filter(Boolean),
-        result: english.result,
+        names: [...translation.names, ...(korean?.names ?? [])].filter(Boolean),
+        longNames: [...translation.longNames, ...altNames, `${japaneseFamilyName}${japaneseName}`, ...(korean?.longNames ?? [])].filter(Boolean),
+        result: translation.result,
       };
     });
 
@@ -253,14 +254,15 @@ async function buildEnglishSearchIndex(env: Env, ctx?: ExecutionContext): Promis
     return [{ ...entry, result: { ...result, name: { value: gameTextValue(result.name), language: "ko" } } }];
   });
 
-  return [...studentEntries, ...eventEntries].map(foldEnglishSearchEntry);
+  return [...studentEntries, ...eventEntries].map(foldTranslatedSearchEntry);
 }
 
 export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<SearchResponse> => {
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim() ?? "";
   // The language of the page that searches. Content names only exist in Korean.
-  const language: SiteLanguage = searchParams.get("language") === "en" ? "en" : DEFAULT_SITE_LANGUAGE;
+  const requested = searchParams.get("language") ?? "";
+  const language: SiteLanguage = isSiteLanguage(requested) ? requested : DEFAULT_SITE_LANGUAGE;
   if (!q) {
     return { results: [] };
   }
@@ -276,10 +278,10 @@ export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<
       language,
     );
     const preparedMenus = prepareGlobalSearchEntries(menuEntries);
-    return language === "en"
+    return isTranslatedLanguage(language)
       ? searchGlobalIndex(
-          [...preparedMenus.map(foldEnglishSearchEntry), ...index],
-          foldEnglishSearchText(q),
+          [...preparedMenus.map(foldTranslatedSearchEntry), ...index],
+          foldTranslatedSearchText(q),
           SEARCH_RESULT_LIMIT,
         )
       : searchGlobalIndex([...preparedMenus, ...index], q, SEARCH_RESULT_LIMIT);

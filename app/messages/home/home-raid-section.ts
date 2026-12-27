@@ -18,4 +18,12 @@ export const messages = defineMessages({
     total: "Total Assault / Grand Assault",
     unlimit: "Final Restriction Release",
   },
+  ja: {
+    noSeason: "予定されているシーズンはありません",
+    seeForecast: "未来視で見る",
+    failed: "日程を読み込めませんでした",
+    raids: "レイド",
+    total: "総力戦・大決戦",
+    unlimit: "制約解除決戦",
+  },
 });

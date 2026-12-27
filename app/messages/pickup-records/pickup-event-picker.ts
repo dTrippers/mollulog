@@ -20,4 +20,13 @@ export const messages = defineMessages({
     placeholder: "Event or student name",
     noResults: "No results.",
   },
+  ja: {
+    since: ({ date }: { date: string | number }) => `${date}以降`,
+    pickupStudents: "ピックアップ対象の生徒：",
+    choose: "イベントを選択",
+    recruitment: "募集",
+    find: "イベントを探す",
+    placeholder: "イベント名・募集生徒名で検索",
+    noResults: "検索結果がありません",
+  },
 });

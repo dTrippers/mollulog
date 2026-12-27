@@ -32,10 +32,11 @@ export const meta: MetaFunction<typeof loader> = ({ loaderData, location, matche
     matches,
     pathname: location.pathname,
     koreanEventName: loaderData?.eventName,
-    titles: { ko: treasureHuntMessages.ko.simulatorTitle, en: treasureHuntMessages.en.simulatorTitle },
+    titles: { ko: treasureHuntMessages.ko.simulatorTitle, en: treasureHuntMessages.en.simulatorTitle, ja: treasureHuntMessages.ja.simulatorTitle },
     descriptions: {
       ko: treasureHuntMessages.ko.simulatorDescription,
       en: treasureHuntMessages.en.simulatorDescription,
+      ja: treasureHuntMessages.ja.simulatorDescription,
     },
   });
 

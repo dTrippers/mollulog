@@ -22,14 +22,18 @@ export function getExSkillLevelError(
 ): string | null {
   if (value == null) return null;
   if (maxLevel == null) {
-    return language === "en"
-      ? "Couldn't read this student's data. Please try again in a moment."
-      : "학생 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요";
+    return {
+      ko: "학생 정보를 확인하지 못했어요. 잠시 후 다시 시도해주세요",
+      en: "Couldn't read this student's data. Please try again in a moment.",
+      ja: "生徒の情報を確認できませんでした。しばらくしてからもう一度お試しください",
+    }[language];
   }
   if (Number.isInteger(value) && value >= 1 && value <= maxLevel) return null;
-  return language === "en"
-    ? `EX Skill must be between 1 and ${maxLevel}.`
-    : `EX 스킬은 1~${maxLevel} 사이로 입력해주세요.`;
+  return {
+    ko: `EX 스킬은 1~${maxLevel} 사이로 입력해주세요.`,
+    en: `EX Skill must be between 1 and ${maxLevel}.`,
+    ja: `EXスキルは1〜${maxLevel}の範囲で入力してください。`,
+  }[language];
 }
 
 export type SkillConfigurationThresholds = {

@@ -1,8 +1,8 @@
 import type { MetaDescriptor } from "react-router";
-import { contentNameForMeta } from "~/domain/english-content-name";
+import { contentNameForMeta } from "~/domain/content-name";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import type { SiteLanguage } from "~/lib/site-language";
-import type { EnglishEventLayout } from "~/views/event-detail-english";
+import { isTranslatedLanguage, type SiteLanguage } from "~/lib/site-language";
+import type { TranslatedEventLayout } from "~/views/event-detail-translation";
 
 type Matches = readonly ({ id: string; loaderData?: unknown } | undefined)[];
 
@@ -25,11 +25,11 @@ export function eventScreenMeta({
 }): MetaDescriptor[] {
   const language = metaSiteLanguage(matches);
   const layout = matches.find((match) => match?.id === "routes/events.$uid")?.loaderData as
-    | { english?: EnglishEventLayout }
+    | { translation?: TranslatedEventLayout }
     | undefined;
   const eventName =
-    language === "en"
-      ? layout?.english && contentNameForMeta(layout.english.nameSegments)
+    isTranslatedLanguage(language)
+      ? layout?.translation && contentNameForMeta(layout.translation.nameSegments)
       : (koreanEventName ?? "이벤트");
   const title = eventName ? `${eventName} - ${titles[language]}` : titles[language];
   const description = descriptions?.[language];

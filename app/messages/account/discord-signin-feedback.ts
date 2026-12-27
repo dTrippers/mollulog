@@ -12,4 +12,9 @@ export const messages = defineMessages({
     cancelled: "Discord sign-in was cancelled. Please try again.",
     failed: "Discord sign-in failed. Please try again.",
   },
+  ja: {
+    identityInUse: "このDiscordアカウントはすでに連携されています。別のアカウントでもう一度お試しください。",
+    cancelled: "Discordログインをキャンセルしました。もう一度お試しください。",
+    failed: "Discordログインに失敗しました。もう一度お試しください。",
+  },
 });

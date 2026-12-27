@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import { GameTextSpan } from "../../primitives/GameTextSpan";
 import { TrailingIconText } from "../../primitives/TrailingIconText";

@@ -54,6 +54,7 @@ import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._compon
 /** The month a season is in, as each language writes it. */
 function formatRaidMonth(year: number, month: number, language: SiteLanguage) {
   if (language === "ko") return `${year}년 ${month}월`;
+  if (language === "ja") return `${year}年${month}月`;
   return new Intl.DateTimeFormat("en-US", { month: "long", year: "numeric", timeZone: "UTC" }).format(
     Date.UTC(year, month - 1),
   );
@@ -77,8 +78,8 @@ export const loader = async ({ request, context, params }: LoaderFunctionArgs) =
   assertRaidSeasonPageType(params.raidType);
   const { raidType, seasonIndex } = params;
   const language = parseSiteAddress(new URL(request.url).pathname).language;
-  // `parseInt` reads "79abc" as 79. The English pages are listed by pattern, so only a season's own number opens one.
-  if (!seasonIndex || (language === "en" && !/^[1-9]\d*$/.test(seasonIndex))) {
+  // `parseInt` reads "79abc" as 79. The translated pages are listed by pattern, so only a season's own number opens one.
+  if (!seasonIndex || (language !== "ko" && !/^[1-9]\d*$/.test(seasonIndex))) {
     throw routeError(404, "raid.not_found", "총력전·대결전 정보를 찾을 수 없어요");
   }
 

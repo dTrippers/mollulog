@@ -20,4 +20,13 @@ export const messages = defineMessages({
     minigameFailed: "Couldn't load the minigame details, so the minigame tab isn't shown.",
     partialFailed: "Couldn't load some information.",
   },
+  ja: {
+    pageTitle: "イベント情報",
+    events: "イベント",
+    futures: "未来視",
+    loadFailed: "イベント情報を読み込めませんでした",
+    retry: "もう一度試す",
+    minigameFailed: "ミニゲーム情報を読み込めなかったため、ミニゲームタブを表示できませんでした",
+    partialFailed: "情報を読み込めませんでした。",
+  },
 });

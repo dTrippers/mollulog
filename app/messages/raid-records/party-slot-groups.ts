@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     empty: "Empty",
   },
+  ja: {
+    empty: "空き",
+  },
 });

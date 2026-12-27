@@ -1,0 +1,228 @@
+{
+  "quickPanel": {
+    "fullName": "{name}（{variant}）",
+    "panelLabel": "{name}のクイックビュー",
+    "profile": "生徒情報を見る（評価・統計）",
+    "removeFavorite": "お気に入りから外す",
+    "addFavorite": "お気に入りに登録",
+    "deleteRecord": "募集記録を削除",
+    "markRecruited": "募集済みにする",
+    "preparing": "情報を準備中",
+    "aiTitle": "AI募集アドバイス",
+    "aiDescription": "「募集アドバイス」で詳しい情報を確認できます",
+    "signInNote": "ログインすると、もっと詳しい情報を確認できます",
+    "favoritedCount": "{people, plural, other {{count}人が登録}}",
+    "enterResult": "募集結果の詳細を入力"
+  },
+  "studentDirectory": {
+    "unknown": "不明",
+    "none": "なし",
+    "display": {
+      "none": "なし",
+      "sortValue": "並び替えの値",
+      "school": "学園",
+      "attackType": "攻撃タイプ",
+      "defenseType": "防御タイプ",
+      "role": "クラス",
+      "tacticRole": "役割",
+      "position": "ポジション",
+      "equipment1": "装備1",
+      "equipment2": "装備2",
+      "equipment3": "装備3",
+      "initialTier": "初期★",
+      "age": "年齢",
+      "schoolYear": "学年",
+      "height": "身長",
+      "street": "市街地適性",
+      "outdoor": "屋外適性",
+      "indoor": "屋内適性"
+    },
+    "group": {
+      "none": "グループなし",
+      "school": "学園",
+      "attackType": "攻撃タイプ",
+      "defenseType": "防御タイプ",
+      "role": "クラス",
+      "position": "ポジション"
+    },
+    "sort": {
+      "release": "実装",
+      "name": "名前",
+      "initialTier": "初期★",
+      "street": "市街地適性",
+      "outdoor": "屋外適性",
+      "indoor": "屋内適性",
+      "school": "学園",
+      "club": "部活",
+      "myTier": "自分の★",
+      "myLevel": "自分のレベル",
+      "myBond": "自分の絆ランク"
+    },
+    "direction": {
+      "latest": "新しい順",
+      "oldest": "古い順",
+      "nameAscending": "昇順",
+      "nameDescending": "降順",
+      "highest": "高い順",
+      "lowest": "低い順"
+    },
+    "skillEffect": {
+      "debuff": "デバフ",
+      "crowd_control": "CC",
+      "heal": "回復",
+      "shield": "シールド",
+      "cleanse": "弱体解除",
+      "knockback": "ノックバック",
+      "self_reposition": "位置移動",
+      "summon": "召喚",
+      "obstacle": "障害物"
+    },
+    "acquisition": {
+      "regular": "恒常",
+      "limited": "限定",
+      "festival": "フェス",
+      "event_reward": "配布",
+      "archive": "アーカイブ"
+    },
+    "recruitment": {
+      "recruited": "募集済み",
+      "unrecruited": "未募集"
+    },
+    "cover": {
+      "usable": "遮蔽可",
+      "unusable": "遮蔽不可"
+    },
+    "baseCostume": {
+      "label": "基本",
+      "accessibleLabel": "基本の衣装"
+    },
+    "upcoming": "予定",
+    "upcomingRelease": "{date}実装予定",
+    "notEntered": "未入力",
+    "exclusiveWeapon": "固有武器★{stage}",
+    "myTier": "自分の★{tier}",
+    "initialTier": "初期★{tier}",
+    "tierChip": "★{tier}",
+    "terrainRank": "{terrain}適性{rank}",
+    "terrainUnknown": "{terrain}適性不明",
+    "equipmentChip": "装備{slot} {equipment}"
+  },
+  "studentThumb": {
+    "fullName": "{name}（{variant}）",
+    "details": "詳細",
+    "selected": "選択中",
+    "notSelected": "未選択",
+    "aiRecommended": "AIおすすめ"
+  },
+  "growthValueInput": {
+    "decrease": "{label}を減らす",
+    "increase": "{label}を増やす",
+    "maximize": "{label}を最大にする",
+    "max": "最大"
+  },
+  "tierStarPicker": {
+    "picker": "★を選択"
+  },
+  "tierInput": {
+    "unselected": "選択",
+    "picker": "{label}の★を選択"
+  },
+  "loadFailureState": {
+    "studentListFailed": "生徒一覧を読み込めませんでした",
+    "retry": "もう一度試す"
+  },
+  "studentSelect": {
+    "searchPlaceholder": "生徒名で検索",
+    "dialog": "生徒を選択",
+    "search": "生徒名を検索",
+    "list": "生徒",
+    "noResults": "検索結果がありません"
+  },
+  "recruitmentStudentCard": {
+    "profile": "評価・統計",
+    "favorite": "お気に入り",
+    "favoriteCount": "お気に入り{count}人"
+  },
+  "starTierLabel": {
+    "starUnit": "{tier, plural, other {つ星}}"
+  },
+  "directoryFilterPanel": {
+    "recruitment": "募集状況",
+    "unaffiliated": "所属なし",
+    "costume": "衣装名",
+    "terrain": "地形適性",
+    "weaponType": "武器種",
+    "cover": "遮蔽",
+    "skillEffect": "スキル効果",
+    "acquisition": "入手区分",
+    "equipment": "装備",
+    "signIn": "ログインで利用可能",
+    "signInDescription": "ログインで利用可能：自分の記録で並び替え・絞り込み"
+  },
+  "directoryViewerFailureNotice": {
+    "failed": "自分の記録を読み込めませんでした",
+    "retry": "もう一度試す"
+  },
+  "studentFormSwitch": {
+    "switcher": "フォームチェンジ",
+    "form": "{name}のフォーム{number}"
+  },
+  "studentStandingBackdrop": {
+    "expand": "イラストを拡大",
+    "dialogTitle": "{name}のイラスト",
+    "imageAlt": "{name}の立ち絵"
+  },
+  "studentProfileFacts": {
+    "profile": "プロフィール",
+    "club": "部活",
+    "age": "年齢",
+    "height": "身長",
+    "hobby": "趣味",
+    "unknown": "不明",
+    "outfits": "別衣装",
+    "furniture": "家具モーション",
+    "furnitureCompact": "家具",
+    "showName": "{name}の名前を表示"
+  },
+  "terrainRanks": {
+    "adaptation": "適性{rank}"
+  },
+  "studentPreparingState": {
+    "preparing": "生徒の基本情報を準備中です"
+  },
+  "recruitmentHistoryList": {
+    "title": "募集日程（グローバル版）",
+    "pickup": "ピックアップ"
+  },
+  "page": {
+    "title": "生徒一覧",
+    "documentTitle": "生徒一覧 | MolluLog",
+    "description": "ブルーアーカイブの生徒のプロフィール、スキル、ステータス、育成度別の能力値と、総力戦・大決戦の統計を確認できます。",
+    "recruitedStudents": "募集した生徒",
+    "filter": "フィルター",
+    "resultCount": "{count}人",
+    "display": "表示設定",
+    "displayShort": "表示",
+    "displayField": "表示する情報",
+    "displayFieldLabel": "生徒カードに表示する情報",
+    "group": "グループ表示",
+    "groupLabel": "生徒のグループ分け",
+    "reviews": "生徒の評価一覧",
+    "reviewsShort": "評価"
+  },
+  "directoryCardLabel": {
+    "nameUnavailable": "不明"
+  },
+  "directoryGroupHeader": {
+    "countUnit": "{count, plural, other {人}}"
+  },
+  "resultSummary": {
+    "countUnit": "{count, plural, other {人}}",
+    "remove": "{filter}を解除",
+    "reset": "リセット"
+  },
+  "directory": {
+    "empty": "条件に合う生徒がいません",
+    "list": "生徒一覧"
+  }
+}

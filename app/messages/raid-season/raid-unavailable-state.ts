@@ -12,4 +12,9 @@ export const messages = defineMessages({
     preparingType: ({ type }: { type: string | number }) => `${type} data isn't ready yet.`,
     chooseReady: "Choose a season that has data.",
   },
+  ja: {
+    preparing: "情報は準備中です",
+    preparingType: ({ type }: { type: string | number }) => `${type}の情報は準備中です`,
+    chooseReady: "情報のあるコンテンツを選んで確認してください",
+  },
 });

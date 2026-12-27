@@ -22,8 +22,8 @@ const toneClassName = (kind: GuideRateKind): Record<GuideRateTone, string> => ({
   tier1: "bg-v2-fg-tertiary/50",
 });
 
-function dotsDescription(t: (typeof messages)["ko"], groups: readonly GuideRateGroup[]): string {
-  const counts = groups.map(({ label, count }) => t.groupCount({ label, count })).join(", ");
+function dotsDescription(t: (typeof messages)["ko"], groups: readonly GuideRateGroup[], separator: string): string {
+  const counts = groups.map(({ label, count }) => t.groupCount({ label, count })).join(separator);
   return t.distribution({ pulls: GUIDE_RATE_SAMPLE_PULLS, counts });
 }
 
@@ -53,7 +53,7 @@ export function RateQuestion({ id, title }: { id: string; title: string }) {
         <SegmentedControl label={t.kindLabel} options={options} value={kind} onChange={setKind} />
         <div
           role="img"
-          aria-label={dotsDescription(t, groups)}
+          aria-label={dotsDescription(t, groups, language === "ja" ? "、" : ", ")}
           className="mt-4 grid grid-cols-[repeat(40,minmax(0,1fr))] gap-0.5 @min-[34rem]/guide:grid-cols-[repeat(50,minmax(0,1fr))] @min-[34rem]/guide:gap-[3px]"
         >
           {dots.map((dot) => (

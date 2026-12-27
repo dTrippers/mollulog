@@ -21,8 +21,8 @@ import {
   matchesResourceName,
 } from "~/routes/utils.resources._components/ResourceInventoryFilterPanel";
 import ResourceInventoryPage from "~/routes/utils.resources.inventory";
-import { getEnglishItemCatalogNames } from "~/models/item-catalog";
-import { loadEnglishResourceNaming } from "~/views/planner-names";
+import { getTranslatedItemCatalogNames } from "~/models/item-catalog";
+import { loadTranslatedResourceNaming } from "~/views/planner-names";
 import { installLayoutTestEnv } from "../components/v2/layout/layout-test-env";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
@@ -42,7 +42,7 @@ jest.mock("~/models/student", () => ({ getAllStudents: jest.fn() }));
 jest.mock("~/models/user-resource-inventory", () => ({ getUserResourceInventoryMap: jest.fn() }));
 jest.mock("~/models/item-catalog", () => ({
   ...jest.requireActual<typeof import("~/models/item-catalog")>("~/models/item-catalog"),
-  getEnglishItemCatalogNames: jest.fn(async () => ({
+  getTranslatedItemCatalogNames: jest.fn(async () => ({
     "item:4030": { name: "Beginner Tactical Training Blu-ray (Trinity)", japaneseName: "初級BD" },
     "item:150048": { name: "帽子の万能設計図", japaneseName: "帽子の万能設計図" },
   })),
@@ -62,7 +62,7 @@ function visibleText(root: HTMLElement): string {
   return [copy.textContent, ...attributes].join("\n");
 }
 
-const english = (node: ReactNode) => <SiteLanguageProvider value="en">{node}</SiteLanguageProvider>;
+const translation = (node: ReactNode) => <SiteLanguageProvider value="en">{node}</SiteLanguageProvider>;
 
 beforeEach(() => {
   installLayoutTestEnv();
@@ -134,7 +134,7 @@ describe("English planner screens", () => {
         ],
       },
     ]);
-    const { container } = render(english(<Stub initialEntries={["/utils/resources/inventory"]} />));
+    const { container } = render(translation(<Stub initialEntries={["/utils/resources/inventory"]} />));
 
     expect(await screen.findByRole("heading", { level: 1, name: "Resource Planner" })).toBeTruthy();
     expect(screen.getByLabelText("Owned quantity of Beginner Tactical Training Blu-ray (Trinity)")).toBeTruthy();
@@ -209,7 +209,7 @@ describe("English planner screens", () => {
       ],
       { initialEntries: ["/utils/growth/students"] },
     );
-    const { container } = render(english(<RouterProvider router={router} />));
+    const { container } = render(translation(<RouterProvider router={router} />));
 
     await screen.findAllByText("Aru");
     expect(visibleText(container)).not.toMatch(HANGUL);
@@ -247,7 +247,7 @@ describe("English planner screens", () => {
         ),
       },
     ]);
-    const { container } = render(english(<RouterProvider router={router} />));
+    const { container } = render(translation(<RouterProvider router={router} />));
 
     expect(screen.getByRole("heading", { name: "Recommended Stages" })).toBeTruthy();
     expect(visibleText(container)).not.toMatch(HANGUL);
@@ -286,7 +286,7 @@ describe("English planner screens", () => {
     global.fetch = jest.fn<typeof fetch>(
       async () => ({ ok: true, json: async () => ({ uid: "10001", name: "Aru", favoriteItems: [] }) }) as Response,
     );
-    const { container } = render(english(<RouterProvider router={router} />));
+    const { container } = render(translation(<RouterProvider router={router} />));
 
     await screen.findByRole("region", { name: "Relationship Rank" });
     expect(visibleText(container)).not.toMatch(HANGUL);
@@ -308,7 +308,7 @@ describe("English planner screens", () => {
   });
 
   it("marks a Japanese name carried as English, and keeps the Korean name for search only", async () => {
-    const naming = await loadEnglishResourceNaming({} as Env, () => {});
+    const naming = await loadTranslatedResourceNaming({} as Env, "en", () => {});
 
     expect(naming({ uid: "4030", type: "item", name: "트리니티 기초 기술 노트" })).toEqual({
       name: "Beginner Tactical Training Blu-ray (Trinity)",
@@ -327,9 +327,9 @@ describe("English planner screens", () => {
 
   it("reports a failed name read and shows no Korean in its place", async () => {
     const failure = new Error("unavailable");
-    jest.mocked(getEnglishItemCatalogNames).mockRejectedValueOnce(failure);
+    jest.mocked(getTranslatedItemCatalogNames).mockRejectedValueOnce(failure);
     const onError = jest.fn();
-    const naming = await loadEnglishResourceNaming({} as Env, onError);
+    const naming = await loadTranslatedResourceNaming({} as Env, "en", onError);
 
     expect(onError).toHaveBeenCalledWith(failure);
     expect(naming({ uid: "4030", type: "item", name: "트리니티 기초 기술 노트" }).name).toBe("Name unavailable");

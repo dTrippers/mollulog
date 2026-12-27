@@ -14,4 +14,10 @@ export const messages = defineMessages({
     searchLabel: "Search by name",
     searchPlaceholder: "Event name",
   },
+  ja: {
+    onlyUpcoming: "今後のイベントのみ",
+    searchHeading: "名前で探す",
+    searchLabel: "名前で探す",
+    searchPlaceholder: "イベント名",
+  },
 });

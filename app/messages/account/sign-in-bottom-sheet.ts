@@ -24,4 +24,15 @@ export const messages = defineMessages({
     passkeyUnavailable: "This browser doesn't support passkeys. Please sign in another way.",
     passkeyFailed: "Passkey sign-in failed. Please sign in another way.",
   },
+  ja: {
+    title: "ログイン",
+    close: "ログイン画面を閉じる",
+    google: "Googleアカウントでログイン",
+    discord: "Discordアカウントでログイン",
+    github: "GitHubアカウントでログイン",
+    passkey: "パスキーでログイン",
+    description: "ログインして、生徒の情報や未来視の計画を管理しましょう。",
+    passkeyUnavailable: "このブラウザではパスキーを使用できません。別の方法でログインしてください。",
+    passkeyFailed: "パスキーの確認に失敗しました。別の方法でログインしてください。",
+  },
 });

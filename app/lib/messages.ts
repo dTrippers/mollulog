@@ -39,9 +39,14 @@ type SameKeys<Korean> = {
  * TypeScript refuses a missing key, an extra key, and a function whose parameters differ between the languages. Write
  * text with a value or a plural in it as a function.
  */
-export function defineMessages<const Korean extends MessageTree, const English extends MessageTree>(messages: {
+export function defineMessages<
+  const Korean extends MessageTree,
+  const English extends MessageTree,
+  const Japanese extends MessageTree,
+>(messages: {
   ko: Korean;
   en: English & SameKeys<Korean> & MatchingMessages<Korean, English>;
+  ja: Japanese & SameKeys<Korean> & MatchingMessages<Korean, Japanese>;
 }): Record<SiteLanguage, MessagesOf<Korean>> {
   return messages as unknown as Record<SiteLanguage, MessagesOf<Korean>>;
 }

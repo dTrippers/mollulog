@@ -2,7 +2,7 @@ import { CalendarDaysIcon, PlayCircleIcon, PlayIcon, TvIcon } from "@heroicons/r
 import type { ReactNode } from "react";
 import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { defenseTypeColor } from "~/locales/ko";

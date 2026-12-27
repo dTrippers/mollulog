@@ -7,7 +7,7 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { nowUtcIso } from "~/lib/date-time";
 import { getLogger } from "~/lib/observability.server";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { parseSiteAddress } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type TranslatedLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { messages as favoriteMessages } from "~/messages/profile/favorite";
 import { type ContentCommentWithSensei, getContentsComments } from "~/models/content.server";
@@ -23,7 +23,7 @@ import {
   KOREAN_FAVORITE_NAMING,
   selectFavoriteEventContents,
 } from "./$username.futures._components/favorite-events";
-import { loadEnglishFavoriteNaming } from "./$username.futures._components/favorite-naming.server";
+import { loadTranslatedFavoriteNaming } from "./$username.futures._components/favorite-naming.server";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
 export const meta: MetaFunction = ({ params, location, matches }) => {
@@ -66,14 +66,14 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
     const hideRecruitmentOpinions = await getHideRecruitmentOpinions(env, currentUser, { ctx });
     return getContentsComments(env, contentUids, currentUser?.id, { hideRecruitmentOpinions, ctx });
   };
-  const loadNaming = () =>
-    loadEnglishFavoriteNaming(
-      env,
+  const loadNaming = (language: TranslatedLanguage) =>
+    loadTranslatedFavoriteNaming(
+      env, language,
       selected.map(({ content }) => content),
-      (error) => logger.error("Favorite students English names failed to load", error),
+      (error) => logger.error("Favorite students translated names failed to load", error),
     );
   const [naming, skillItemsByUid, opinionsByContent] = await Promise.all([
-    language === "en" ? loadNaming() : KOREAN_FAVORITE_NAMING,
+    isTranslatedLanguage(language) ? loadNaming(language) : KOREAN_FAVORITE_NAMING,
     getStudentSkillItemsBatch(env, studentUids),
     contentUids.length === 0
       ? Promise.resolve<Record<string, ContentCommentWithSensei[]>>({})

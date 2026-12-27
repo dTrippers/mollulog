@@ -8,19 +8,19 @@ import {
 import { getStudentPersonalRecord, type StudentDirectoryPersonalState } from "~/domain/student-directory";
 import { compareInstantAsc, type UtcIsoString } from "~/lib/date-time";
 import type { GameText } from "~/lib/game-text";
-import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, isTranslatedLanguage, type SiteLanguage } from "~/lib/site-language";
 
 export type { GroupStoryListItem, GroupStoryStudent, MiniStoryListItem } from "~/domain/story";
 
 import {
   type ClubStudent,
   getClubStudents,
-  getEnglishGroupStories,
-  getEnglishMiniStories,
+  getTranslatedGroupStories,
+  getTranslatedMiniStories,
   getGroupStories,
   getMiniStories,
 } from "~/models/side-story";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
 import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { loadStudentDirectoryPersonalState } from "~/views/student-directory";
 
@@ -34,7 +34,7 @@ export async function getMiniStoryList(
   { ctx, language = DEFAULT_SITE_LANGUAGE }: { ctx?: ExecutionContext; language?: SiteLanguage } = {},
 ): Promise<MiniStoryListItem[]> {
   const [stories, rows] = await Promise.all([
-    language === "en" ? getEnglishMiniStories(env) : getMiniStories(env),
+    isTranslatedLanguage(language) ? getTranslatedMiniStories(env, language) : getMiniStories(env),
     getTimelineContentsByContentTypes(env, ["mini_story"], {}, { ctx }),
   ]);
   const rowStartByStory = new Map<string, UtcIsoString>();
@@ -89,14 +89,14 @@ export async function getGroupStoryList(
   sources: GroupStoryListSources = defaultGroupStorySources,
   language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
 ): Promise<GroupStoryList> {
-  const [stories, clubStudents, englishNames] = await Promise.all([
-    language === "en" ? getEnglishGroupStories(env) : sources.getGroupStories(env),
+  const [stories, clubStudents, translatedNames] = await Promise.all([
+    isTranslatedLanguage(language) ? getTranslatedGroupStories(env, language) : sources.getGroupStories(env),
     sources.getClubStudents(env),
-    language === "en" ? getEnglishStudentNamesByUid(env) : null,
+    isTranslatedLanguage(language) ? getTranslatedStudentNamesByUid(env, language) : null,
   ]);
   // A student the English directory does not have is shown as unnamed, never by the Korean name.
   const nameOf = (student: ClubStudent): GameText | null =>
-    englishNames ? (englishNames.get(student.uid) ?? null) : student.name;
+    translatedNames ? (translatedNames.get(student.uid) ?? null) : student.name;
   const releasedByClub = new Map<string, ClubStudent[]>();
   for (const student of clubStudents) {
     if (!student.releasedGl) continue;

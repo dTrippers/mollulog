@@ -47,16 +47,27 @@ function requestLanguage(request: Request): SiteLanguage {
   return parseSiteAddress(new URL(request.url).pathname).language;
 }
 
-// The reasons a save is refused carry Korean messages, so the English page says its own for each kind.
+const refusedSaveTexts = {
+  en: {
+    connectFirst: "Connect Discord before saving notification settings.",
+    leadTime: "Choose a notification time from 1 to 24 hours before.",
+  },
+  ja: {
+    connectFirst: "通知設定を保存するには、先にDiscordを連携してください。",
+    leadTime: "通知のタイミングは1時間前から24時間前までの間で選択できます。",
+  },
+} as const;
+
+// The reasons a save is refused carry Korean messages, so a translated page says its own for each kind.
 function refusedSaveMessage(
   error: DiscordSettingsUnavailableError | DiscordNotificationValidationError,
   language: SiteLanguage,
 ): string {
   if (language === "ko") return error.message;
-  if (error instanceof DiscordSettingsUnavailableError) return "Connect Discord before saving notification settings.";
+  if (error instanceof DiscordSettingsUnavailableError) return refusedSaveTexts[language].connectFirst;
   return error.message === "알림 시점은 1시간 전부터 24시간 전까지 선택할 수 있어요."
-    ? "Choose a notification time from 1 to 24 hours before."
-    : messages.en.saveFailed;
+    ? refusedSaveTexts[language].leadTime
+    : messages[language].saveFailed;
 }
 
 // The signed-in person's notification settings.

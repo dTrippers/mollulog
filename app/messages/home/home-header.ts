@@ -14,4 +14,10 @@ export const messages = defineMessages({
     leftTitle: "Your account has been deleted",
     leftBody: "Thank you for using MolluLog. You're welcome back anytime!",
   },
+  ja: {
+    title: "開催中のコンテンツ",
+    schedule: "全日程（未来視）",
+    leftTitle: "退会が完了しました",
+    leftBody: "これまでご利用いただきありがとうございました。またいつでもお越しください！",
+  },
 });

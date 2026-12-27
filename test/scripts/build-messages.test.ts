@@ -11,9 +11,10 @@ const directories: string[] = [];
 
 type Sections = Record<string, unknown>;
 
+// The Japanese texts repeat the English ones, so a refused English text is reported once for each.
 function project(ko: Sections, en: Sections, directory = mkdtempSync(join(tmpdir(), "mollulog-messages-"))) {
   if (!directories.includes(directory)) directories.push(directory);
-  for (const [language, sections] of Object.entries({ ko, en })) {
+  for (const [language, sections] of Object.entries({ ko, en, ja: en })) {
     mkdirSync(join(directory, "messages", language), { recursive: true });
     writeFileSync(join(directory, "messages", language, "screen.json"), JSON.stringify(sections));
   }
@@ -31,7 +32,9 @@ function read(directory: string, section = "page") {
   const source = readFileSync(join(directory, "app/messages/screen", `${section}.ts`), "utf8");
   const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.CommonJS } });
   const helpers = { withDirectionParticle, withObjectParticle, withTopicParticle, formatNumber, pluralForm };
-  const module = { exports: {} as { messages: Record<"ko" | "en", Record<string, (values: object) => string>> } };
+  const module = {
+    exports: {} as { messages: Record<"ko" | "en" | "ja", Record<string, (values: object) => string>> },
+  };
   new Function("exports", "require", outputText)(module.exports, () => ({
     ...helpers,
     defineMessages: (messages: unknown) => messages,
@@ -64,7 +67,8 @@ describe("build-messages", () => {
       },
     );
     expect(build(directory).stderr).toBe("");
-    const { ko, en } = read(directory, "my-page");
+    const { ko, en, ja } = read(directory, "my-page");
+    expect([ja.title, ja.total({ total: 1200 })]).toEqual([en.title, "1,200 in total"]);
     expect([ko.title, en.title]).toEqual(["It's `여기`", "It's\nhere"]);
     expect([ko.days({ days: 1 }), en.days({ days: 1 }), en.days({ days: 1200 })]).toEqual([
       "1일 남음",

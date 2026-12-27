@@ -24,7 +24,7 @@ import {
   withoutImpliedReadScopes,
 } from "~/domain/mollulog-api-spec";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { isKoreanLanguageTag, localizedPath, parseSiteAddress } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, isTranslatedLanguage, localizedPath, openSiteLanguages, parseSiteAddress, type SiteLanguage, siteLanguageOfTag } from "~/lib/site-language";
 import { getApiScopeText } from "~/locales/api-scope-messages";
 import { messages } from "~/messages/developers/oauth-consent";
 import {
@@ -279,18 +279,21 @@ function invalidRequest(reason: InvalidReason) {
  * An application opens one address for everyone, so this page finds the reader's language itself: the one they chose for
  * the site, else the first one of their browser.
  */
-async function prefersEnglish(env: Env, request: Request): Promise<boolean> {
+async function readerLanguage(env: Env, request: Request): Promise<SiteLanguage> {
   const { siteLanguage } = await getPreference(env, request);
-  if (siteLanguage) return siteLanguage === "en";
+  if (siteLanguage && openSiteLanguages().includes(siteLanguage)) return siteLanguage;
   const [browserLanguage] = (request.headers.get("Accept-Language") ?? "").split(",");
-  return /^[a-z]/i.test(browserLanguage) && !isKoreanLanguageTag(browserLanguage);
+  return /^[a-z]/i.test(browserLanguage) ? siteLanguageOfTag(browserLanguage) : DEFAULT_SITE_LANGUAGE;
 }
 
 export async function loader({ context, request }: LoaderFunctionArgs) {
   const { env, ctx } = context.cloudflare;
   const url = new URL(request.url);
-  if (parseSiteAddress(url.pathname).language === "ko" && (await prefersEnglish(env, request))) {
-    return redirectDocument(localizedPath(`${url.pathname}${url.search}`, "en"), { headers: oauthHeaders });
+  if (parseSiteAddress(url.pathname).language === DEFAULT_SITE_LANGUAGE) {
+    const language = await readerLanguage(env, request);
+    if (isTranslatedLanguage(language)) {
+      return redirectDocument(localizedPath(`${url.pathname}${url.search}`, language), { headers: oauthHeaders });
+    }
   }
 
   const parameters = readOAuthParameters(url.searchParams);

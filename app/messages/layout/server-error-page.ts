@@ -20,4 +20,13 @@ export const messages = defineMessages({
       after: " and we'll look into it.",
     },
   },
+  ja: {
+    home: "トップページへ",
+    reload: "再読み込み",
+    contact: {
+      before: "",
+      link: "お問い合わせメール",
+      after: "で状況をお知らせいただければ、早めに解決できます。",
+    },
+  },
 });

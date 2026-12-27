@@ -31,4 +31,18 @@ export const messages = defineMessages({
     loading: "Loading notifications",
     unread: "Unread",
   },
+  ja: {
+    title: "通知",
+    settings: "通知設定",
+    loadFailed: "通知を読み込めませんでした",
+    readFailed: "既読にできませんでした",
+    openLabel: ({ unreadCount }: { unreadCount: string | number }) => `通知（未読${unreadCount}件）を開く`,
+    closeLabel: ({ unreadCount }: { unreadCount: string | number }) => `通知（未読${unreadCount}件）を閉じる`,
+    retry: "もう一度試す",
+    empty: "通知はありません",
+    list: "最近の通知",
+    loadedCount: ({ count }: { count: number }) => `最近の通知を${count}件読み込みました`,
+    loading: "通知を読み込み中",
+    unread: "未読",
+  },
 });

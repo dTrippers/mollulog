@@ -1,0 +1,35 @@
+{
+  "raidScore": {
+    "clearTimeOutOfRange": "クリアタイムは0〜60分の範囲で入力してください",
+    "difficultyNotHeld": "選択したボスは、この難易度がまだ開催されていません",
+    "invalidScore": "無効なスコアです"
+  },
+  "calculatorParts": {
+    "conditions": "換算条件",
+    "conditionsDescription": "計算に使う値を入力してください"
+  },
+  "scoreToTimeCalculator": {
+    "boss": "対象ボス",
+    "score": "スコア",
+    "scorePlaceholder": "スコアを入力してください",
+    "result": "計算結果",
+    "unknownError": "不明なエラーが発生しました"
+  },
+  "timeToScoreCalculator": {
+    "boss": "対象ボス",
+    "difficulty": "難易度",
+    "chooseDifficulty": "難易度を選択してください",
+    "clearTime": "クリアタイム",
+    "clearTimePlaceholder": "例）01:39.000",
+    "calculatedScore": "計算されたスコア",
+    "unknownError": "不明なエラーが発生しました"
+  },
+  "page": {
+    "title": "総力戦スコア計算機",
+    "documentTitle": "総力戦・大決戦スコア計算機",
+    "description": "総力戦・大決戦のタイムとスコアを相互に換算できます",
+    "metaDescription": "ブルーアーカイブの総力戦・大決戦のタイムとスコアを相互に換算できます",
+    "timeToScore": "タイム → スコア",
+    "scoreToTime": "スコア → タイム"
+  }
+}

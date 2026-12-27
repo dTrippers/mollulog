@@ -10,4 +10,8 @@ export const messages = defineMessages({
     regular: "Recruitment Charge",
     limited: "Unique Recruitment Charge",
   },
+  ja: {
+    regular: "呼び出しチャージ",
+    limited: "限定・呼び出しチャージ",
+  },
 });

@@ -10,4 +10,8 @@ export const messages = defineMessages({
     unknownBoss: "Unknown boss",
     forecast: "Est.",
   },
+  ja: {
+    unknownBoss: "ボス情報なし",
+    forecast: "予想",
+  },
 });

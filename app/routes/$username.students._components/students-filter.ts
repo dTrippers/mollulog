@@ -106,7 +106,7 @@ export function applyStudentsFilter<T extends FilterableStudent>(
       if (state.positions.length && !state.positions.includes(student.position)) return false;
       if (state.tacticRoles.length && !state.tacticRoles.includes(student.tacticRole)) return false;
       // The English page finds a student by the English and Japanese names and by what the Korean page's search finds.
-      if (state.search && language === "en" && !matchesStudentName(student, state.search)) return false;
+      if (state.search && language !== "ko" && !matchesStudentName(student, state.search)) return false;
       if (state.search && language === "ko" && hangul.search(student.name, state.search) < 0) return false;
       return true;
     })

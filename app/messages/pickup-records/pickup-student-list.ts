@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     showMore: ({ count }: { count: string | number }) => `Show ${count} more`,
   },
+  ja: {
+    showMore: ({ count }: { count: string | number }) => `ほか${count}人を表示`,
+  },
 });

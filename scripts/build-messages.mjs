@@ -6,7 +6,7 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 import { parse as parseMessage, TYPE } from "@formatjs/icu-messageformat-parser";
 
-const LANGUAGES = ["ko", "en"];
+const LANGUAGES = ["ko", "en", "ja"];
 const [SOURCE] = LANGUAGES;
 
 /** Korean particles that follow a parameter: the form depends on the last letter of the value. */

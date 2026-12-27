@@ -13,8 +13,8 @@ jest.mock("~/models/event-content", () => ({
 }));
 jest.mock("~/models/event-shop-state", () => ({ getEventShopStates: mockGetEventShopStates }));
 jest.mock("~/models/recruited-student", () => ({ getRecruitedStudents: mockGetRecruitedStudents }));
-const mockEnglishResourceNames = jest.fn<() => Promise<Map<string, string>>>();
-jest.mock("~/models/english-event-shop-names", () => ({ getEnglishEventShopResourceNames: mockEnglishResourceNames }));
+const mockTranslatedResourceNames = jest.fn<() => Promise<Map<string, string>>>();
+jest.mock("~/models/event-shop-names", () => ({ getTranslatedEventShopResourceNames: mockTranslatedResourceNames }));
 jest.mock("~/models/timeline-dates.server", () => ({
   getTimelineContent: async () => ({ contentType: "event", contentUid: "1", name: "이벤트" }),
 }));
@@ -241,7 +241,7 @@ describe("planner event shop state batch lookup", () => {
       return result.states[0].displayCatalog;
     };
 
-    mockEnglishResourceNames.mockResolvedValue(new Map([["item-1", "Shop Item"]]));
+    mockTranslatedResourceNames.mockResolvedValue(new Map([["item-1", "Shop Item"]]));
     const named = await read();
     expect(named).toMatchObject({
       shopItemNamesByUid: { "shop-item-1": "Shop Item" },
@@ -251,7 +251,7 @@ describe("planner event shop state batch lookup", () => {
     });
     expect(named).not.toHaveProperty("namesUnavailable");
 
-    mockEnglishResourceNames.mockRejectedValue(new Error("failed"));
+    mockTranslatedResourceNames.mockRejectedValue(new Error("failed"));
     expect(await read()).toMatchObject({ namesUnavailable: true, bonusResourceUids: ["bonus-currency-1"] });
     expect(mockLogError).toHaveBeenCalledTimes(1);
   });

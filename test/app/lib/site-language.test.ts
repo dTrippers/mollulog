@@ -1,13 +1,14 @@
 import { describe, expect, it } from "@jest/globals";
 import {
-  ENGLISH_SITE_PATHS,
   isSitePathReady,
   localizedPath,
   localizeSiteLinks,
   parseSiteAddress,
   shareableAddress,
   siteBasename,
+  siteLanguageOfTag,
   siteLanguagesOf,
+  TRANSLATED_SITE_PATHS,
 } from "~/lib/site-language";
 
 describe("site language of an address", () => {
@@ -20,11 +21,14 @@ describe("site language of an address", () => {
     ["/en/students/10000", "en", "/students/10000"],
     ["/en/students.data", "en", "/students.data"],
     // Only the whole first segment is the language.
-    ["/english", "ko", "/english"],
+    ["/translation", "ko", "/translation"],
     ["/en.data", "ko", "/en.data"],
     ["/EN/students", "ko", "/EN/students"],
     ["/students/en", "ko", "/students/en"],
     ["/@en", "ko", "/@en"],
+    ["/ja", "ja", "/"],
+    ["/ja/students/10000", "ja", "/students/10000"],
+    ["/japan", "ko", "/japan"],
   ] as const)("reads %s as %s %s", (pathname, language, sitePath) => {
     expect(parseSiteAddress(pathname)).toEqual({ language, sitePath });
   });
@@ -38,20 +42,22 @@ describe("site language of an address", () => {
     expect(localizedPath("/?account=left", "en")).toBe("/en?account=left");
     expect(siteBasename("ko")).toBe("/");
     expect(siteBasename("en")).toBe("/en");
+    expect(localizedPath("/", "ja")).toBe("/ja");
+    expect(localizedPath("/students?sort=name", "ja")).toBe("/ja/students?sort=name");
   });
 
   it("reads back every address it writes", () => {
     for (const sitePath of ["/", "/students", "/raids/total-assault/80"]) {
-      for (const language of ["ko", "en"] as const) {
+      for (const language of ["ko", "en", "ja"] as const) {
         expect(parseSiteAddress(localizedPath(sitePath, language))).toEqual({ language, sitePath });
       }
     }
   });
 });
 
-describe("screens that exist in English", () => {
+describe("screens that are translated", () => {
   it("lists the screens translated so far", () => {
-    expect(ENGLISH_SITE_PATHS).toEqual([
+    expect(TRANSLATED_SITE_PATHS).toEqual([
       "/students",
       "/utils/raidscore",
       "/more",
@@ -185,8 +191,8 @@ describe("screens that exist in English", () => {
     expect(isSitePathReady("/students/gradings", "en")).toBe(false);
     expect(isSitePathReady("/", "en")).toBe(true);
     expect(isSitePathReady("/community", "en")).toBe(false);
-    expect(siteLanguagesOf("/students")).toEqual(["ko", "en"]);
-    expect(siteLanguagesOf("/students/10000")).toEqual(["ko", "en"]);
+    expect(siteLanguagesOf("/students")).toEqual(["ko", "en", "ja"]);
+    expect(siteLanguagesOf("/students/10000")).toEqual(["ko", "en", "ja"]);
     expect(siteLanguagesOf("/students/gradings")).toEqual(["ko"]);
   });
 
@@ -216,6 +222,18 @@ describe("screens that exist in English", () => {
   it("has every screen in Korean", () => {
     expect(isSitePathReady("/timelines", "ko")).toBe(true);
     expect(isSitePathReady("/", "ko")).toBe(true);
+  });
+});
+
+describe("the language of a browser", () => {
+  it.each([
+    ["ko-KR", "ko"],
+    ["ja", "ja"],
+    ["ja-JP", "ja"],
+    ["en-GB", "en"],
+    ["zh-TW", "en"],
+  ] as const)("reads %s as %s", (tag, language) => {
+    expect(siteLanguageOfTag(tag)).toBe(language);
   });
 });
 
@@ -256,6 +274,11 @@ describe("links of stored content", () => {
     "mailto:a@example.com",
   ])("leaves %s alone", (href) => {
     expect(localizeSiteLinks(link(href), "en")).toBe(link(href));
+  });
+
+  it("moves a link to the Japanese site", () => {
+    expect(localizeSiteLinks(link("/raids"), "ja")).toBe(link("/ja/raids"));
+    expect(localizeSiteLinks(link("/ja/raids"), "en")).toBe(link("/ja/raids"));
   });
 
   it("changes links only", () => {

@@ -27,4 +27,16 @@ export const messages = defineMessages({
     intro: "The average number of students from 1,000 pulls. Fest Recruitment doubles the ★3 rate, but the rate for a single Pick-Up student is the same.",
     assumptions: "Based on a ★3 Pick-Up student. Recruitment Charge and the ★2-or-higher guarantee of a 10-pull are not included.",
   },
+  ja: {
+    kinds: {
+      pickup: "ピックアップ・限定ピックアップ",
+      fes: "フェス",
+    },
+    kindLabel: "募集の種類",
+    distribution: ({ counts, pulls }: { counts: string | number; pulls: number }) => `募集${formatNumber(pulls)}回の結果の内訳：${counts}`,
+    groupCount: ({ count, label }: { count: number; label: string | number }) => `${label}：${formatNumber(count)}人`,
+    studentCount: ({ count }: { count: number }) => `${formatNumber(count)}人`,
+    intro: "1,000回募集したときに出る生徒数の平均です。フェス募集は★3の確率が2倍ですが、ピックアップ生徒1人の確率は同じです。",
+    assumptions: "★3のピックアップ生徒を基準とし、呼び出しチャージと10回募集の★2以上確定は含まない数値です。",
+  },
 });

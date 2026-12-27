@@ -138,19 +138,13 @@ export function RaidSeasonMeta({
 }
 
 export function rankStatusLabel(status: RaidRecordRankStatus, language: SiteLanguage): string {
-  return (language === "ko" ? RANK_STATUS_LABEL : ENGLISH_RANK_STATUS_LABEL)[status];
+  return RANK_STATUS_LABELS[language][status];
 }
 
-const RANK_STATUS_LABEL: Record<RaidRecordRankStatus, string> = {
-  provisional: "잠정",
-  confirmed: "확정",
-  missing: "순위 미입력",
-};
-
-const ENGLISH_RANK_STATUS_LABEL: Record<RaidRecordRankStatus, string> = {
-  provisional: "Provisional",
-  confirmed: "Confirmed",
-  missing: "No rank",
+const RANK_STATUS_LABELS: Record<SiteLanguage, Record<RaidRecordRankStatus, string>> = {
+  ko: { provisional: "잠정", confirmed: "확정", missing: "순위 미입력" },
+  en: { provisional: "Provisional", confirmed: "Confirmed", missing: "No rank" },
+  ja: { provisional: "暫定", confirmed: "確定", missing: "順位未入力" },
 };
 
 export function RankStatusPill({ status, className }: { status: RaidRecordRankStatus; className?: string }) {
@@ -173,6 +167,7 @@ export function RankStatusPill({ status, className }: { status: RaidRecordRankSt
 export const RAID_RANK_TIER_LABEL: Record<SiteLanguage, Record<RaidRankTier, string>> = {
   ko: { platinum: "플래티넘", gold: "골드", silver: "실버", bronze: "브론즈" },
   en: { platinum: "Platinum", gold: "Gold", silver: "Silver", bronze: "Bronze" },
+  ja: { platinum: "プラチナ", gold: "ゴールド", silver: "シルバー", bronze: "ブロンズ" },
 };
 
 // The in-game badge of the reward tier the rank falls in, shown beside the rank. Nothing for a rank without a tier.

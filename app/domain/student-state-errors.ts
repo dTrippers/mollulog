@@ -6,9 +6,11 @@ export const STUDENT_STATE_STALE_MESSAGE =
 
 /** What a screen says about a stale save in its language. */
 export function staleStudentStateMessage(language: SiteLanguage): string {
-  return language === "en"
-    ? "This page is out of date, so nothing was saved. Reload and enter your changes again."
-    : STUDENT_STATE_STALE_MESSAGE;
+  return {
+    ko: STUDENT_STATE_STALE_MESSAGE,
+    en: "This page is out of date, so nothing was saved. Reload and enter your changes again.",
+    ja: "ページが最新の状態ではないため、保存できませんでした。再読み込みしてからもう一度入力してください。",
+  }[language];
 }
 
 export class StaleStudentStateRequestError extends Error {

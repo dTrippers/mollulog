@@ -43,7 +43,7 @@ const SKELETON_BARS = Array.from({ length: 24 }, (_, index) => ({
 }));
 const MOUSE_DRAG_PX = 4;
 const TOUCH_DRAG_PX = 8;
-const numberFormats = { ko: new Intl.NumberFormat("ko-KR"), en: new Intl.NumberFormat("en-US") };
+const numberFormats = { ko: new Intl.NumberFormat("ko-KR"), en: new Intl.NumberFormat("en-US"), ja: new Intl.NumberFormat("ja-JP") };
 
 export function RaidScoreHistogramBars({
   layerKey,

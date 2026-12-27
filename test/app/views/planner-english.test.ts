@@ -14,8 +14,8 @@ import { loadPlannerNamer } from "~/views/planner-namer";
 
 const mockEveryNamer = jest.fn<(onSourceError: (error: unknown) => void) => Promise<unknown>>();
 const mockStudents = jest.fn<() => Promise<unknown>>();
-jest.mock("~/models/english-content-namer", () => ({
-  createEnglishNameReader: () => ({ everyNamer: mockEveryNamer, students: mockStudents }),
+jest.mock("~/models/content-namer", () => ({
+  createNameReader: () => ({ everyNamer: mockEveryNamer, students: mockStudents }),
 }));
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 

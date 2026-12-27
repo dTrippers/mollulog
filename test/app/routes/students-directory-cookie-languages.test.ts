@@ -19,6 +19,7 @@ function directory(...names: StudentDirectoryStudent["name"][]): StudentDirector
 const students: Record<SiteLanguage, StudentDirectoryStudent[]> = {
   ko: directory("히나", "히나(수영복)", "코코나(온천)"),
   en: directory("Hina", "Hina (Swimsuit)", { value: "ココナ（温泉）", language: "ja" }),
+  ja: directory("ヒナ", "ヒナ（水着）", "ココナ（温泉）"),
 };
 
 const read = (language: SiteLanguage) =>
@@ -26,7 +27,7 @@ const read = (language: SiteLanguage) =>
 const change = (language: SiteLanguage, state: Partial<ReturnType<typeof read>>) =>
   writeStudentDirectoryFilterStateCookie(COOKIE, { ...read(language), ...state }, students[language], language);
 
-describe("the outfit filter of the two student directories", () => {
+describe("the outfit filter of the student directories", () => {
   beforeEach(() => {
     // biome-ignore lint/suspicious/noDocumentCookie: the test starts without the cookie
     document.cookie = `${COOKIE}=; Max-Age=0; Path=/`;
@@ -41,6 +42,10 @@ describe("the outfit filter of the two student directories", () => {
     change("en", { costumes: ["Swimsuit", "温泉"] });
     change("ko", { groupBy: "school" });
     expect(read("en")).toMatchObject({ costumes: ["Swimsuit", "温泉"], groupBy: "school" });
+
+    change("ja", { costumes: ["水着"] });
+    expect(read("ja").costumes).toEqual(["水着"]);
+    expect(read("ko").costumes).toEqual(["수영복"]);
 
     change("ko", { costumes: [] });
     expect(read("ko").costumes).toEqual([]);

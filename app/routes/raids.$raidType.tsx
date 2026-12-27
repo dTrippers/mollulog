@@ -44,6 +44,7 @@ export default function RaidTypeLayout() {
 const errorBoundaries = {
   ko: createPageErrorBoundary(errorPage.ko),
   en: createPageErrorBoundary(errorPage.en),
+  ja: createPageErrorBoundary(errorPage.ja),
 };
 
 export function ErrorBoundary() {

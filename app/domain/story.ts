@@ -79,6 +79,7 @@ export function formatEpisodeRange(
 ): string | null {
   if (start === null || end === null) return null;
   if (language === "en") return start === end ? `Ep. ${start}` : `Ep. ${start}–${end}`;
+  if (language === "ja") return start === end ? `第${start}話` : `第${start}〜${end}話`;
   return start === end ? `${start}화` : `${start}~${end}화`;
 }
 
@@ -122,7 +123,11 @@ export function formatMainStoryChapterTitle(
   chapter: Pick<MainStoryChapter<GameText | null>, "chapterNumber" | "name">,
   language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
 ): StoryTitle {
-  const number = language === "en" ? `Chapter ${chapter.chapterNumber}` : `제${chapter.chapterNumber}장`;
+  const number = {
+    ko: `제${chapter.chapterNumber}장`,
+    en: `Chapter ${chapter.chapterNumber}`,
+    ja: `第${chapter.chapterNumber}章`,
+  }[language];
   return composeStoryTitle(number, chapter.name);
 }
 

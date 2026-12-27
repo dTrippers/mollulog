@@ -14,7 +14,7 @@ import { formatInstant, isInstantAfter, nowUtcIso } from "~/lib/date-time";
 import { futuresRevealedSpoilerKey, parseRevealedSpoilerContentUids } from "~/lib/future-spoilers";
 import { cn } from "~/lib/utils";
 import { messages } from "~/messages/event-shop/event-shop-picker";
-import type { EventPickerEvent } from "~/views/event-detail-english";
+import type { EventPickerEvent } from "~/views/event-detail-translation";
 import { Pill } from "./shop-ui";
 
 type EventStatus = "upcoming" | "ongoing" | "ended";

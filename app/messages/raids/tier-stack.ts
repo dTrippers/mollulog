@@ -12,4 +12,9 @@ export const messages = defineMessages({
     myGrowth: "My Growth",
     myGrowthMark: "My growth",
   },
+  ja: {
+    weapon: "固有武器",
+    myGrowth: "自分の育成度",
+    myGrowthMark: "自分の育成度",
+  },
 });

@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     legend: "Plan mark legend",
   },
+  ja: {
+    legend: "計画マークの凡例",
+  },
 });

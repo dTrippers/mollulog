@@ -11,11 +11,11 @@ import { aggregateGrowthResourceRequirements } from "~/domain/growth-resource";
 import type { GameText } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
-import { parseSiteAddress } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { messages } from "~/messages/resource-planner/farming";
-import { getCampaignFarmingStages, getEnglishCampaignStageNames } from "~/models/stage";
+import { getCampaignFarmingStages, getTranslatedCampaignStageNames } from "~/models/stage";
 import { getUserResourceInventoryMap } from "~/models/user-resource-inventory";
-import { loadEnglishResourceNaming, type PlannerName } from "~/views/planner-names";
+import { loadTranslatedResourceNaming, type PlannerName } from "~/views/planner-names";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import FarmingRecommendationPanel from "./utils.growth.farming._components/FarmingRecommendationPanel";
 import type { ResourcePlannerOutletContext } from "./utils.resources";
@@ -42,20 +42,20 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   ]);
 
   const { language } = parseSiteAddress(new URL(request.url).pathname);
-  if (language !== "en") return { ownedQuantities, stages };
+  if (!isTranslatedLanguage(language)) return { ownedQuantities, stages };
 
   const logger = getLogger(env, context.cloudflare.ctx, { route: "utils.resources.farming.loader" });
   let namesUnavailable = false;
   const onError = (error: unknown) => {
     namesUnavailable = true;
-    logger.error("Failed to load English farming names", error);
+    logger.error("Failed to load translated farming names", error);
   };
   const [stageNames, naming] = await Promise.all([
-    getEnglishCampaignStageNames(env).catch((error): Record<string, GameText | null> => {
+    getTranslatedCampaignStageNames(env, language).catch((error): Record<string, GameText | null> => {
       onError(error);
       return {};
     }),
-    loadEnglishResourceNaming(env, onError),
+    loadTranslatedResourceNaming(env, language, onError),
   ]);
   const equipmentNames: Record<string, Omit<PlannerName, "searchNames">> = Object.fromEntries(
     stages
@@ -66,11 +66,11 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
       }),
   );
 
-  return { ownedQuantities, stages, english: { stageNames, equipmentNames, namesUnavailable } };
+  return { ownedQuantities, stages, translation: { stageNames, equipmentNames, namesUnavailable } };
 };
 
 export default function ResourceFarmingPage() {
-  const { ownedQuantities, stages, english } = useLoaderData<typeof loader>();
+  const { ownedQuantities, stages, translation } = useLoaderData<typeof loader>();
   const language = useSiteLanguage();
   const t = messages[language];
   const { farmingStageFilter, managedStudents, setFarmingSettings } =
@@ -111,7 +111,7 @@ export default function ResourceFarmingPage() {
       ]}
       links={getFarmingCalculatorPageLinks(language)}
     >
-      {english?.namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
+      {translation?.namesUnavailable ? <NamesUnavailableNotice className="mb-4" /> : null}
       <FarmingRecommendationPanel
         managedStudentCount={managedStudents.length}
         farmingNeeded={farmingNeeded}
@@ -120,8 +120,8 @@ export default function ResourceFarmingPage() {
         showNormal={stageFilter.showNormal}
         showHard={stageFilter.showHard}
         prioritizeHighTier={stageFilter.prioritizeHighTier}
-        stageNames={english?.stageNames}
-        equipmentNames={english?.equipmentNames}
+        stageNames={translation?.stageNames}
+        equipmentNames={translation?.equipmentNames}
       />
     </Page>
   );

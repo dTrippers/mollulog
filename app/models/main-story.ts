@@ -3,11 +3,10 @@ import type { MainStoriesQuery } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
 import type { UtcIsoString } from "~/lib/date-time";
-import { type GameText, toGameText } from "~/lib/game-text";
-import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { type GameText, localizedFieldVariables, toGameText } from "~/lib/game-text";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 
 const MAIN_STORIES_CACHE_KEY = cacheKey("source", "main-story", 2, "all");
-const ENGLISH_MAIN_STORIES_CACHE_KEY = cacheKey("source", "main-story", 2, "all:en");
 
 type MainStoryVolumeTitleInput = {
   season: number;
@@ -16,7 +15,7 @@ type MainStoryVolumeTitleInput = {
 };
 
 export function formatMainStorySeasonTitle(season: number, language: SiteLanguage = DEFAULT_SITE_LANGUAGE) {
-  return language === "en" ? `Act ${season}` : `${season}부`;
+  return { ko: `${season}부`, en: `Act ${season}`, ja: `第${season}部` }[language];
 }
 
 export function formatMainStoryVolumeTitle(volume: MainStoryVolumeTitleInput) {
@@ -36,7 +35,7 @@ type QueryVolume = MainStoriesQuery["mainStories"][number];
 type QueryChapter = QueryVolume["chapters"][number];
 type QueryPart = QueryChapter["parts"][number];
 
-// `Name` is a string on the Korean page. On the English page it is the text in the language the game data has it in.
+// `Name` is a string on the Korean page. On a translated page it is the text in the language the game data has it in.
 type BaqlMainStoryPart<Name> = Omit<QueryPart, "name" | "localizedName"> & { name: Name };
 type BaqlMainStoryChapter<Name> = Omit<QueryChapter, "name" | "localizedName" | "parts"> & {
   name: Name;
@@ -65,16 +64,16 @@ export type MainStoryVolume<Name extends GameText | null = string | null> = Omit
 > & { chapters: MainStoryChapter<Name>[] };
 
 const mainStoriesQuery = graphql(`
-  query MainStories($english: Boolean = false) {
+  query MainStories($translated: Boolean!, $languages: [Language!]!) {
     mainStories {
       uid name label season sortOrder
-      localizedName(languages: [en, ja]) @include(if: $english) { language value }
+      localizedName(languages: $languages) @include(if: $translated) { language value }
       chapters {
         uid name chapterNumber
-        localizedName(languages: [en, ja]) @include(if: $english) { language value }
+        localizedName(languages: $languages) @include(if: $translated) { language value }
         parts {
           uid name episodeStart episodeEnd sortOrder
-          localizedName(languages: [en, ja]) @include(if: $english) { language value }
+          localizedName(languages: $languages) @include(if: $translated) { language value }
           schedules { region releasedAt }
         }
       }
@@ -82,8 +81,8 @@ const mainStoriesQuery = graphql(`
   }
 `);
 
-async function fetchMainStories(english: boolean) {
-  const { data, error } = await runQuery(mainStoriesQuery, { english });
+async function fetchMainStories(language: SiteLanguage) {
+  const { data, error } = await runQuery(mainStoriesQuery, localizedFieldVariables(language));
   if (error || !data) {
     throw error ?? "failed to fetch main stories";
   }
@@ -92,25 +91,25 @@ async function fetchMainStories(english: boolean) {
 
 /** BAQL's main stories, source cached. */
 export async function getMainStories(env: Env, forceRefresh = false): Promise<BaqlMainStoryVolume[]> {
-  return fetchSourceCached(env, MAIN_STORIES_CACHE_KEY, () => fetchMainStories(false), forceRefresh);
+  return fetchSourceCached(env, MAIN_STORIES_CACHE_KEY, () => fetchMainStories(DEFAULT_SITE_LANGUAGE), forceRefresh);
 }
 
-/** BAQL's main stories with their names for the English page, source cached. */
-export async function getEnglishMainStories(
-  env: Env,
+/** BAQL's main stories with their names for a translated page, source cached. */
+export async function getTranslatedMainStories(
+  env: Env, language: TranslatedLanguage,
   forceRefresh = false,
 ): Promise<BaqlMainStoryVolume<GameText | null>[]> {
   return fetchSourceCached(
     env,
-    ENGLISH_MAIN_STORIES_CACHE_KEY,
+    cacheKey("source", "main-story", 2, `all:${language}`),
     async () =>
-      (await fetchMainStories(true)).map(({ localizedName, chapters, ...volume }) => ({
+      (await fetchMainStories(language)).map(({ localizedName, chapters, ...volume }) => ({
         ...volume,
-        name: toGameText(localizedName, "en"),
+        name: toGameText(localizedName, language),
         chapters: chapters.map(({ localizedName, parts, ...chapter }) => ({
           ...chapter,
-          name: toGameText(localizedName, "en"),
-          parts: parts.map(({ localizedName, ...part }) => ({ ...part, name: toGameText(localizedName, "en") })),
+          name: toGameText(localizedName, language),
+          parts: parts.map(({ localizedName, ...part }) => ({ ...part, name: toGameText(localizedName, language) })),
         })),
       })),
     forceRefresh,

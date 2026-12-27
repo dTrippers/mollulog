@@ -14,4 +14,10 @@ export const messages = defineMessages({
     targetBelowCurrent: "The target Relationship Rank can't be lower than the current one.",
     giftPlanFormat: "The gift plan isn't in a valid format.",
   },
+  ja: {
+    currentRange: "現在の絆ランクは1〜100の範囲で入力してください",
+    targetRange: "目標の絆ランクは1〜100の範囲で入力してください",
+    targetBelowCurrent: "目標の絆ランクは現在の絆ランクより低くできません",
+    giftPlanFormat: "贈り物プランの形式が正しくありません",
+  },
 });

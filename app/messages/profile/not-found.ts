@@ -12,4 +12,9 @@ export const messages = defineMessages({
     title: "Sensei not found",
     description: "Please check the @username in the address.",
   },
+  ja: {
+    pageTitle: "プロフィール",
+    title: "先生が見つかりません",
+    description: "アドレスの@IDをもう一度確認してください。",
+  },
 });

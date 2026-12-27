@@ -334,4 +334,170 @@ export const messages = defineMessages({
       },
     },
   },
+  ja: {
+    badges: {
+      ongoing: "開催中",
+      comingSoon: "準備中",
+    },
+    groups: {
+      game: {
+        name: "ゲーム情報",
+        shortName: "ゲーム情報",
+      },
+      planner: {
+        name: "プランナー・計算機",
+        shortName: "プランナー",
+      },
+      ai: {
+        name: "Arona Intelligence",
+        shortName: "Arona",
+      },
+      community: {
+        name: "コミュニティ",
+        shortName: "コミュニティ",
+      },
+      personal: {
+        name: "マイデータ",
+        shortName: "マイデータ",
+      },
+      news: {
+        name: "お知らせ・ヘルプ",
+        shortName: "お知らせ・ヘルプ",
+      },
+      settings: {
+        name: "アカウント",
+        shortName: "アカウント",
+      },
+    },
+    menus: {
+      home: {
+        name: "ホーム",
+      },
+      guide: {
+        name: "ガイド",
+      },
+      recruitmentGuide: {
+        name: "募集ガイド",
+      },
+      recruitRecommendation: {
+        name: "募集アドバイス (β)",
+        mobileName: "募集アドバイス (β)",
+      },
+      aiQuestion: {
+        name: "AIチャット",
+      },
+      communityFeed: {
+        name: "フィード",
+        mobileName: "フィード",
+      },
+      futures: {
+        name: "未来視",
+        mobileName: "未来視",
+      },
+      events: {
+        name: "イベント",
+        mobileName: "イベント",
+      },
+      raids: {
+        name: "総力戦・大決戦",
+        mobileName: "総力戦",
+      },
+      students: {
+        name: "生徒一覧",
+        mobileName: "生徒一覧",
+      },
+      mainStory: {
+        name: "ストーリー",
+        mobileName: "ストーリー",
+      },
+      furnitureCatalog: {
+        name: "家具図鑑",
+        mobileName: "家具図鑑",
+      },
+      products: {
+        name: "商品・パッケージ",
+      },
+      coupons: {
+        name: "クーポン",
+      },
+      integratedPlanner: {
+        name: "統合プランナー",
+        mobileName: "統合プランナー",
+      },
+      pyroxenePlanner: {
+        name: "青輝石プランナー",
+        mobileName: "青輝石プランナー",
+      },
+      apPlanner: {
+        name: "APプランナー",
+      },
+      studentGrowthPlanner: {
+        name: "生徒育成プランナー",
+        mobileName: "育成プランナー",
+      },
+      resourcePlanner: {
+        name: "素材プランナー",
+        mobileName: "素材プランナー",
+      },
+      farmingCalculator: {
+        name: "周回計算機",
+        mobileName: "周回計算機",
+      },
+      eventShopCalculator: {
+        name: "イベントショップ計算機",
+        mobileName: "ショップ計算機",
+      },
+      relationshipCalculator: {
+        name: "絆ランク計算機",
+        mobileName: "絆計算機",
+      },
+      raidScoreCalculator: {
+        name: "総力戦スコア計算機",
+        mobileName: "スコア計算機",
+      },
+      profile: {
+        name: "プロフィール",
+      },
+      myStudents: {
+        name: "募集した生徒",
+      },
+      pickupHistory: {
+        name: "募集履歴",
+      },
+      raidRecords: {
+        name: "総力戦・大決戦の記録",
+      },
+      screenScanner: {
+        name: "画面スキャン・データ連携",
+      },
+      mollulogApi: {
+        name: "開発者センター",
+      },
+      communityTimelines: {
+        name: "攻略・編成動画",
+        mobileName: "攻略",
+      },
+      news: {
+        name: "アップデート情報",
+      },
+      contact: {
+        name: "ご意見・お問い合わせ",
+      },
+      viewProfile: {
+        name: "プロフィールを見る",
+      },
+      editProfile: {
+        name: "プロフィール編集",
+      },
+      notifications: {
+        name: "通知設定",
+      },
+      signOut: {
+        name: "ログアウト",
+      },
+      more: {
+        name: "その他",
+      },
+    },
+  },
 });

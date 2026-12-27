@@ -12,4 +12,9 @@ export const messages = defineMessages({
     rerun: "Rerun",
     permanent: "Recap",
   },
+  ja: {
+    first: "開催",
+    rerun: "復刻",
+    permanent: "常設",
+  },
 });

@@ -10,10 +10,11 @@ export function formatProbability(probability: number, language: SiteLanguage = 
   if (probability > 0.995) return `${(probability * 100).toFixed(1)}%`;
   if (probability >= 0.01) return `${Math.round(probability * 100)}%`;
   if (probability >= 0.001) return `${(probability * 100).toFixed(1)}%`;
+  if (language === "ja") return "0.1%未満";
   return language === "ko" ? "0.1% 미만" : "<0.1%";
 }
 
-/** Both site languages group digits the same way. */
+/** Every site language groups digits the same way. */
 export function formatCount(value: number): string {
   return value.toLocaleString("ko-KR");
 }

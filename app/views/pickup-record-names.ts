@@ -3,13 +3,13 @@
 import {
   type ContentNameSegments,
   contentNameText,
-  type EnglishContentNameRow,
+  type ContentNameRow,
   NAME_UNAVAILABLE,
-} from "~/domain/english-content-name";
+} from "~/domain/content-name";
 import type { GameTextLanguage } from "~/lib/game-text";
 import type { SiteLanguage } from "~/lib/site-language";
-import { createEnglishNameReader } from "~/models/english-content-namer";
-import { loadEnglishStudentNaming } from "./planner-names";
+import { createNameReader } from "~/models/content-namer";
+import { loadTranslatedStudentNaming } from "./planner-names";
 
 export type PickupContentName = { name: string; nameSegments?: ContentNameSegments; japaneseName?: string };
 export type PickupStudentName = { name: string; nameLanguage?: GameTextLanguage; altNames?: string[] };
@@ -21,13 +21,13 @@ export type PickupStudentName = { name: string; nameLanguage?: GameTextLanguage;
 export async function loadPickupRecordNaming(
   env: Env,
   language: SiteLanguage,
-  contents: (EnglishContentNameRow & { name: string })[],
+  contents: (ContentNameRow & { name: string })[],
   onError: (error: unknown) => void,
 ) {
   if (language === "ko") {
     return {
       unavailable: false,
-      content: (content: EnglishContentNameRow & { name: string }): PickupContentName => ({ name: content.name }),
+      content: (content: ContentNameRow & { name: string }): PickupContentName => ({ name: content.name }),
       student: (_uid: string, koreanName: string): PickupStudentName => ({ name: koreanName }),
     };
   }
@@ -37,20 +37,20 @@ export async function loadPickupRecordNaming(
     unavailable = true;
     onError(error);
   };
-  const names = createEnglishNameReader(env);
+  const names = createNameReader(env, language);
   const [nameOf, gameData, studentName] = await Promise.all([
     names.namer(contents).catch((error) => {
       fail(error);
-      return (): ContentNameSegments => [NAME_UNAVAILABLE];
+      return (): ContentNameSegments => [NAME_UNAVAILABLE[language]];
     }),
     // The namer reads the same source and reports its failure.
     names.timeline().catch(() => null),
-    loadEnglishStudentNaming(env, fail),
+    loadTranslatedStudentNaming(env, language, fail),
   ]);
   const japaneseNames = new Map(gameData?.events.map(({ uid, japaneseName }) => [uid, japaneseName]));
   return {
     unavailable,
-    content: (content: EnglishContentNameRow & { name: string }): PickupContentName => {
+    content: (content: ContentNameRow & { name: string }): PickupContentName => {
       const nameSegments = nameOf(content);
       const japaneseName = content.contentUid ? japaneseNames.get(content.contentUid) : null;
       return { name: contentNameText(nameSegments), nameSegments, ...(japaneseName ? { japaneseName } : {}) };

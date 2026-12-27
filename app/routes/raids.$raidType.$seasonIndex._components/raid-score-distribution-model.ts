@@ -346,7 +346,11 @@ export function formatClockMilliseconds(seconds: number): string {
 
 // P1: "0.5초", "1분".
 export function formatBinStep(binTenths: number, language: SiteLanguage = "ko"): string {
-  const units = language === "ko" ? { second: "초", minute: "분" } : { second: "s", minute: "m" };
+  const units = {
+    ko: { second: "초", minute: "분" },
+    en: { second: "s", minute: "m" },
+    ja: { second: "秒", minute: "分" },
+  }[language];
   return binTenths < 600 ? `${binTenths / 10}${units.second}` : `${binTenths / 600}${units.minute}`;
 }
 

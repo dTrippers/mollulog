@@ -10,7 +10,7 @@ import { Link } from "react-router";
 import { Button } from "~/components/primitives";
 import { GuestPlannerLegacyConflictCallout } from "~/components/features/futures";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import type { SiteLanguage } from "~/lib/site-language";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
 import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
 import { messages } from "~/messages/planner/planner-month-header";
 import type { PlannerForecastStatus } from "./PlannerCalendarWeek";
@@ -19,11 +19,12 @@ import { PlannerPlanLegend } from "./PlannerPlanMarks";
 const WEEKDAYS: Record<SiteLanguage, string[]> = {
   ko: ["월", "화", "수", "목", "금", "토", "일"],
   en: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
+  ja: ["月", "火", "水", "木", "金", "土", "日"],
 };
 
 function formatMonth(monthKey: string, language: SiteLanguage): string {
   const [year, month] = monthKey.split("-").map(Number);
-  return new Intl.DateTimeFormat(language === "en" ? "en-US" : "ko-KR", { year: "numeric", month: "long", timeZone: "UTC" }).format(
+  return new Intl.DateTimeFormat(NUMBER_LOCALES[language], { year: "numeric", month: "long", timeZone: "UTC" }).format(
     new Date(Date.UTC(year, month - 1, 1)),
   );
 }

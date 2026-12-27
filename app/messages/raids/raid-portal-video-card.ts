@@ -17,4 +17,11 @@ export const messages = defineMessages({
     parties: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 team` : `${count} teams`}`,
     fullName: ({ name, variant }: { name: string | number; variant: string | number }) => `${name} (${variant})`,
   },
+  ja: {
+    finalRank: ({ rank }: { rank: number }) => `最終${formatNumber(rank)}位`,
+    bestRank: ({ rank }: { rank: number }) => `最高${formatNumber(rank)}位`,
+    watch: ({ title }: { title: string | number }) => `${title}の動画を見る`,
+    parties: ({ count }: { count: number }) => `${count}凸`,
+    fullName: ({ name, variant }: { name: string | number; variant: string | number }) => `${name}（${variant}）`,
+  },
 });

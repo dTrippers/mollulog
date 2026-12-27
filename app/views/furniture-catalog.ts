@@ -1,7 +1,7 @@
 import { buildFurnitureCatalogView, type FurnitureCatalogView } from "~/domain/furniture-catalog-view";
-import type { SiteLanguage } from "~/lib/site-language";
-import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
+import { getTranslatedFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
 import { getUserFurnitureInventoryMap } from "~/models/user-furniture-inventory";
 
 export async function getFurnitureCatalogView(
@@ -11,17 +11,17 @@ export async function getFurnitureCatalogView(
   language: SiteLanguage = "ko",
 ): Promise<FurnitureCatalogView> {
   const [catalog, ownedQuantities] = await Promise.all([
-    language === "en" ? getEnglishCatalog(env, forceRefresh) : getFurnitureCatalogSource(env, forceRefresh),
+    isTranslatedLanguage(language) ? getTranslatedCatalog(env, language, forceRefresh) : getFurnitureCatalogSource(env, forceRefresh),
     userId === null ? Promise.resolve({}) : getUserFurnitureInventoryMap(env, userId),
   ]);
   return buildFurnitureCatalogView(catalog, ownedQuantities);
 }
 
 // Students are named as in the student directory; one the directory does not have keeps the name of the game data.
-async function getEnglishCatalog(env: Env, forceRefresh: boolean) {
+async function getTranslatedCatalog(env: Env, language: TranslatedLanguage, forceRefresh: boolean) {
   const [catalog, studentNames] = await Promise.all([
-    getEnglishFurnitureCatalogSource(env, forceRefresh),
-    getEnglishStudentNamesByUid(env),
+    getTranslatedFurnitureCatalogSource(env, language, forceRefresh),
+    getTranslatedStudentNamesByUid(env, language),
   ]);
   return {
     ...catalog,

@@ -15,4 +15,10 @@ export const messages = defineMessages({
     range: ({ max, min, name }: { max: string | number; min: string | number; name: string | number }) => `${name} must be between ${min} and ${max}.`,
     targetRange: ({ max, min, name }: { max: string | number; min: string | number; name: string | number }) => `The ${name} target must be between ${min} and ${max}.`,
   },
+  ja: {
+    abilityNeedsWeapon: "能力解放は固有武器の解放後に入力できます",
+    targetAbilityNeedsWeapon: "能力解放の目標値は固有武器の解放後に入力できます",
+    range: ({ max, min, name }: { max: string | number; min: string | number; name: string | number }) => `${name}は${min}〜${max}の範囲で入力できます`,
+    targetRange: ({ max, min, name }: { max: string | number; min: string | number; name: string | number }) => `${name}の目標値は${min}〜${max}の範囲で入力できます`,
+  },
 });

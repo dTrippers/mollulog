@@ -47,7 +47,7 @@ export type GrowthRowSide = "current" | "target";
 
 // The side as an accessible name says it, such as "Aru current EX Skill".
 function sideName(side: GrowthRowSide, language: SiteLanguage): string {
-  if (language === "ko") return messages.ko[side];
+  if (language !== "en") return messages[language][side];
   return side === "current" ? "current" : "target";
 }
 

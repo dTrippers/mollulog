@@ -18,4 +18,12 @@ export const messages = defineMessages({
     setMax: "Set to maximum",
     max: "Max",
   },
+  ja: {
+    setMin: "最小値に設定",
+    min: "最小",
+    decrease: "減らす",
+    increase: "増やす",
+    setMax: "最大値に設定",
+    max: "最大",
+  },
 });

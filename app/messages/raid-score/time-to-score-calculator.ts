@@ -20,4 +20,13 @@ export const messages = defineMessages({
     calculatedScore: "Calculated Score",
     unknownError: "Something went wrong.",
   },
+  ja: {
+    boss: "対象ボス",
+    difficulty: "難易度",
+    chooseDifficulty: "難易度を選択してください",
+    clearTime: "クリアタイム",
+    clearTimePlaceholder: "例）01:39.000",
+    calculatedScore: "計算されたスコア",
+    unknownError: "不明なエラーが発生しました",
+  },
 });

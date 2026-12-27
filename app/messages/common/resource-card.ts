@@ -16,4 +16,11 @@ export const messages = defineMessages({
     noItemImage: "No image for item",
     favoriteLevel: ({ level }: { level: string | number }) => `Gift reaction level ${level}`,
   },
+  ja: {
+    imageAlt: "アイテム画像",
+    noImage: "画像なし",
+    noImageOf: ({ name }: { name: string | number }) => `${name}の画像なし`,
+    noItemImage: "アイテム画像なし",
+    favoriteLevel: ({ level }: { level: string | number }) => `好み度${level}`,
+  },
 });

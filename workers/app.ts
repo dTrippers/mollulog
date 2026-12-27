@@ -14,7 +14,7 @@ import { createRequestDiagnostics, type RequestDiagnostics } from "~/lib/request
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { createApiHostNotice } from "~/lib/api-host-notice.server";
 import { parseSiteAddress, siteBasename } from "~/lib/site-language";
-import { createTrailingSlashResponse } from "~/lib/site-language-routing.server";
+import { createClosedJapaneseSiteResponse, createTrailingSlashResponse } from "~/lib/site-language-routing.server";
 import { markOcrTaskDeadLetter } from "~/models/ocr-job";
 
 export { CacheRefreshService } from "./cache-refresh-service";
@@ -41,12 +41,16 @@ configureBaqlApiKey((workerEnv as unknown as Partial<Pick<Env, "BAQL_API_KEY">>)
 const requestHandlers = {
   ko: createRequestHandler(serverBuild, import.meta.env.MODE),
   en: createRequestHandler({ ...serverBuild, basename: siteBasename("en") }, import.meta.env.MODE),
+  ja: createRequestHandler({ ...serverBuild, basename: siteBasename("ja") }, import.meta.env.MODE),
 };
 
 const handler: ExportedHandler<ObservabilityEnv> = {
   async fetch(request, env, ctx) {
     const apiHostNotice = createApiHostNotice(request, env);
     if (apiHostNotice) return apiHostNotice;
+
+    const closedJapaneseSiteResponse = createClosedJapaneseSiteResponse(request);
+    if (closedJapaneseSiteResponse) return closedJapaneseSiteResponse;
 
     const trailingSlashResponse = createTrailingSlashResponse(request);
     if (trailingSlashResponse) return trailingSlashResponse;

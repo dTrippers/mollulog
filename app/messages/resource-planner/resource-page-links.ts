@@ -24,4 +24,15 @@ export const messages = defineMessages({
     studentGrowthShort: "Growth",
     studentGrowthDescription: "Count the items your growth goals need",
   },
+  ja: {
+    resourcePlannerDescription: "素材ごとの所持数・必要数を管理",
+    farmingCalculator: "周回計算機",
+    farmingCalculatorShort: "周回計算機",
+    farmingCalculatorDescription: "必要な装備を入手できるステージを計算",
+    scanner: "スクショ認識",
+    scannerShort: "スクショ認識",
+    scannerDescription: "アイテムのスクリーンショットから所持素材を認識",
+    studentGrowthShort: "生徒育成プランナー",
+    studentGrowthDescription: "育成目標に必要な素材を計算",
+  },
 });

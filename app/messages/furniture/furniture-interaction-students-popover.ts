@@ -13,4 +13,9 @@ export const messages = defineMessages({
     show: ({ count, furnitureName }: { count: number; furnitureName: string | number }) => `View the ${pluralForm("en", count) === "one" ? `student` : `${count} students`} who can interact with ${furnitureName}`,
     nameUnavailable: "Name unavailable",
   },
+  ja: {
+    heading: "家具モーションのある生徒",
+    show: ({ count, furnitureName }: { count: number; furnitureName: string | number }) => `${furnitureName}の家具モーションがある生徒${count}人を表示`,
+    nameUnavailable: "名前不明",
+  },
 });

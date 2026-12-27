@@ -1,7 +1,21 @@
-import type { SiteLanguage } from "~/lib/site-language";
+import type { Language } from "~/graphql/graphql";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 
 /** The languages game data can have a text in. */
 export type GameTextLanguage = "ko" | "en" | "ja";
+
+/** The languages a translated page reads a localized field of BAQL in, the most wanted first. */
+export const GAME_TEXT_LANGUAGES: Readonly<Record<TranslatedLanguage, Language[]>> = {
+  en: ["en" as Language, "ja" as Language],
+  ja: ["ja" as Language],
+};
+
+/** The variables of a query that reads the Korean fields for the Korean page and the localized ones for the others. */
+export function localizedFieldVariables(language: SiteLanguage): { translated: boolean; languages: Language[] } {
+  return isTranslatedLanguage(language)
+    ? { translated: true, languages: GAME_TEXT_LANGUAGES[language] }
+    : { translated: false, languages: [] };
+}
 
 /**
  * A text of the game data on a screen. A plain string is in the language of the page. A text that is shown in another

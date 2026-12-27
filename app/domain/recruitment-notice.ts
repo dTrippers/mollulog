@@ -23,6 +23,12 @@ export function getFreeRecruitmentNotice(freePulls: number, language: SiteLangua
       description: `The ${freePulls} free pulls expire when the Pick-Up ends and do not carry over. Use them before then.`,
     } as const;
   }
+  if (language === "ja") {
+    return {
+      label: "持ち越し不可",
+      description: `${freePulls}回の無料募集はピックアップ期間の終了とともに消滅し、持ち越せません。期間内にご利用ください。`,
+    } as const;
+  }
   return {
     label: "이월 불가",
     description: `${freePulls}회 무료 모집은 픽업 기간 종료 시 소멸되며 이월되지 않아요. 기간 내 사용해주세요.`,
@@ -60,6 +66,13 @@ export function getPickupUnavailableNotice(language: SiteLanguage = DEFAULT_SITE
       label: "No Pick-Up",
       description:
         "These students have no Pick-Up here. You can only get them by chance while recruiting in another student's Pick-Up.",
+    } as const;
+  }
+  if (language === "ja") {
+    return {
+      label: "ピックアップなし",
+      description:
+        "以下の生徒はピックアップ対象外です。ほかの生徒のピックアップ募集での「すり抜け」でのみ募集できます。",
     } as const;
   }
   return PICKUP_UNAVAILABLE_NOTICE;

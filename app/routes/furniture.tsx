@@ -3,7 +3,7 @@ import { useLoaderData } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { parseSiteAddress } from "~/lib/site-language";
+import { parseSiteAddress, type TranslatedLanguage } from "~/lib/site-language";
 import { messages as furnitureMessages } from "~/messages/furniture/furniture";
 import { messages as serverMessages } from "~/messages/furniture/server";
 import { messages } from "~/messages/furniture/page";
@@ -16,6 +16,11 @@ import {
 import { getFurnitureCatalogView } from "~/views/furniture-catalog";
 import type { FurnitureInventoryActionResult } from "./furniture._components/action-data";
 import FurnitureCatalogScreen from "./furniture._components/FurnitureCatalogScreen";
+
+const furnitureQuantityErrors: Record<TranslatedLanguage, string> = {
+  en: "Enter a whole number from 0 to 2,147,483,647.",
+  ja: "0〜2,147,483,647の整数を入力してください。",
+};
 
 // Only the loader and the action read these, so the server-only module behind the quantity message stays out of the
 // client bundle.
@@ -139,9 +144,9 @@ export async function action({ context, request }: ActionFunctionArgs): Promise<
           ok: false,
           requestId,
           error:
-            language === "en"
-              ? "Enter a whole number from 0 to 2,147,483,647."
-              : USER_FURNITURE_INVENTORY_QUANTITY_ERROR,
+            language === "ko"
+              ? USER_FURNITURE_INVENTORY_QUANTITY_ERROR
+              : furnitureQuantityErrors[language],
         },
         400,
       );

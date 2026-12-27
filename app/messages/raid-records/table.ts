@@ -12,4 +12,9 @@ export const messages = defineMessages({
     list: "Total / Grand Assault Records",
     title: "Table Entry",
   },
+  ja: {
+    documentTitle: "総力戦・大決戦の記録を表で入力",
+    list: "総力戦・大決戦の記録",
+    title: "表で入力",
+  },
 });
