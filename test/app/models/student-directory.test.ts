@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { print } from "graphql";
 import { runQuery } from "~/lib/baql";
-import { getStudentDirectoryStudents, syncStudentDirectory } from "~/models/student-directory";
+import {
+  getStudentDirectoryStudents,
+  getTranslatedStudentSearchNames,
+  syncStudentDirectory,
+} from "~/models/student-directory";
 
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
 
@@ -226,6 +230,18 @@ describe("English student directory source", () => {
 
     await getStudentDirectoryStudents(env, true);
     expect(mockedRunQuery).toHaveBeenLastCalledWith(expect.anything(), { translated: false, languages: [] });
+  });
+
+  it.each([
+    "en",
+    "ja",
+  ] as const)("reads the names other screens show in the language of the page (%s)", async (language) => {
+    respond(rawTranslatedStudent());
+    await getTranslatedStudentSearchNames(env, language);
+    expect(mockedRunQuery).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ languages: language === "en" ? ["en", "ja"] : ["ja"] }),
+    );
   });
 
   it("gives an English text as it is and a Japanese one with its language", async () => {

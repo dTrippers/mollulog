@@ -341,7 +341,7 @@ export async function getTranslatedStudentSearchNames(
   env: Env,
   language: TranslatedLanguage,
 ): Promise<Map<string, { name: GameText | null; searchNames: string[] }>> {
-  const students = await readNamedStudents(env, "en", false);
+  const students = await readNamedStudents(env, language, false);
   return new Map(
     students.map(({ uid, name, familyName, altNames }) => [
       uid,
