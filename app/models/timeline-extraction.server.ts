@@ -91,11 +91,12 @@ async function run<T>(
 // The account
 // ---------------------------------------------------------------------------------------------------------------------
 
+/** With `inProgress`, nothing was queued: the uid is the account's other extraction that has not ended. */
 export async function requestExtraction(
   env: DatabaseEnv,
   input: { senseiId: number; video: TimelineExtractionVideo },
   options?: TimelineExtractionOptions,
-): Promise<{ uid: string }> {
+): Promise<{ uid: string; inProgress: boolean }> {
   return run(
     env,
     "request",

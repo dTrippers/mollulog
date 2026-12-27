@@ -115,14 +115,11 @@ export function isExtractableRaidType(raidType: string | null): boolean {
   return raidType !== "unlimit";
 }
 
-// The account's video that is still waiting or being read. An account has one at a time, and asking for that same video
-// again is not another one.
-export function extractionInProgress<T extends Pick<TimelineExtractionSummary, "status" | "video">>(
+// The account's video that is still waiting or being read. An account has one at a time.
+export function extractionInProgress<T extends Pick<TimelineExtractionSummary, "status">>(
   recent: readonly T[],
-  askedYoutubeId?: string,
 ): T | undefined {
-  const open = recent.filter(({ status }) => status === "queued" || status === "running");
-  return open.some(({ video }) => video.youtubeId === askedYoutubeId) ? undefined : open[0];
+  return recent.find(({ status }) => status === "queued" || status === "running");
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

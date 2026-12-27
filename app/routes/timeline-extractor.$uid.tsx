@@ -19,7 +19,6 @@ import {
 import {
   extractionNotFound,
   loadExtractionView,
-  loadRecentExtractions,
   requireExtractorSensei,
 } from "./timeline-extractor._components/route-data.server";
 import { youtubeVideoUrl } from "./timeline-extractor._components/submit.server";
@@ -47,12 +46,9 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   if (!extraction) throw extractionNotFound();
   if ((await request.formData()).get("intent") !== "retry") throw routeError(400, "timeline_extraction.invalid_action");
   const { video } = extraction;
+  const { uid, inProgress } = await requestExtraction(env, { senseiId: sensei.id, video }, { ctx });
   // The start page says that another video is still being read, with this one's address in the field.
-  if (extractionInProgress(await loadRecentExtractions(env, sensei.id, new Date(), ctx), video.youtubeId)) {
-    return redirect(createTimelinePath(video.youtubeId));
-  }
-  const { uid } = await requestExtraction(env, { senseiId: sensei.id, video }, { ctx });
-  return redirect(extractionPagePath(uid));
+  return redirect(inProgress ? createTimelinePath(video.youtubeId) : extractionPagePath(uid));
 };
 
 function ExtractionPage({ loaded, failedVideoUrl }: { loaded: ExtractionView; failedVideoUrl: string }) {

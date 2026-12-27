@@ -66,17 +66,16 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
   const youtubeId = typeof field === "string" ? parseYouTubeVideoId(field) : parseVideoParameter(video);
   if (!youtubeId) return data<ActionData>({ url, submitError: INVALID_ADDRESS_MESSAGE }, { status: 400 });
 
-  const inProgress = extractionInProgress(await loadRecentExtractions(env, sensei.id, new Date(), ctx), youtubeId);
-  if (inProgress) {
-    return data<ActionData>({ url: youtubeVideoUrl(youtubeId), inProgressUid: inProgress.uid }, { status: 409 });
-  }
   if (!isExtractableRaidType(await readRaidTypeOfVideo(env, youtubeId, { ctx }))) {
     return data<ActionData>({ url: youtubeVideoUrl(youtubeId), failure: "unsupported" });
   }
   const found = await lookUpYouTubeVideo(youtubeId, env, ctx);
   if (!found) return data<ActionData>({ url: youtubeVideoUrl(youtubeId), failure: "video_unavailable" });
   try {
-    const { uid } = await requestExtraction(env, { senseiId: sensei.id, video: found }, { ctx });
+    const { uid, inProgress } = await requestExtraction(env, { senseiId: sensei.id, video: found }, { ctx });
+    if (inProgress) {
+      return data<ActionData>({ url: youtubeVideoUrl(youtubeId), inProgressUid: uid }, { status: 409 });
+    }
     return redirect(extractionPagePath(uid));
   } catch (error) {
     getLogger(env, ctx, { route: "timeline-extractor.action" }).error("Failed to request a timeline extraction", error);
