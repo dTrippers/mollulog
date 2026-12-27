@@ -14,7 +14,7 @@ import { createRequestDiagnostics, type RequestDiagnostics } from "~/lib/request
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { createApiHostNotice } from "~/lib/api-host-notice.server";
 import { parseSiteAddress, siteBasename } from "~/lib/site-language";
-import { createClosedEnglishSiteResponse, createTrailingSlashResponse } from "~/lib/site-language-routing.server";
+import { createTrailingSlashResponse } from "~/lib/site-language-routing.server";
 import { markOcrTaskDeadLetter } from "~/models/ocr-job";
 
 export { CacheRefreshService } from "./cache-refresh-service";
@@ -47,9 +47,6 @@ const handler: ExportedHandler<ObservabilityEnv> = {
   async fetch(request, env, ctx) {
     const apiHostNotice = createApiHostNotice(request, env);
     if (apiHostNotice) return apiHostNotice;
-
-    const closedEnglishSiteResponse = createClosedEnglishSiteResponse(request);
-    if (closedEnglishSiteResponse) return closedEnglishSiteResponse;
 
     const trailingSlashResponse = createTrailingSlashResponse(request);
     if (trailingSlashResponse) return trailingSlashResponse;

@@ -1,16 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
-import { createClosedEnglishSiteResponse, createTrailingSlashResponse } from "~/lib/site-language-routing.server";
-
-it.each([
-  "/",
-  "/en",
-  "/en/students",
-  "/en/community",
-  "/en/oauth/authorize?client_id=a",
-  "/en/nope",
-])("leaves %s to the app while the English site is open", (path) => {
-  expect(createClosedEnglishSiteResponse(new Request(`https://mollulog.net${path}`))).toBeNull();
-});
+import { createTrailingSlashResponse } from "~/lib/site-language-routing.server";
 
 describe("a page address that ends with a slash", () => {
   const redirect = (path: string, init?: RequestInit) =>

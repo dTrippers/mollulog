@@ -5,7 +5,6 @@ import { HaloModeIcon } from "~/components/media/HaloModeIcon";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { isEnglishSiteOpen } from "~/lib/english-site";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
 import { localizedPath, SITE_LANGUAGES, type SiteLanguage } from "~/lib/site-language";
@@ -119,15 +118,13 @@ export function NavigationSettingsPopover({
               />
             </div>
           </div>
-          {isEnglishSiteOpen() ? (
-            <div className="flex min-h-10 items-center gap-3 rounded-md px-2 py-2">
-              <LanguageIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-              <span className="min-w-0 flex-1 text-sm text-v2-fg" aria-hidden="true">
-                {t.language}
-              </span>
-              <LanguageLinks label={t.language} switchingTo={switchingTo} onLinkClick={onLanguageLinkClick} />
-            </div>
-          ) : null}
+          <div className="flex min-h-10 items-center gap-3 rounded-md px-2 py-2">
+            <LanguageIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
+            <span className="min-w-0 flex-1 text-sm text-v2-fg" aria-hidden="true">
+              {t.language}
+            </span>
+            <LanguageLinks label={t.language} switchingTo={switchingTo} onLinkClick={onLanguageLinkClick} />
+          </div>
         </NavigationPopoverSurface>
       ) : null}
     </div>

@@ -1,5 +1,3 @@
-import { isEnglishSiteOpen } from "./english-site";
-
 export const SITE_LANGUAGES = ["ko", "en"] as const;
 export type SiteLanguage = (typeof SITE_LANGUAGES)[number];
 
@@ -167,7 +165,6 @@ export function localizeSiteLinks(html: string, language: SiteLanguage): string 
 
 /** The languages a visitor can open a screen in, in the order its alternates are listed. */
 export function siteLanguagesOf(sitePath: string): SiteLanguage[] {
-  if (!isEnglishSiteOpen()) return [DEFAULT_SITE_LANGUAGE];
   return SITE_LANGUAGES.filter((language) => isSitePathReady(sitePath, language));
 }
 

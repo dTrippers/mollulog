@@ -1,7 +1,6 @@
 import { type MouseEvent, useCallback, useEffect, useState } from "react";
 import type { PreferenceSubmission } from "~/auth/preference.server";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { isEnglishSiteOpen } from "~/lib/english-site";
 import { submitPreference } from "~/lib/preference-submission.client";
 import { isKoreanLanguageTag, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 
@@ -136,7 +135,7 @@ export function useSiteLanguageChoice(
   );
 
   return {
-    showHint: isEnglishSiteOpen() && language === "ko" && prefersOtherLanguage && !settled,
+    showHint: language === "ko" && prefersOtherLanguage && !settled,
     closeHint,
     handleLanguageLinkClick,
     handleHintSwitch,

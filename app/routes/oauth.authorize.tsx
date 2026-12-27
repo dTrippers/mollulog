@@ -23,7 +23,6 @@ import {
   normalizeApiScopes,
   withoutImpliedReadScopes,
 } from "~/domain/mollulog-api-spec";
-import { isEnglishSiteOpen } from "~/lib/english-site";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
 import { isKoreanLanguageTag, localizedPath, parseSiteAddress } from "~/lib/site-language";
 import { getApiScopeText } from "~/locales/api-scope-messages";
@@ -281,7 +280,6 @@ function invalidRequest(reason: InvalidReason) {
  * the site, else the first one of their browser.
  */
 async function prefersEnglish(env: Env, request: Request): Promise<boolean> {
-  if (!isEnglishSiteOpen()) return false;
   const { siteLanguage } = await getPreference(env, request);
   if (siteLanguage) return siteLanguage === "en";
   const [browserLanguage] = (request.headers.get("Accept-Language") ?? "").split(",");
