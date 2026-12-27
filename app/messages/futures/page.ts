@@ -19,9 +19,9 @@ export const messages = defineMessages({
   },
   en: {
     metaTitle: "Content Forecast",
-    metaDescription: "Forecast of Blue Archive events, Total Assaults and Pick-Ups on the Korean server.",
+    metaDescription: "Forecast of Blue Archive events, Total Assaults and Pick-Ups on the Global server.",
     title: "Content Forecast",
-    headerDescription: "Korean server dates estimated from the Japanese server, so they may change",
+    headerDescription: "Global server dates estimated from the Japanese server, so they may change",
     filterTitle: "Content Filters",
     filter: "Filters",
     reset: "Reset",

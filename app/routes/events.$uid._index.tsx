@@ -295,10 +295,10 @@ function eventPageDescription(event: TitledEvent, now: string, language: SiteLan
   if (language !== "en") return `블루 아카이브 "${event.name}" 이벤트의 픽업, 보상 정보를 확인해보세요.`;
   const month = englishMonth(event.since);
   const schedule = !isInstantAfter(event.since, now)
-    ? `on the Korean server in ${month}`
+    ? `on the Global server in ${month}`
     : event.confirmed
-      ? `coming to the Korean server in ${month}`
-      : `expected on the Korean server in ${month}`;
+      ? `coming to the Global server in ${month}`
+      : `expected on the Global server in ${month}`;
   const subject = event.type === "pickup" ? "recruitment" : "event";
   const name = englishTitleName(event);
   return `Pick-Ups and rewards for ${name ? `the Blue Archive ${subject} "${name}"` : `a Blue Archive ${subject}`}, ${schedule}.`;

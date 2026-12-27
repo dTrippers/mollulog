@@ -10,7 +10,7 @@ export const messages = defineMessages({
   },
   en: {
     title: "Total / Grand Assault",
-    description: "Korean server schedules, with stats and top teams from the Japanese server, plus raid videos.",
+    description: "Global server schedules, with stats and top teams from the Japanese server, plus raid videos.",
     metaTitle: "Total / Grand Assault",
     loadFailed: "Couldn't load Total Assault and Grand Assault data",
   },

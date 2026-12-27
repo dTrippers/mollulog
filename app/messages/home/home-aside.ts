@@ -67,8 +67,8 @@ export const messages = defineMessages({
     videos: "Latest Official YouTube Videos",
     videosFailed: "Couldn't load the latest videos",
     noVideos: "There are no recent videos",
-    jpServer: "Japanese server",
-    krServer: "Korean server",
+    jpServer: "Japanese channel",
+    krServer: "Korean channel",
     newWindow: " (opens in a new window)",
   },
 });

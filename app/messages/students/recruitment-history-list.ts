@@ -7,7 +7,7 @@ export const messages = defineMessages({
     pickup: "픽업",
   },
   en: {
-    title: "Recruitments (Korean Server)",
+    title: "Recruitments (Global Server)",
     pickup: "Pick-Up",
   },
 });

@@ -241,7 +241,7 @@
         "description": "For past Limited students, who get no separate Limited Pick-Up afterward. You earn Unique Recruitment Charges."
       }
     },
-    "specialStackNote": "That Recollection and Encore give Unique Recruitment Charges is an expectation based on the Japanese server. The Korean server has no official notice yet.",
+    "specialStackNote": "That Recollection and Encore give Unique Recruitment Charges is an expectation based on the Japanese server. The Global server has no official notice yet.",
     "stackMileageIntro": "Your Recruitment Charge goes up by 1 each time you miss the Pick-Up student, and your Recruitment Mileage goes up by 1 with every pull. They also differ in what they give and when they expire.",
     "stack": "Recruitment Charge",
     "stackRules": "Recruitment Charge leads to a guaranteed Pick-Up student. At {star3}, you are guaranteed a ★3 student, with a 50% chance that it is the Pick-Up student. At {pickup}, the Pick-Up student is guaranteed. Players often call {pickup} Charges \"pity\".",
@@ -262,14 +262,14 @@
   },
   "recruitment": {
     "title": "Recruitment",
-    "subtitle": "Based on the Korean server",
+    "subtitle": "Based on the Global server",
     "metaTitle": "Blue Archive Recruitment Guide: Rates, Charge and Mileage",
     "documentTitle": "Blue Archive Recruitment Guide: Rates, Charge and Mileage | MolluLog",
-    "metaDescription": "Learn the recruitment types and the Recruitment Charge and Mileage rules of the Blue Archive Korean server, and calculate Pick-Up rates and the Pyroxenes you need.",
+    "metaDescription": "Learn the recruitment types and the Recruitment Charge and Mileage rules of the Blue Archive Global server, and calculate Pick-Up rates and the Pyroxenes you need.",
     "signInRequired": "Sign-in required",
     "nextHeading": "Now plan your own recruitment",
     "sourcesBefore": "Sources: the official Blue Archive game guide in Korean, ",
-    "sourcesAfter": ", the November 10, 2026 update notice and Korean server game data · Checked December 22, 2026",
+    "sourcesAfter": ", the November 10, 2026 update notice and Global server game data · Checked December 22, 2026",
     "simulatorPrompt": "Practice with a real Pick-Up",
     "simulatorName": "Recruitment Simulator",
     "carryOverPrompt": "See what kind of recruitment comes next",

@@ -29,13 +29,13 @@
     "fallbackTitle": "Total Assault",
     "metaTitle": "{type} #{season} {boss} ({date})",
     "metaTitleWithoutBoss": "{type} #{season} ({date})",
-    "metaDescription": "Top ranks and student stats from the Japanese server, plus raid videos, for {name}, {held, select, true {held on} other {coming to}} the Korean server in {date}.",
+    "metaDescription": "Top ranks and student stats from the Japanese server, plus raid videos, for {name}, {held, select, true {held on} other {coming to}} the Global server in {date}.",
     "raids": "Total / Grand Assault",
     "reload": "Reload",
     "futures": "Content Forecast",
     "pageTitle": "{boss} {type}",
     "pageTitleWithoutBoss": "{type}",
-    "pageDescription": "Teams and stats from the Japanese server, plus raid videos. Dates follow the Korean server.",
+    "pageDescription": "Teams and stats from the Japanese server, plus raid videos. Dates follow the Global server.",
     "screens": {
       "overview": "Season Overview",
       "students": "Student Meta",
@@ -177,11 +177,11 @@
   "raidChartMyRecord": {
     "recordServer": "Record server",
     "serverShort": {
-      "kr": "Korea",
+      "kr": "Global",
       "jp": "Japan"
     },
     "server": {
-      "kr": "Korean server",
+      "kr": "Global server",
       "jp": "Japanese server"
     },
     "saveFailed": "{message, select, other {Couldn't save.}}",

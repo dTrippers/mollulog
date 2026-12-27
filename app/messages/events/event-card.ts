@@ -10,6 +10,6 @@ export const messages = defineMessages({
   en: {
     current: "Ongoing",
     upcoming: "Upcoming",
-    noSchedule: "No Korean server schedule yet",
+    noSchedule: "No Global server schedule yet",
   },
 });

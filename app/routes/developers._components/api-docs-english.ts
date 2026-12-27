@@ -238,7 +238,7 @@ export const API_ERRORS_ENGLISH = {
 export const API_ERROR_CONDITIONS_ENGLISH: Readonly<Record<string, string>> = {
   "학생 목록에 없는 학생 UID를 경로에 넣은 경우": "The path has a student UID that is not in the student list",
   "학생 목록에 없거나 한국 서버에 출시되지 않은 학생의 UID로 등록 요청한 경우":
-    "Registering a UID that is not in the student list, or that belongs to a student not released on the Korean server",
+    "Registering a UID that is not in the student list, or that belongs to a student not released on the Global server",
   "등록하지 않은 학생 UID로 요청한 경우": "The request names a student you have not registered",
   "이미 등록한 학생 UID로 요청한 경우": "The request names a student who is already registered",
 };
@@ -247,7 +247,7 @@ export const API_PARAMETER_DESCRIPTIONS_ENGLISH = {
   limit: `Default ${API_STUDENT_PAGE_SIZE} · at most ${API_STUDENT_PAGE_SIZE_MAX}`,
   cursor: "The nextCursor of the previous response",
   // A search matches only the Korean names of students, besides their UIDs.
-  query: `Student UID or Korean name to search for (${API_STUDENT_QUERY_MIN_LENGTH}–${API_STUDENT_QUERY_MAX_LENGTH} characters) · finds only students released on the Korean server · leave out to list all`,
+  query: `Student UID or Korean name to search for (${API_STUDENT_QUERY_MIN_LENGTH}–${API_STUDENT_QUERY_MAX_LENGTH} characters) · finds only students released on the Global server · leave out to list all`,
   studentUid: "Student UID from the student search",
   uids: (resource: "item" | "equipment" | "furniture") =>
     `Comma-separated ${resource} UIDs (at most ${API_GAME_DATA_UIDS_MAX}) · can't be sent with \`limit\` or \`cursor\``,
@@ -298,7 +298,7 @@ export const API_FIELD_DESCRIPTIONS_ENGLISH: Readonly<Record<string, string>> = 
   "학생 목록": "Students",
   // Names come from the Korean server's text.
   "학생 이름": "Student name (Korean)",
-  "한국 서버 출시 여부": "Whether the student is released on the Korean server",
+  "한국 서버 출시 여부": "Whether the student is released on the Global server",
   "동아리 이름 · 동아리가 없으면 null": "Club name (Korean) · null without a club",
   "초기 성급": "Initial star level",
   "지형 적성": "Terrain adaptation",

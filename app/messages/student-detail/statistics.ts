@@ -14,10 +14,10 @@ export const messages = defineMessages({
   en: {
     fallbackTitle: "Student Stats",
     title: ({ fullName }: { fullName: string | number }) => `${fullName} - Total Assault and Grand Assault Stats`,
-    description: ({ name }: { name: string | number }) => `See ${name}'s usage trend, growth, bosses and students used together in Blue Archive Total Assault and Grand Assault. Stats are from the Japanese server, and dates follow the Korean server.`,
+    description: ({ name }: { name: string | number }) => `See ${name}'s usage trend, growth, bosses and students used together in Blue Archive Total Assault and Grand Assault. Stats are from the Japanese server, and dates follow the Global server.`,
     scope: "Japanese server Total Assault and Grand Assault stats only",
     scopeLabel: "About these stats",
-    scopeDetail: "Students who shine in other content, such as Final Restriction Release, can look weaker here. Dates follow the Korean server.",
+    scopeDetail: "Students who shine in other content, such as Final Restriction Release, can look weaker here. Dates follow the Global server.",
     mergedForms: "These stats combine the records of every form.",
   },
 });
