@@ -1,9 +1,9 @@
 {
   "syncDraftLabels": {
     "type": {
-      "student_state": "生徒の現在の状態・育成目標",
+      "student_state": "生徒の現在の育成状況・育成目標",
       "student_tier": "生徒のレアリティ",
-      "item_inventory": "アイテムの保有数"
+      "item_inventory": "アイテムの所持数"
     },
     "itemCount": "アイテム{count, number}個",
     "studentCount": "生徒{count, number}人",
@@ -41,7 +41,7 @@
     "copied": "コピー済み",
     "copy": "コピー",
     "emptyTitle": "エクスポートするデータがありません",
-    "emptyDescription": "募集した生徒を登録するとエクスポートできます。"
+    "emptyDescription": "所持生徒を登録するとエクスポートできます。"
   },
   "pendingSyncDraftList": {
     "empty": "確認待ちのデータはありません",
@@ -141,7 +141,7 @@
     "inputLabel": "{student}の{target, select, true {目標} other {}}{field}",
     "lowConfidence": "認識の信頼度が低くなっています。",
     "unreadable": "インポートした生徒データを読み取れません",
-    "tabCurrent": "生徒の現在の状態（{value, number}）",
+    "tabCurrent": "現在の育成状況（{value, number}）",
     "tabTarget": "育成目標（{value, number}）",
     "tabsLabel": "インポートしたデータの種類",
     "filtersLabel": "確認フィルター",
@@ -164,7 +164,7 @@
   "syncDraftReview": {
     "lowConfidence": "認識の信頼度が低くなっています。",
     "lowerTier": "レアリティが現在の値より低くなります。",
-    "lowerQuantity": "保有数が現在の値より少なくなります。",
+    "lowerQuantity": "所持数が現在の値より少なくなります。",
     "tabsLabel": "インポートしたデータの種類",
     "filtersLabel": "確認フィルター",
     "all": "すべて（{value, number}）",
@@ -175,7 +175,7 @@
     "nothingChanges": "変更される値はありません",
     "selectAll": "表示中の{tier, select, true {生徒} other {アイテム}}をすべて選択",
     "entry": "{tier, select, true {生徒} other {アイテム}}",
-    "currentColumn": "{tier, select, true {現在の値} other {保有数}}",
+    "currentColumn": "{tier, select, true {現在の値} other {所持数}}",
     "newColumn": "反映する値",
     "changeColumn": "変化",
     "current": "現在の値",
@@ -194,7 +194,7 @@
     "conflict": "別の場所で値が変更されました。再読み込みして、もう一度確認してください。",
     "appliedTitle": "反映済み",
     "alreadyApplied": "すでにプロフィールに反映したデータのため、もう一度反映することはできません。",
-    "seeRecruited": "現在の値は「募集した生徒」で確認できます。",
+    "seeRecruited": "現在の値は「所持生徒」で確認できます。",
     "discardedTitle": "削除済み",
     "alreadyDiscarded": "すでに削除したデータのため、反映できません。",
     "expiredTitle": "期限切れ",
@@ -202,13 +202,13 @@
     "importAgain": "反映するには、データをもう一度インポートしてください。",
     "loadFailed": "インポートしたデータを読み込めませんでした",
     "notFound": "インポートしたデータが見つかりません",
-    "notFoundHint": "アドレスが間違っているか、別のアカウントのデータである可能性があります。",
+    "notFoundHint": "URLが間違っているか、別のアカウントのデータである可能性があります。",
     "backToImport": "データのインポートに戻る"
   },
   "historyList": {
     "listLabel": "{date}のデータ変更履歴",
-    "ownedResources": "保有アイテム",
-    "ownedFurniture": "保有家具",
+    "ownedResources": "所持アイテム",
+    "ownedFurniture": "所持家具",
     "connected": "連携",
     "scopesExpanded": "権限の追加",
     "disconnected": "連携解除",
@@ -217,8 +217,8 @@
     "keyUpdated": "APIキーの編集",
     "keyRevoked": "APIキーの削除",
     "unknownKeyAction": "キーの情報を確認できません",
-    "recruitedAdded": "募集済みに登録",
-    "recruitedRemoved": "募集済みを解除",
+    "recruitedAdded": "所持済みに登録",
+    "recruitedRemoved": "所持済みを解除",
     "itemsChanged": "{count}件の項目を変更",
     "noApplicationName": "アプリケーションの情報を確認できません",
     "noKeyName": "キーの名前を確認できません",
@@ -253,8 +253,8 @@
     "noFurniture": "家具の情報が見つかりません",
     "noResource": "アイテムの情報が見つかりません",
     "notSet": "未入力",
-    "recruited": "募集済み",
-    "notRecruited": "未募集",
+    "recruited": "所持済み",
+    "notRecruited": "未所持",
     "notEquipped": "未装備",
     "unreadableValue": "変更した値を表示できません",
     "quantity": "{value}個"

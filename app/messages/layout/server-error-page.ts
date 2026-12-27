@@ -26,7 +26,7 @@ export const messages = defineMessages({
     contact: {
       before: "",
       link: "お問い合わせメール",
-      after: "で状況をお知らせいただければ、早めに解決できます。",
+      after: "で状況をお知らせいただくと、迅速に対応できます。",
     },
   },
 });

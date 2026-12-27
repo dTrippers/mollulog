@@ -103,7 +103,7 @@ export const messages = defineMessages({
     regenerate: "再発行",
     regenerating: "再発行中…",
     confirmRegenerate: "Client Secret再発行の確認",
-    regenerateDescription: "新しいClient Secretを発行すると、以前のsecretはすぐに使用できなくなります。",
+    regenerateDescription: "新しいClient Secretを発行すると、以前のClient Secretはすぐに使用できなくなります。",
     settings: "設定",
     saved: "変更を保存しました。",
     save: "保存",

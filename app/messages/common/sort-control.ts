@@ -35,7 +35,7 @@ export const messages = defineMessages({
     signInDescription: "ログイン後に利用可能：ログインして自分の記録で並び替え・絞り込み",
     myTier: {
       before: "自分の",
-      after: "レアリティ",
+      after: "ランク",
     },
   },
 });

@@ -33,6 +33,6 @@ export const messages = defineMessages({
     gradings: "評価",
     fallbackTitle: "生徒情報",
     title: ({ fullName }: { fullName: string | number }) => `${fullName} - ブルーアーカイブの生徒スキル・評価・統計`,
-    description: ({ name }: { name: string | number }) => `ブルーアーカイブの${name}のプロフィール、スキル、育成度別の能力値と、日本版の総力戦・大決戦の統計や評価を確認できます。`,
+    description: ({ name }: { name: string | number }) => `ブルーアーカイブの${name}のプロフィール、スキル、育成状況別の能力値と、日本版の総力戦・大決戦の統計や評価を確認できます。`,
   },
 });

@@ -48,7 +48,7 @@ export const messages = defineMessages({
     title: "生徒ボーナス",
     description: "財貨ごとに、ボーナスが高い生徒から順にストライカー4人、スペシャル2人まで適用されます。",
     selectStudents: ({ selected, total }: { selected: number; total: number }) => `生徒を選択・${formatNumber(selected)} / ${formatNumber(total)}`,
-    applyRecruited: "募集した生徒を反映",
+    applyRecruited: "所持生徒を反映",
     selectAll: "すべて選択",
     reset: "リセット",
     viewLabel: "生徒ボーナスの表示",
@@ -61,6 +61,6 @@ export const messages = defineMessages({
     perItem: "財貨ごとに選択",
     striker: "ストライカー",
     special: "スペシャル",
-    recruited: "募集済み",
+    recruited: "所持済み",
   },
 });

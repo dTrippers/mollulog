@@ -119,7 +119,7 @@ export const messages = defineMessages({
     clearFilters: "絞り込み解除",
     categoryFilter: "分類",
     rarityFilter: "レア度",
-    interactionFilter: "家具モーションのある生徒あり",
+    interactionFilter: "家具モーションあり",
     resultSummary: ({ shown, total }: { shown: number; total: number }) => `全${formatNumber(total)}種中${formatNumber(shown)}種を表示中`,
     loading: "読み込み中...",
     retry: "もう一度試す",

@@ -6,7 +6,7 @@
     "removeFavorite": "お気に入りから外す",
     "addFavorite": "お気に入りに登録",
     "deleteRecord": "募集記録を削除",
-    "markRecruited": "募集済みにする",
+    "markRecruited": "所持済みにする",
     "preparing": "情報を準備中",
     "aiTitle": "AI募集アドバイス",
     "aiDescription": "「募集アドバイス」で詳しい情報を確認できます",
@@ -85,8 +85,8 @@
       "archive": "アーカイブ"
     },
     "recruitment": {
-      "recruited": "募集済み",
-      "unrecruited": "未募集"
+      "recruited": "所持済み",
+      "unrecruited": "未所持"
     },
     "cover": {
       "usable": "遮蔽可",
@@ -94,7 +94,7 @@
     },
     "baseCostume": {
       "label": "基本",
-      "accessibleLabel": "基本の衣装"
+      "accessibleLabel": "基本衣装"
     },
     "upcoming": "予定",
     "upcomingRelease": "{date}実装予定",
@@ -197,8 +197,8 @@
   "page": {
     "title": "生徒一覧",
     "documentTitle": "生徒一覧 | MolluLog",
-    "description": "ブルーアーカイブの生徒のプロフィール、スキル、ステータス、育成度別の能力値と、総力戦・大決戦の統計を確認できます。",
-    "recruitedStudents": "募集した生徒",
+    "description": "ブルーアーカイブの生徒のプロフィール、スキル、ステータス、育成状況別の能力値と、総力戦・大決戦の統計を確認できます。",
+    "recruitedStudents": "所持生徒",
     "filter": "フィルター",
     "resultCount": "{count}人",
     "display": "表示設定",

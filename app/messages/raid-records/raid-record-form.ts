@@ -120,6 +120,6 @@ export const messages = defineMessages({
     teamCount: "部隊数",
     teamTitle: ({ number }: { number: string | number }) => `部隊${number}`,
     addTeam: "部隊を追加",
-    teamLimit: ({ limit }: { limit: string | number }) => `部隊は${limit}つまで追加できます。`,
+    teamLimit: ({ limit }: { limit: string | number }) => `部隊は${limit}部隊まで追加できます。`,
   },
 });

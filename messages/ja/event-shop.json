@@ -102,7 +102,7 @@
     "title": "生徒ボーナス",
     "description": "財貨ごとに、ボーナスが高い生徒から順にストライカー4人、スペシャル2人まで適用されます。",
     "selectStudents": "生徒を選択・{selected, number} / {total, number}",
-    "applyRecruited": "募集した生徒を反映",
+    "applyRecruited": "所持生徒を反映",
     "selectAll": "すべて選択",
     "reset": "リセット",
     "viewLabel": "生徒ボーナスの表示",
@@ -115,7 +115,7 @@
     "perItem": "財貨ごとに選択",
     "striker": "ストライカー",
     "special": "スペシャル",
-    "recruited": "募集済み"
+    "recruited": "所持済み"
   },
   "shopItemsSection": {
     "favorite": "お気に入り",
@@ -189,7 +189,7 @@
     "currencies": "財貨",
     "short": "{amount, number}不足",
     "enough": "十分",
-    "signInNote": "ログインするとアカウントに保存・募集した生徒を反映",
+    "signInNote": "ログインするとアカウントに保存・所持生徒を反映",
     "signIn": "ログイン",
     "dataNoteTitle": "ゲームデータが日本版と異なる場合があります",
     "dataNote": "データが不正確な場合があります",

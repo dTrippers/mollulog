@@ -30,10 +30,10 @@
     },
     "plan": {
       "title": "目標を決めて計画を立てましょう",
-      "context": "目標に合わせて必要なリソースを計算し、日付ごとのスケジュールにまとめられます。"
+      "context": "目標に合わせて必要な素材を計算し、日付ごとのスケジュールにまとめられます。"
     },
     "farming": {
-      "title": "必要なリソースを集めましょう",
+      "title": "必要な素材を集めましょう",
       "context": "効率のよい入手ルートを計算し、すぐに受け取れる報酬もあわせて確認できます。"
     },
     "strategy": {
@@ -52,8 +52,8 @@
     "recruit-recommendation": "今後のピックアップ生徒の募集優先順位",
     "pyroxene-planner": "お気に入り生徒の募集時点の予想青輝石を計算",
     "integrated-planner": "日付ごとの募集・青輝石・イベントショップの計画",
-    "student-growth-planner": "現在の育成状況から目標までに必要なリソースを計算",
-    "resource-planner": "リソースごとの所持数・必要数を管理",
+    "student-growth-planner": "現在の育成状況から目標までに必要な素材を計算",
+    "resource-planner": "素材ごとの所持数・必要数を管理",
     "relationship-calculator": "目標の絆ランクまでに必要な贈り物の数",
     "event-shop-calculator": "イベントショップの購入目標に必要な掃討回数",
     "ap-planner": "イベントショップの目標に必要なAPと貯める順番",
@@ -126,8 +126,8 @@
     "review": "評価",
     "strongPerformance": "性能が高い",
     "growthGoal": "育成目標",
-    "neededResources": "必要リソース",
-    "amountByResource": "リソース別の数",
+    "neededResources": "必要素材",
+    "amountByResource": "素材別の数",
     "held": "所持",
     "needed": "必要",
     "short": "{count}個不足",
@@ -176,7 +176,7 @@
     "metaDescription": "ブルーアーカイブの募集システムを理解して、未来視やプランナーなど必要なMolluLogの機能をすぐに使ってみましょう"
   },
   "costQuestion": {
-    "intro": "呼び出しチャージ0から始めて、ピックアップ生徒1人を募集できる確率と、それまでに必要なリソースです。",
+    "intro": "呼び出しチャージ0から始めて、ピックアップ生徒1人を募集できる確率と、それまでに必要なアイテムです。",
     "certain": "確定",
     "outcomeCertain": "ピックアップ生徒確定",
     "outcomeChance": "ピックアップ生徒を募集できる確率{probability}",
@@ -268,8 +268,8 @@
     "metaDescription": "ブルーアーカイブ（グローバル版）の募集の種類と、呼び出しチャージ・募集回数特典のルールを理解して、ピックアップ確率と必要な青輝石を自分で計算してみましょう",
     "signInRequired": "ログインが必要",
     "nextHeading": "次は自分の募集の準備をしましょう",
-    "sourcesBefore": "出典：ブルーアーカイブ公式ゲームガイド（韓国語）",
-    "sourcesAfter": "、2026/11/10のアップデート案内、グローバル版のゲームデータ・確認日2026/12/22",
+    "sourcesBefore": "出典：ブルーアーカイブ公式ゲームガイド（韓国語）「",
+    "sourcesAfter": "」、2026/11/10のアップデート案内、グローバル版のゲームデータ・確認日2026/12/22",
     "simulatorPrompt": "実際のピックアップ生徒で募集を試してみましょう",
     "simulatorName": "募集シミュレーション",
     "carryOverPrompt": "次の募集の種類を確認しましょう",

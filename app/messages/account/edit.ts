@@ -100,7 +100,7 @@ export const messages = defineMessages({
     visibilityDescription: "プロフィールと作成したコンテンツをほかの人に公開します。",
     visibilityToggle: "プロフィールを公開",
     growthTitle: "生徒の育成状況を公開",
-    growthDescription: "募集した生徒の育成状況をほかの人に公開します。",
+    growthDescription: "所持生徒の育成状況をほかの人に公開します。",
     growthToggle: "生徒の育成状況を公開",
     linked: "連携済み",
     link: "連携する",

@@ -1,7 +1,7 @@
 {
   "validation": {
     "integer": "{label}は整数で入力してください。",
-    "tierRange": "★は★{initialTier}から固有武器{maxWeaponTier}までの範囲で選んでください。",
+    "tierRange": "★は★{initialTier}から固有武器★{maxWeaponTier}までの範囲で選んでください。",
     "weaponBeforeEquip": "固有武器Lvは、固有武器を装備してから入力できます。",
     "weaponMax": "固有武器★{weaponTier}では、固有武器Lvは{max}まで入力できます。",
     "abilityBeforeEquip": "能力解放は固有武器を装備してから入力できます。",
@@ -17,7 +17,7 @@
     "love": "推し"
   },
   "batchRow": {
-    "notRecruited": "募集した生徒ではないため、保存できませんでした。",
+    "notRecruited": "所持生徒ではないため、保存できませんでした。",
     "invalidValue": "保存する値が正しくありません。",
     "bondRequired": "絆ランクは空欄にできません。"
   },
@@ -54,7 +54,7 @@
     "gradings": "評価",
     "fallbackTitle": "生徒情報",
     "title": "{fullName} - ブルーアーカイブの生徒スキル・評価・統計",
-    "description": "ブルーアーカイブの{name}のプロフィール、スキル、育成度別の能力値と、日本版の総力戦・大決戦の統計や評価を確認できます。"
+    "description": "ブルーアーカイブの{name}のプロフィール、スキル、育成状況別の能力値と、日本版の総力戦・大決戦の統計や評価を確認できます。"
   },
   "studentRaidRecordList": {
     "title": "総力戦・大決戦の詳細記録",
@@ -88,20 +88,20 @@
     "empty": "編成の記録が足りません"
   },
   "studentRaidInvestmentChart": {
-    "title": "育成度別の編成比率",
+    "title": "育成状況別の編成比率",
     "empty": "自前で編成した記録がありません。",
     "includesFive": "★5を含む",
     "orLower": "以下",
     "myStudent": "自分の生徒",
-    "myGrowth": "自分の育成度",
+    "myGrowth": "自分の育成状況",
     "times": "{count}回",
     "weapon": "固有武器",
     "mostCommon": "{label}での編成が最多",
     "fiveOrWeapon": "固有1",
     "threeOrLower": "★3以下",
-    "needsHigh": "高い育成度が必要です",
+    "needsHigh": "十分な育成が必要です",
     "needsSome": "ある程度の育成が必要です",
-    "needsLittle": "育成度が低くても十分です"
+    "needsLittle": "育成が浅くても十分です"
   },
   "studentRaidSummaryCard": {
     "title": "自前vs助っ人",
@@ -135,12 +135,12 @@
     "failed": "分析情報を読み込めませんでした",
     "together": "一緒に編成{count, number}回",
     "myStudent": "自分の生徒",
-    "notRecruited": "未募集"
+    "notRecruited": "未所持"
   },
   "statistics": {
     "fallbackTitle": "生徒の統計",
     "title": "{fullName} - 総力戦・大決戦の統計",
-    "description": "ブルーアーカイブの{name}の編成の推移、育成度、ボス別の活躍度と、一緒に編成される生徒を日本版の統計で確認できます。",
+    "description": "ブルーアーカイブの{name}の編成の推移、育成状況、ボス別の活躍度と、一緒に編成される生徒を日本版の統計で確認できます。",
     "scope": "日本版の総力戦・大決戦の統計のみです",
     "scopeLabel": "統計の範囲について",
     "scopeDetail": "制約解除決戦など他のコンテンツで活躍する生徒は、おすすめ度が低く表示されることがあります。日程はグローバル版です",
@@ -152,9 +152,9 @@
     "retry": "もう一度試す",
     "signInToUse": "ログインで利用可能",
     "saved": "反映済み",
-    "title": "育成度",
+    "title": "育成状況",
     "close": "閉じる",
-    "settings": "育成度の設定",
+    "settings": "育成状況の設定",
     "star": "神秘解放",
     "level": "レベル",
     "bond": "絆ランク",
@@ -190,7 +190,7 @@
     "stale": "ページが最新ではないため保存できませんでした。再読み込みしてから、もう一度入力してください。",
     "statsTitle": "能力値",
     "skillEffects": "スキル効果を反映",
-    "editGrowth": "育成度を編集",
+    "editGrowth": "育成状況を編集",
     "reload": "再読み込み",
     "retry": "もう一度試す",
     "knowledgeFailed": "用語の説明を読み込めませんでした。",
@@ -206,11 +206,11 @@
     "weaponEnhancementLabel": "固有武器★{stage}強化",
     "weapon": "固有武器",
     "weaponStars": "★{stars}",
-    "weaponLocked": "未開放",
+    "weaponLocked": "未解放",
     "level": "レベル",
     "levelShort": "Lv.",
     "equipment": "装備",
-    "equipmentLocked": "Lv.{level}で開放",
+    "equipmentLocked": "Lv.{level}で解放",
     "tier": "Tier",
     "equipmentTier": "{name}のTier",
     "equipmentLevel": "{name}のレベル",

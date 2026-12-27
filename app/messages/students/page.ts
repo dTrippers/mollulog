@@ -38,8 +38,8 @@ export const messages = defineMessages({
   ja: {
     title: "生徒一覧",
     documentTitle: "生徒一覧 | MolluLog",
-    description: "ブルーアーカイブの生徒のプロフィール、スキル、ステータス、育成度別の能力値と、総力戦・大決戦の統計を確認できます。",
-    recruitedStudents: "募集した生徒",
+    description: "ブルーアーカイブの生徒のプロフィール、スキル、ステータス、育成状況別の能力値と、総力戦・大決戦の統計を確認できます。",
+    recruitedStudents: "所持生徒",
     filter: "フィルター",
     resultCount: ({ count }: { count: number }) => `${count}人`,
     display: "表示設定",

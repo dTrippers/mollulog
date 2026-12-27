@@ -23,7 +23,7 @@ export const messages = defineMessages({
   ja: {
     fallbackTitle: "生徒の統計",
     title: ({ fullName }: { fullName: string | number }) => `${fullName} - 総力戦・大決戦の統計`,
-    description: ({ name }: { name: string | number }) => `ブルーアーカイブの${name}の編成の推移、育成度、ボス別の活躍度と、一緒に編成される生徒を日本版の統計で確認できます。`,
+    description: ({ name }: { name: string | number }) => `ブルーアーカイブの${name}の編成の推移、育成状況、ボス別の活躍度と、一緒に編成される生徒を日本版の統計で確認できます。`,
     scope: "日本版の総力戦・大決戦の統計のみです",
     scopeLabel: "統計の範囲について",
     scopeDetail: "制約解除決戦など他のコンテンツで活躍する生徒は、おすすめ度が低く表示されることがあります。日程はグローバル版です",

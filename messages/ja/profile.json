@@ -36,11 +36,11 @@
     "contactLink": "ご意見・お問い合わせページ",
     "contactAfter": "からお送りください。",
     "recordSummary": "記録のまとめ",
-    "recruitedStudents": "募集した生徒",
-    "viewRecruitedStudents": "{count, plural, other {募集した生徒{text}人を見る}}",
+    "recruitedStudents": "所持生徒",
+    "viewRecruitedStudents": "{count, plural, other {所持生徒{text}人を見る}}",
     "outOf": "/ {total}人",
     "studentsByTier": "レアリティ別の生徒数",
-    "notRecruited": "未募集",
+    "notRecruited": "未所持",
     "star": "★{tier}",
     "exclusiveWeapon": "固有武器{level}",
     "records": "募集履歴",
@@ -80,6 +80,6 @@
   "notFound": {
     "pageTitle": "プロフィール",
     "title": "先生が見つかりません",
-    "description": "アドレスの@IDをもう一度確認してください。"
+    "description": "URLの@IDをもう一度確認してください。"
   }
 }

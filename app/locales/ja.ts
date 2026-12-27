@@ -177,7 +177,7 @@ export const minigameTypeLabels: Record<keyof typeof koreanMinigameTypeLabels, s
 export const campaignCategoryLocale: Record<string, string> = {
   bounty_hunt: "指名手配",
   commision: "特別依頼",
-  exp: "経験値",
+  exp: "先生レベル経験値",
   mission_hard: "任務（Hard）",
   mission_normal: "任務（Normal）",
   schedule: "スケジュール",
@@ -187,7 +187,7 @@ export const campaignCategoryLocale: Record<string, string> = {
 
 export const drillTypeLocale: Record<string, string> = {
   shooting: "射撃",
-  defense: "防衛",
+  defense: "防御",
   assault: "突破",
   escort: "護衛",
 };

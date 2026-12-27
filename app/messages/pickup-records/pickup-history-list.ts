@@ -24,7 +24,7 @@ export const messages = defineMessages({
     title: "募集履歴",
     add: "募集記録を追加",
     empty: "募集記録はまだありません",
-    emptyDescription: "募集結果を残すと募集統計が計算され、獲得した生徒が募集した生徒に追加されます。",
+    emptyDescription: "募集結果を残すと募集統計が計算され、獲得した生徒が所持生徒に追加されます。",
     more: "もっと見る",
     unavailable: "この募集記録を読み込めませんでした",
     retry: "もう一度試す",

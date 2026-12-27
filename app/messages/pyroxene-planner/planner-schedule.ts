@@ -39,6 +39,6 @@ export const messages = defineMessages({
     date: "日付",
     content: "内容",
     change: "増減",
-    remaining: "残りアイテム",
+    remaining: "残高",
   },
 });

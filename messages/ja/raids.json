@@ -1,14 +1,14 @@
 {
   "tierStack": {
     "weapon": "固有武器",
-    "myGrowth": "自分の育成度",
-    "myGrowthMark": "自分の育成度"
+    "myGrowth": "自分の育成状況",
+    "myGrowthMark": "自分の育成状況"
   },
   "raidPartyCard": {
     "unknownStudent": "不明な生徒",
     "startingSkill": "開始スキル{order}",
     "assist": "助っ人",
-    "unrecruited": "未募集",
+    "unrecruited": "未所持",
     "party": "部隊{number}"
   },
   "raidPortalParts": {
@@ -51,7 +51,7 @@
     "terrain": "地形",
     "allTerrains": "すべての地形",
     "defenseType": "防御タイプ",
-    "allDefenses": "すべての防御",
+    "allDefenses": "すべての防御タイプ",
     "seasonCount": "{count, number}シーズン",
     "reset": "フィルターをリセット",
     "empty": "条件に合うシーズンがありません",
@@ -73,7 +73,7 @@
     "type": "種類",
     "role": "クラス",
     "defenseType": "防御タイプ",
-    "allDefenses": "すべての防御",
+    "allDefenses": "すべての防御タイプ",
     "unknownStudent": "生徒情報なし",
     "fullName": "{name}（{variant}）",
     "forecast": "日程予想",

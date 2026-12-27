@@ -68,7 +68,7 @@ export const messages = defineMessages({
     currencies: "財貨",
     short: ({ amount }: { amount: number }) => `${formatNumber(amount)}不足`,
     enough: "十分",
-    signInNote: "ログインするとアカウントに保存・募集した生徒を反映",
+    signInNote: "ログインするとアカウントに保存・所持生徒を反映",
     signIn: "ログイン",
     dataNoteTitle: "ゲームデータが日本版と異なる場合があります",
     dataNote: "データが不正確な場合があります",

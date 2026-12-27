@@ -259,8 +259,8 @@ export const messages = defineMessages({
       archive: "アーカイブ",
     },
     recruitment: {
-      recruited: "募集済み",
-      unrecruited: "未募集",
+      recruited: "所持済み",
+      unrecruited: "未所持",
     },
     cover: {
       usable: "遮蔽可",
@@ -268,7 +268,7 @@ export const messages = defineMessages({
     },
     baseCostume: {
       label: "基本",
-      accessibleLabel: "基本の衣装",
+      accessibleLabel: "基本衣装",
     },
     upcoming: "予定",
     upcomingRelease: ({ date }: { date: string | number }) => `${date}実装予定`,

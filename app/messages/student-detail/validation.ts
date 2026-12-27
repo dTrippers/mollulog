@@ -27,7 +27,7 @@ export const messages = defineMessages({
   },
   ja: {
     integer: ({ label }: { label: string | number }) => `${label}は整数で入力してください。`,
-    tierRange: ({ initialTier, maxWeaponTier }: { initialTier: string | number; maxWeaponTier: string | number }) => `★は★${initialTier}から固有武器${maxWeaponTier}までの範囲で選んでください。`,
+    tierRange: ({ initialTier, maxWeaponTier }: { initialTier: string | number; maxWeaponTier: string | number }) => `★は★${initialTier}から固有武器★${maxWeaponTier}までの範囲で選んでください。`,
     weaponBeforeEquip: "固有武器Lvは、固有武器を装備してから入力できます。",
     weaponMax: ({ max, weaponTier }: { max: string | number; weaponTier: string | number }) => `固有武器★${weaponTier}では、固有武器Lvは${max}まで入力できます。`,
     abilityBeforeEquip: "能力解放は固有武器を装備してから入力できます。",

@@ -94,7 +94,7 @@ export const messages = defineMessages({
   ja: {
     postTypes: {
       student_review: "生徒の評価",
-      event_opinion: "イベントの意見",
+      event_opinion: "イベントの感想・意見",
       youtube_video: "動画",
       recruitment_result: "募集結果",
       walkthrough_timeline: "攻略・タイムライン",
@@ -105,7 +105,7 @@ export const messages = defineMessages({
     unknownAuthor: "不明",
     edited: "編集済み",
     private: "非公開",
-    totalPulls: "総募集",
+    totalPulls: "総募集回数",
     notEntered: "未入力",
     pulls: ({ count }: { count: string | number }) => `${count}回`,
     pickup: "ピックアップ",
@@ -117,7 +117,7 @@ export const messages = defineMessages({
     showAllComments: ({ count }: { count: number }) => `コメント${count}件をすべて見る`,
     noComments: "まだコメントはありません",
     writeComment: "コメントを書く",
-    commentPlaceholder: "コメントを投稿しましょう",
+    commentPlaceholder: "コメントを入力",
     postComment: "コメントを投稿",
     signInToComment: "ログインするとコメントを投稿できます。",
     signIn: "ログイン",
@@ -132,7 +132,7 @@ export const messages = defineMessages({
     loading: "読み込み中…",
     retry: "もう一度試す",
     loadFailed: "投稿を読み込めませんでした。",
-    loadMoreFailed: "投稿をさらに読み込めませんでした。",
+    loadMoreFailed: "投稿を追加で読み込めませんでした。",
     loadMore: "もっと見る",
   },
 });

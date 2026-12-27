@@ -320,7 +320,7 @@ export const messages = defineMessages({
     reloadNewer: "新しい計画を読み込む",
     scoreTierLabel: ({ score, tier }: { score: number; tier: string | number }) => `${tier}段階・${formatNumber(score)}`,
     initialTierNotice: "募集していない生徒のため、初期レアリティで計算します。",
-    recruitedSourceLabel: "募集した生徒",
+    recruitedSourceLabel: "所持生徒",
     recruitedSourceSuffix: "から読み込みました",
     inventoryPlanner: "素材プランナー",
     inventorySourceSuffix: ({ date }: { date: string | number }) => `から読み込みました（${date}時点）`,

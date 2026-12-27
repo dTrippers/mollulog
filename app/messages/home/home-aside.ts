@@ -78,7 +78,7 @@ export const messages = defineMessages({
     },
     postTypes: {
       student_review: "生徒の評価",
-      event_opinion: "イベントの意見",
+      event_opinion: "イベントの感想・意見",
       walkthrough_timeline: "攻略・タイムライン",
     },
     otherPostType: "攻略",

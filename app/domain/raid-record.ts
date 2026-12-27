@@ -740,7 +740,7 @@ export function parseRaidRecordParties(
     if (count > RAID_RECORD_LIMITS.partiesPerDefenseType) {
       throw new InvalidRaidRecordError(
         `파티는 ${RAID_RECORD_LIMITS.partiesPerDefenseType}개까지 추가할 수 있어요.`,
-        `You can add up to ${RAID_RECORD_LIMITS.partiesPerDefenseType} teams.`, `部隊は${RAID_RECORD_LIMITS.partiesPerDefenseType}つまで追加できます。`,
+        `You can add up to ${RAID_RECORD_LIMITS.partiesPerDefenseType} teams.`, `部隊は${RAID_RECORD_LIMITS.partiesPerDefenseType}部隊まで追加できます。`,
       );
     }
     countByDefenseType.set(defenseType, count);

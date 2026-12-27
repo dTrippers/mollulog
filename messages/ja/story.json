@@ -33,7 +33,7 @@
     "recruitAtLeast": "{count}人以上募集",
     "conditionMet": "条件達成",
     "missing": "{count}人不足",
-    "unrecruited": "{name}（未募集）",
+    "unrecruited": "{name}（未所持）",
     "nameUnavailable": "名前不明"
   }
 }

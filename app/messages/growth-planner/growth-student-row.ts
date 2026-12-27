@@ -54,7 +54,7 @@ export const messages = defineMessages({
     reload: "再読み込み",
     retry: "もう一度試す",
     notRecruited: "まだ募集していない生徒です",
-    enroll: "募集した生徒に登録",
+    enroll: "所持生徒に登録",
     setAllMax: "すべて最大",
     setAllMaxName: ({ name, side }: { name: string | number; side: string | number }) => `${name}の${side}をすべて最大`,
     dragName: ({ name }: { name: string | number }) => `${name}の順番を移動`,

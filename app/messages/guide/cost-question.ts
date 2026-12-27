@@ -34,7 +34,7 @@ export const messages = defineMessages({
     assumption: "Assumes you use the 10-Recruitment Tickets from Mileage rewards right away.",
   },
   ja: {
-    intro: "呼び出しチャージ0から始めて、ピックアップ生徒1人を募集できる確率と、それまでに必要なリソースです。",
+    intro: "呼び出しチャージ0から始めて、ピックアップ生徒1人を募集できる確率と、それまでに必要なアイテムです。",
     certain: "確定",
     outcomeCertain: "ピックアップ生徒確定",
     outcomeChance: ({ probability }: { probability: string | number }) => `ピックアップ生徒を募集できる確率${probability}`,

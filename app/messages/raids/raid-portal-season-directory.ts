@@ -45,7 +45,7 @@ export const messages = defineMessages({
     terrain: "地形",
     allTerrains: "すべての地形",
     defenseType: "防御タイプ",
-    allDefenses: "すべての防御",
+    allDefenses: "すべての防御タイプ",
     seasonCount: ({ count }: { count: number }) => `${formatNumber(count)}シーズン`,
     reset: "フィルターをリセット",
     empty: "条件に合うシーズンがありません",

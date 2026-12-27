@@ -16,7 +16,7 @@ export const messages = defineMessages({
   },
   ja: {
     pageTitle: "募集履歴",
-    description: ({ username }: { username: string | number }) => `${username}先生が募集した生徒の一覧を確認できます`,
+    description: ({ username }: { username: string | number }) => `${username}先生の所持生徒の一覧を確認できます`,
     uidMissing: "削除する募集記録を確認できません",
     loadFailed: "募集記録を読み込めませんでした",
   },

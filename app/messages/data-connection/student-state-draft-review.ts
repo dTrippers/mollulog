@@ -226,7 +226,7 @@ export const messages = defineMessages({
     inputLabel: ({ field, student, target }: { field: string | number; student: string | number; target: boolean }) => `${student}の${target ? `目標` : ``}${field}`,
     lowConfidence: "認識の信頼度が低くなっています。",
     unreadable: "インポートした生徒データを読み取れません",
-    tabCurrent: ({ value }: { value: number }) => `生徒の現在の状態（${formatNumber(value)}）`,
+    tabCurrent: ({ value }: { value: number }) => `現在の育成状況（${formatNumber(value)}）`,
     tabTarget: ({ value }: { value: number }) => `育成目標（${formatNumber(value)}）`,
     tabsLabel: "インポートしたデータの種類",
     filtersLabel: "確認フィルター",

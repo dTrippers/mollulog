@@ -54,7 +54,7 @@ export const messages = defineMessages({
   ja: {
     lowConfidence: "認識の信頼度が低くなっています。",
     lowerTier: "レアリティが現在の値より低くなります。",
-    lowerQuantity: "保有数が現在の値より少なくなります。",
+    lowerQuantity: "所持数が現在の値より少なくなります。",
     tabsLabel: "インポートしたデータの種類",
     filtersLabel: "確認フィルター",
     all: ({ value }: { value: number }) => `すべて（${formatNumber(value)}）`,
@@ -65,7 +65,7 @@ export const messages = defineMessages({
     nothingChanges: "変更される値はありません",
     selectAll: ({ tier }: { tier: boolean }) => `表示中の${tier ? `生徒` : `アイテム`}をすべて選択`,
     entry: ({ tier }: { tier: boolean }) => `${tier ? `生徒` : `アイテム`}`,
-    currentColumn: ({ tier }: { tier: boolean }) => `${tier ? `現在の値` : `保有数`}`,
+    currentColumn: ({ tier }: { tier: boolean }) => `${tier ? `現在の値` : `所持数`}`,
     newColumn: "反映する値",
     changeColumn: "変化",
     current: "現在の値",

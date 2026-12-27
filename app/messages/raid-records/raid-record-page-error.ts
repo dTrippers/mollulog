@@ -25,8 +25,8 @@ export const messages = defineMessages({
     privateTitle: "非公開のプロフィールです",
     privateDescription: "このプロフィールの情報と作成したコンテンツは、本人のみ閲覧できます。",
     senseiTitle: "先生が見つかりません",
-    senseiDescription: "アドレスの@IDをもう一度確認してください。",
+    senseiDescription: "URLの@IDをもう一度確認してください。",
     recordTitle: "記録が見つかりません",
-    recordDescription: "削除されたか、アドレスが間違っている可能性があります。",
+    recordDescription: "削除されたか、URLが間違っている可能性があります。",
   },
 });

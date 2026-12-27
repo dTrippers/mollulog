@@ -15,6 +15,6 @@ export const messages = defineMessages({
   ja: {
     pageTitle: "プロフィール",
     title: "先生が見つかりません",
-    description: "アドレスの@IDをもう一度確認してください。",
+    description: "URLの@IDをもう一度確認してください。",
   },
 });

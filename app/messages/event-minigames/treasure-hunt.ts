@@ -188,7 +188,7 @@ export const messages = defineMessages({
     calculating: "宝探しの消費量を計算しています",
     calculationComplete: "宝探しの消費量の計算が完了しました",
     progress: ({ percentage }: { percentage: string | number }) => `計算中（${percentage}%）`,
-    simulationAssumption: "すべての宝物を開けると仮定したシミュレーション結果です",
+    simulationAssumption: "すべての宝物を発見する前提のシミュレーション結果です",
     totalRewards: "総獲得報酬",
     treasureRewards: "発見報酬",
     openRewards: "オープン報酬",

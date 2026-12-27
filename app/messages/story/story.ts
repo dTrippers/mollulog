@@ -110,7 +110,7 @@ export const messages = defineMessages({
     recruitAtLeast: ({ count }: { count: string | number }) => `${count}人以上募集`,
     conditionMet: "条件達成",
     missing: ({ count }: { count: string | number }) => `${count}人不足`,
-    unrecruited: ({ name }: { name: string | number }) => `${name}（未募集）`,
+    unrecruited: ({ name }: { name: string | number }) => `${name}（未所持）`,
     nameUnavailable: "名前不明",
   },
 });

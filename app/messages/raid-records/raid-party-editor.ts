@@ -48,7 +48,7 @@ export const messages = defineMessages({
   ja: {
     expand: ({ title }: { title: string | number }) => `${title}を開く`,
     studentCount: ({ count }: { count: number }) => `${count}人`,
-    refill: "募集した生徒の情報で入力し直す",
+    refill: "所持生徒の情報で入力し直す",
     refillShort: "入力し直す",
     remove: ({ title }: { title: string | number }) => `${title}を削除`,
     assist: "助っ人",
@@ -62,8 +62,8 @@ export const messages = defineMessages({
     markAssist: "助っ人に指定",
     clearSlot: "枠を空にする",
     results: "生徒の検索結果",
-    notRecruitedSuffix: "、未募集",
-    notRecruited: "未募集",
+    notRecruitedSuffix: "、未所持",
+    notRecruited: "未所持",
     noResults: "検索結果がありません",
   },
 });

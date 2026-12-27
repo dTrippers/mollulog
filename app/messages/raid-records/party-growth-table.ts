@@ -29,7 +29,7 @@ export const messages = defineMessages({
     student: "生徒",
     assist: "助っ人",
     required: "必須",
-    changed: "募集した生徒の情報から変更した値",
+    changed: "所持生徒の情報から変更した値",
     unknownStudent: "不明な生徒",
     none: "なし",
     tierLabel: ({ name }: { name: string | number }) => `${name}の★`,

@@ -77,7 +77,7 @@ const statusMessages: Record<SiteLanguage, Record<ErrorStatus, HttpStatusMessage
     },
     404: {
       title: "ページが見つかりません",
-      message: "アドレスが正しいか確認してください。",
+      message: "URLが正しいか確認してください。",
     },
     405: {
       title: "対応していないリクエストです",

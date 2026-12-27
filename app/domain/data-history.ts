@@ -98,7 +98,7 @@ const TRANSLATED_LABELS: Record<TranslatedLanguage, Readonly<Record<string, stri
   ja: {
     recruited: "募集状態",
     tier: "レアリティ",
-    weaponTier: "固有武器のレアリティ",
+    weaponTier: "固有武器の★",
     level: "レベル",
     skillEx: "EXスキル",
     skillNormal: "ノーマルスキル",
@@ -118,7 +118,7 @@ const TRANSLATED_LABELS: Record<TranslatedLanguage, Readonly<Record<string, stri
     bond: "絆ランク",
     bondExp: "絆経験値",
     targetTier: "レアリティ",
-    targetWeaponTier: "固有武器のレアリティ",
+    targetWeaponTier: "固有武器の★",
     targetLevel: "レベル",
     targetSkillEx: "EXスキル",
     targetSkillNormal: "ノーマルスキル",

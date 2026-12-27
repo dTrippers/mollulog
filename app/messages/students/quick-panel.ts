@@ -40,7 +40,7 @@ export const messages = defineMessages({
     removeFavorite: "お気に入りから外す",
     addFavorite: "お気に入りに登録",
     deleteRecord: "募集記録を削除",
-    markRecruited: "募集済みにする",
+    markRecruited: "所持済みにする",
     preparing: "情報を準備中",
     aiTitle: "AI募集アドバイス",
     aiDescription: "「募集アドバイス」で詳しい情報を確認できます",

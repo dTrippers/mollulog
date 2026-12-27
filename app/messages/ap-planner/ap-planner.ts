@@ -54,7 +54,7 @@ export const messages = defineMessages({
     apPackage: ({ ap, overflow }: { ap: string | number; overflow: string | number }) => `ログインで2weeksスタミナパッケージのAP+${ap}を自動受取${overflow}`,
     accessTime: "ログイン予定時刻",
     claimCafe: ({ alreadyLoggedIn, ap, overflow }: { alreadyLoggedIn: boolean; ap: string | number; overflow: string | number }) => `${alreadyLoggedIn ? `` : `ログインして`}カフェのAP${ap}を受け取る${overflow}`,
-    claimCafeLater: ({ ap, limit }: { ap: string | number; limit: string | number }) => `保有APが${limit}のため、カフェのAP${ap}はAPを使ってから受け取る`,
+    claimCafeLater: ({ ap, limit }: { ap: string | number; limit: string | number }) => `保有APが上限（${limit}）に達しているため、カフェのAP${ap}はAPを使ってから受け取る`,
     refills: ({ count }: { count: number }) => `AP回復${count}回`,
     tacticalPurchase: ({ ap }: { ap: string | number }) => `戦術対抗戦でAP${ap}を購入`,
     afterAccess: ({ actions, until }: { actions: string | number; until: string | number }) => `APを使いながら${actions}（${until}まで）`,

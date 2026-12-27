@@ -459,7 +459,7 @@ export const messages = defineMessages({
         name: "プロフィール",
       },
       myStudents: {
-        name: "募集した生徒",
+        name: "所持生徒",
       },
       pickupHistory: {
         name: "募集履歴",

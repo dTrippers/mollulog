@@ -51,7 +51,7 @@ export const messages = defineMessages({
     conflict: "別の場所で値が変更されました。再読み込みして、もう一度確認してください。",
     appliedTitle: "反映済み",
     alreadyApplied: "すでにプロフィールに反映したデータのため、もう一度反映することはできません。",
-    seeRecruited: "現在の値は「募集した生徒」で確認できます。",
+    seeRecruited: "現在の値は「所持生徒」で確認できます。",
     discardedTitle: "削除済み",
     alreadyDiscarded: "すでに削除したデータのため、反映できません。",
     expiredTitle: "期限切れ",
@@ -59,7 +59,7 @@ export const messages = defineMessages({
     importAgain: "反映するには、データをもう一度インポートしてください。",
     loadFailed: "インポートしたデータを読み込めませんでした",
     notFound: "インポートしたデータが見つかりません",
-    notFoundHint: "アドレスが間違っているか、別のアカウントのデータである可能性があります。",
+    notFoundHint: "URLが間違っているか、別のアカウントのデータである可能性があります。",
     backToImport: "データのインポートに戻る",
   },
 });

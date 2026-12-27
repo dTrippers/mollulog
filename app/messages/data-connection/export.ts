@@ -45,6 +45,6 @@ export const messages = defineMessages({
     copied: "コピー済み",
     copy: "コピー",
     emptyTitle: "エクスポートするデータがありません",
-    emptyDescription: "募集した生徒を登録するとエクスポートできます。",
+    emptyDescription: "所持生徒を登録するとエクスポートできます。",
   },
 });

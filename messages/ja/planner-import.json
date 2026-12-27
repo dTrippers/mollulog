@@ -47,8 +47,8 @@
     "recordUnverified": "未ログイン時の獲得・消費計画を確認できませんでした。",
     "buyRecord": "青輝石購入",
     "monthlyFull": "マンスリー",
-    "monthlyHalf": "ハーフマンスリー",
-    "apPackage": "APパッケージ",
+    "monthlyHalf": "マンスリー（ハーフ）",
+    "apPackage": "2weeksスタミナパッケージ",
     "attendanceStart": "出席開始日",
     "otherIncome": "その他の獲得",
     "guestSource": "未ログイン時に登録した値",
@@ -208,14 +208,14 @@
     "noOverrides": "直接入力した目標なし",
     "bonusStudentsTitle": "ボーナス生徒",
     "selectionMode": "選択方式：{shared, select, true {共通で選択} other {アイテム別に選択}}",
-    "recruitedApplied": "募集した生徒の反映：{applied, select, true {あり} other {なし}}",
+    "recruitedApplied": "所持生徒の反映：{applied, select, true {あり} other {なし}}",
     "stagePlanTitle": "ステージ計画",
     "firstClear": "ストーリー・初回報酬：{included, select, true {含む} other {含まない}}",
     "noQuestStages": "クエストステージの情報がありません",
     "noExtraRuns": "追加掃討の入力なし",
     "minigameTitle": "ミニゲーム",
     "planCounts": "購入目標{items}件 · 選択ステージ{stages}件 · 所持アイテム入力{currencies}件",
-    "catalogUnavailable": "イベントショップの名称情報を確認できないため、一部の項目は名称を確認できないと表示しています。",
+    "catalogUnavailable": "イベントショップの名称情報を確認できないため、一部の項目は名称不明として表示しています。",
     "nothingEntered": "入力なし"
   }
 }

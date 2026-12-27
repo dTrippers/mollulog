@@ -53,7 +53,7 @@ export const messages = defineMessages({
     edit: "編集",
     delete: "削除",
     deleteTitle: "この募集記録を本当に削除しますか？",
-    deleteDescription: "残したコメントも一緒に削除されます。募集した生徒に追加された生徒はそのまま残ります。",
+    deleteDescription: "残したコメントも一緒に削除されます。所持生徒に追加された生徒はそのまま残ります。",
     cancel: "キャンセル",
   },
 });

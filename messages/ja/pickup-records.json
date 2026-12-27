@@ -25,14 +25,14 @@
     "edit": "編集",
     "delete": "削除",
     "deleteTitle": "この募集記録を本当に削除しますか？",
-    "deleteDescription": "残したコメントも一緒に削除されます。募集した生徒に追加された生徒はそのまま残ります。",
+    "deleteDescription": "残したコメントも一緒に削除されます。所持生徒に追加された生徒はそのまま残ります。",
     "cancel": "キャンセル"
   },
   "pickupHistoryList": {
     "title": "募集履歴",
     "add": "募集記録を追加",
     "empty": "募集記録はまだありません",
-    "emptyDescription": "募集結果を残すと募集統計が計算され、獲得した生徒が募集した生徒に追加されます。",
+    "emptyDescription": "募集結果を残すと募集統計が計算され、獲得した生徒が所持生徒に追加されます。",
     "more": "もっと見る",
     "unavailable": "この募集記録を読み込めませんでした",
     "retry": "もう一度試す"
@@ -52,7 +52,7 @@
   },
   "page": {
     "pageTitle": "募集履歴",
-    "description": "{username}先生が募集した生徒の一覧を確認できます",
+    "description": "{username}先生の所持生徒の一覧を確認できます",
     "uidMissing": "削除する募集記録を確認できません",
     "loadFailed": "募集記録を読み込めませんでした"
   },
@@ -124,13 +124,13 @@
     "deleteFailed": "募集記録を削除できませんでした。もう一度お試しください。",
     "saving": "保存中です…",
     "issueCount": "確認が必要な入力値が{count}件あります。",
-    "savingAddsBoth": "保存すると、★3生徒と交換した生徒が募集した生徒に追加されます。",
-    "savingAdds": "保存すると、★3生徒が募集した生徒に追加されます。",
+    "savingAddsBoth": "保存すると、★3生徒と、交換した生徒が所持生徒に追加されます。",
+    "savingAdds": "保存すると、★3生徒が所持生徒に追加されます。",
     "delete": "削除",
     "savingButton": "保存中…",
     "save": "募集結果を保存",
     "deleteTitle": "この募集記録を本当に削除しますか？",
-    "deleteDescription": "残したコメントも一緒に削除されます。募集した生徒に追加された生徒はそのまま残ります。",
+    "deleteDescription": "残したコメントも一緒に削除されます。所持生徒に追加された生徒はそのまま残ります。",
     "cancel": "キャンセル",
     "countUnit": "回"
   }

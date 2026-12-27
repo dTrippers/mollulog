@@ -128,8 +128,8 @@ export const cardGameJa: typeof cardGameLocale = {
               text: [
                 "終了すると、そのゲームでクリアしたステージまでの累計報酬をまとめて受け取ります。クリアしたステージが多いほど報酬が増え、",
                 { b: facts.perkCurrencyName },
-                ...(facts.studentGrowthName ? ["、育成素材の", { b: facts.studentGrowthName }] : []),
-                ...(facts.shopCurrencyName ? ["、イベントショップの財貨の", { b: facts.shopCurrencyName }] : []),
+                ...(facts.studentGrowthName ? ["、育成素材である", { b: facts.studentGrowthName }] : []),
+                ...(facts.shopCurrencyName ? ["、イベントショップの財貨である", { b: facts.shopCurrencyName }] : []),
                 "のほか、クレジット・レポート・育成素材も獲得できます。",
               ],
             },
@@ -238,7 +238,7 @@ export const cardGameJa: typeof cardGameLocale = {
     axisEnd: (n: number) => `${number(n)}回`,
     axisLabel: "1マスは精算・掃討1回分",
     markerMission: (run: number, quantity: number) =>
-      `${run}回目・精算・掃討${run}回のミッション報酬${number(quantity)}個`,
+      `${run}回目（精算・掃討${run}回）のミッション報酬${number(quantity)}個`,
     markerFirstClear: (run: number, quantity: number) =>
       `${run}回目・最終ステージの初回クリア報酬${number(quantity)}個`,
     markerPerks: (run: number, count: number, total: number) =>

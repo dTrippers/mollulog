@@ -9,6 +9,6 @@ export const messages = defineMessages({
     back: "Go back",
   },
   ja: {
-    back: "上のページへ戻る",
+    back: "上の階層へ戻る",
   },
 });

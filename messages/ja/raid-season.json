@@ -74,8 +74,8 @@
     "searchInclude": "含める生徒を検索",
     "exclude": "除外する生徒",
     "searchExclude": "除外する生徒を検索",
-    "excludeNotOwned": "未募集の生徒を除外",
-    "signInToExclude": "ログインすると未募集の生徒を除外できます",
+    "excludeNotOwned": "未所持の生徒を除外",
+    "signInToExclude": "ログインすると未所持の生徒を除外できます",
     "allowAssist": "助っ人1人まで許可",
     "onlyWith": "この生徒を含む編成のみ表示",
     "onlyWithTier": "この生徒（{tier}）を含む編成のみ表示",
@@ -93,7 +93,7 @@
     "title": "生徒メタ",
     "views": {
       "summary": "概要",
-      "growth": "育成度",
+      "growth": "育成状況",
       "impact": "クリア影響"
     },
     "sorts": {
@@ -131,12 +131,12 @@
     "usageOwn": "編成率（自前）",
     "usageAssist": "編成率（助っ人）",
     "difficultyUsageSuffix": "編成率",
-    "growthSpread": "育成度の分布",
+    "growthSpread": "育成状況の分布",
     "teamsWithStudent": "含む編成を見る",
     "teamsWithStudentLink": "含む編成を見る →",
     "details": "{name}の詳細を{expanded, select, true {閉じる} other {開く}}",
     "unknownStudent": "不明な生徒",
-    "usageByGrowth": "育成度別の編成",
+    "usageByGrowth": "育成状況別の編成",
     "clearChange": "編成時のクリア変化",
     "impactLabel": "影響",
     "usageByDifficulty": "難易度別の編成率",
@@ -144,9 +144,9 @@
     "ownShare": "自前{share}",
     "assistShare": "助っ人{share}",
     "weapon": "固有武器",
-    "myGrowth": "自分の育成度",
+    "myGrowth": "自分の育成状況",
     "insufficient": "比較対象不足",
-    "usageNote": "編成率：編成回数÷記録数。助っ人でも編成して2回数えた場合は、100%を超えることがあります。",
+    "usageNote": "編成率：編成回数÷記録数。助っ人を含めて同じ生徒を2回編成した場合、100%を超えることがあります。",
     "impactNote": "クリア影響：その生徒を含む編成と含まない編成の記録の差。"
   },
   "raidVideosPanel": {
@@ -156,7 +156,7 @@
     "byScore": "スコア順",
     "byDate": "新しい順",
     "onlyWithTeams": "編成情報のある動画のみ表示",
-    "showUnrecruited": "未募集の生徒をマーク"
+    "showUnrecruited": "未所持の生徒をマーク"
   },
   "videos": {
     "filterAndSort": "フィルターと並び替え",
@@ -312,8 +312,8 @@
     "all": "すべて",
     "partyCount": "凸数",
     "myStudents": "自分の生徒",
-    "excludeNotOwned": "未募集の生徒を除外",
-    "signInToExclude": "ログインすると未募集の生徒を除外できます",
+    "excludeNotOwned": "未所持の生徒を除外",
+    "signInToExclude": "ログインすると未所持の生徒を除外できます",
     "allowAssist": "助っ人1人まで許可",
     "withStudent": "この生徒を含む編成を検索",
     "withoutStudent": "この生徒を除く編成を検索",

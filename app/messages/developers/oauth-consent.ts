@@ -62,7 +62,7 @@ export const messages = defineMessages({
     invalidTitle: "連携できないリクエストです",
     invalidReasons: {
       unknown_application: "アプリケーションの情報を確認できません。",
-      unregistered_redirect: "アプリに登録されていない移動先アドレスです。",
+      unregistered_redirect: "アプリに登録されていない移動先URLです。",
       unverified_request: "リクエストを確認できません。",
       changed_scopes: "要求された権限が変更されました。もう一度確認してください。",
       changed_application: "アプリの情報を確認できません。",

@@ -20,7 +20,7 @@ export const messages = defineMessages({
     unknownStudent: "不明な生徒",
     startingSkill: ({ order }: { order: string | number }) => `開始スキル${order}`,
     assist: "助っ人",
-    unrecruited: "未募集",
+    unrecruited: "未所持",
     party: ({ number }: { number: string | number }) => `部隊${number}`,
   },
 });

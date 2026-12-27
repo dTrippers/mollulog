@@ -92,7 +92,7 @@ describe("a content title on the Japanese site", () => {
 
   it("names campaigns and drills from their data", () => {
     expect(contentNameText(name({ contentType: "campaign", contentUid: "c" }, "ja"))).not.toMatch(/[가-힣A-Za-z]/);
-    expect(contentNameText(name({ contentType: "joint_firing_drill", contentUid: "e" }, "ja"))).toBe("第56回 防衛演習");
+    expect(contentNameText(name({ contentType: "joint_firing_drill", contentUid: "e" }, "ja"))).toBe("第56回 防御演習");
     expect(
       contentNameText(
         name({ contentType: "joint_firing_drill", contentUid: "d", nameI18n: { ko: "55차: 사격시험" } }, "ja"),

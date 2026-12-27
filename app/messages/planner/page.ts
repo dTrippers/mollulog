@@ -154,8 +154,8 @@ export const messages = defineMessages({
     guestPyroxenePanel: ({ total }: { total: string | number }) => `未ログイン時の青輝石計画を確認 · ${total}件`,
     guestPyroxeneDescription: "アカウントに反映されていない、または内容が異なる青輝石計画を確認できます。",
     compareAndImport: "未ログイン時の計画を比較・取り込み",
-    shopDifference: ({ total }: { total: string | number }) => `ログイン前のショップ計画との違い · ${total}件`,
+    shopDifference: ({ total }: { total: string | number }) => `未ログイン時のショップ計画との違い · ${total}件`,
     shopCompare: "ショップを比較",
-    shopDifferenceDescription: "ログイン前に入力した計画がアカウントにないか、内容が異なります。",
+    shopDifferenceDescription: "未ログイン時に入力した計画がアカウントにないか、内容が異なります。",
   },
 });

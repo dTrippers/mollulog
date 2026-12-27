@@ -129,7 +129,7 @@ export const messages = defineMessages({
     viewDocs: "APIドキュメントを見る",
     done: "確認しました",
     revoked: "APIキーを削除しました。",
-    revokedNamed: ({ name }: { name: string | number }) => `「${name}」キーは使用できなくなりました。`,
+    revokedNamed: ({ name }: { name: string | number }) => `APIキー「${name}」は使用できなくなりました。`,
     revokedUnnamed: "選択したキーは使用できなくなりました。",
     saved: "変更を保存しました。",
     updateFailed: "APIキーを編集できませんでした。",

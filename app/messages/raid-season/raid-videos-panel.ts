@@ -27,6 +27,6 @@ export const messages = defineMessages({
     byScore: "スコア順",
     byDate: "新しい順",
     onlyWithTeams: "編成情報のある動画のみ表示",
-    showUnrecruited: "未募集の生徒をマーク",
+    showUnrecruited: "未所持の生徒をマーク",
   },
 });

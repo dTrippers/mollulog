@@ -82,7 +82,7 @@ export const messages = defineMessages({
     type: "種類",
     role: "クラス",
     defenseType: "防御タイプ",
-    allDefenses: "すべての防御",
+    allDefenses: "すべての防御タイプ",
     unknownStudent: "生徒情報なし",
     fullName: ({ name, variant }: { name: string | number; variant: string | number }) => `${name}（${variant}）`,
     forecast: "日程予想",

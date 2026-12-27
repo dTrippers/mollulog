@@ -35,9 +35,9 @@ export const messages = defineMessages({
   },
   ja: {
     type: {
-      student_state: "生徒の現在の状態・育成目標",
+      student_state: "生徒の現在の育成状況・育成目標",
       student_tier: "生徒のレアリティ",
-      item_inventory: "アイテムの保有数",
+      item_inventory: "アイテムの所持数",
     },
     itemCount: ({ count }: { count: number }) => `アイテム${formatNumber(count)}個`,
     studentCount: ({ count }: { count: number }) => `生徒${formatNumber(count)}人`,
