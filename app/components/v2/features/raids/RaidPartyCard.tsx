@@ -18,7 +18,7 @@ import { StartingSkillBadge } from "../walkthroughs/walkthrough-parts";
 export type RaidPartyStudentAction = {
   key: string;
   label: string;
-  /** The tier that the label names. The row draws it as its icon and number; the label stays the accessible name. */
+  /** The tier that the label names in parentheses. The row draws it as its icon and number; the label is still read out. */
   tier?: number;
   Icon: ElementType;
   to?: string;
@@ -47,13 +47,19 @@ function AssistMark() {
 function ActionLabel({ label, tier }: Pick<RaidPartyStudentAction, "label" | "tier">) {
   const language = useSiteLanguage();
   if (tier === undefined) return <span className="min-w-0 flex-1">{label}</span>;
-  const [before, after] = label.split(tierMeaning(tier, language));
+  const [before, after] = label.split(`(${tierMeaning(tier, language)})`);
   return (
     <span className="min-w-0 flex-1">
       <span className="sr-only">{label}</span>
-      <span aria-hidden="true" className="inline-flex items-center whitespace-pre">
+      <span aria-hidden="true" className="break-keep">
         {before}
-        <TierFace tier={tier} />
+        <span className="whitespace-nowrap">
+          (
+          <span className="inline-flex align-bottom">
+            <TierFace tier={tier} />
+          </span>
+          )
+        </span>
         {after}
       </span>
     </span>
