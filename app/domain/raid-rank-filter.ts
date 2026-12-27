@@ -122,7 +122,8 @@ export function buildRaidRankApiFilter({
     uid: student.uid,
     tiers: student.tiers.map((totalTier) => {
       const { tier, weaponTier } = convertTier(totalTier);
-      return weaponTier !== undefined && weaponTier > 0 ? [tier, weaponTier] : [tier];
+      // The API reads [5] as five stars with any exclusive weapon level, and [5, 0] as five stars without the weapon.
+      return tier === 5 ? [tier, weaponTier ?? 0] : [tier];
     }),
   });
   const includeStudents = filterState.includeStudents.map(toApiStudentFilter);

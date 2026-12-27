@@ -84,6 +84,30 @@ describe("rank API filter conversion", () => {
     expect(apiFilter.maxBorrowedSlots).toBe(1);
   });
 
+  it("asks for five stars without the exclusive weapon apart from the exclusive weapon levels", () => {
+    const apiFilter = buildRaidRankApiFilter({
+      filterState: {
+        ...baseState,
+        includeStudents: [{ uid: "owned", tiers: [5, 6] }],
+        excludeStudents: [{ uid: "unowned", tiers: [4, 5] }],
+      },
+      allStudents,
+      recruitedStudentTiers: {},
+      signedIn: false,
+    });
+
+    expect(apiFilter.includeStudents).toEqual([
+      {
+        uid: "owned",
+        tiers: [
+          [5, 0],
+          [5, 1],
+        ],
+      },
+    ]);
+    expect(apiFilter.excludeStudents).toEqual([{ uid: "unowned", tiers: [[4], [5, 0]] }]);
+  });
+
   it("keeps the request shape unchanged when assist mode is off", () => {
     const apiFilter = buildRaidRankApiFilter({
       filterState: {
