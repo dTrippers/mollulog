@@ -91,7 +91,7 @@ export const messages = defineMessages({
         description: "For past Limited students, who get no separate Limited Pick-Up afterward. You earn Unique Recruitment Charges.",
       },
     },
-    specialStackNote: "That Recollection and Encore give Unique Recruitment Charges is an expectation based on the Japanese server. The Korean server has no official notice yet.",
+    specialStackNote: "That Recollection and Encore give Unique Recruitment Charges is an expectation based on the Japanese server. The Global server has no official notice yet.",
     stackMileageIntro: "Your Recruitment Charge goes up by 1 each time you miss the Pick-Up student, and your Recruitment Mileage goes up by 1 with every pull. They also differ in what they give and when they expire.",
     stack: "Recruitment Charge",
     stackRules: ({ pickup, star3 }: { pickup: string | number; star3: string | number }) => `Recruitment Charge leads to a guaranteed Pick-Up student. At ${star3}, you are guaranteed a ★3 student, with a 50% chance that it is the Pick-Up student. At ${pickup}, the Pick-Up student is guaranteed. Players often call ${pickup} Charges "pity".`,

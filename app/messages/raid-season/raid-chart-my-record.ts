@@ -24,11 +24,11 @@ export const messages = defineMessages({
   en: {
     recordServer: "Record server",
     serverShort: {
-      kr: "Korea",
+      kr: "Global",
       jp: "Japan",
     },
     server: {
-      kr: "Korean server",
+      kr: "Global server",
       jp: "Japanese server",
     },
     saveFailed: (_: { message: string }) => `Couldn't save.`,

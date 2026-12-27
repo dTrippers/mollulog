@@ -248,7 +248,7 @@ describe("event detail title", () => {
     expect(tags).toContainEqual({ title: "Blue Archive Event Info (April 2026) | MolluLog" });
     expect(tags).toContainEqual({
       name: "description",
-      content: "Pick-Ups and rewards for a Blue Archive event, on the Korean server in April 2026.",
+      content: "Pick-Ups and rewards for a Blue Archive event, on the Global server in April 2026.",
     });
     expect(JSON.stringify(tags)).not.toMatch(/[가-힣]|unavailable/);
   });
@@ -263,8 +263,8 @@ describe("event detail title", () => {
         } as unknown as MetaArgs) as MetaDescriptor[]
       ).flatMap((tag) => ("name" in tag && tag.name === "description" ? [tag.content] : []))[0];
 
-    expect(describedAs("2026-12-22T02:00:00.000Z", true)).toContain("on the Korean server in December 2026.");
-    expect(describedAs("2027-02-02T02:00:00.000Z", true)).toContain("coming to the Korean server in February 2027.");
-    expect(describedAs("2027-02-02T02:00:00.000Z", false)).toContain("expected on the Korean server in February 2027.");
+    expect(describedAs("2026-12-22T02:00:00.000Z", true)).toContain("on the Global server in December 2026.");
+    expect(describedAs("2027-02-02T02:00:00.000Z", true)).toContain("coming to the Global server in February 2027.");
+    expect(describedAs("2027-02-02T02:00:00.000Z", false)).toContain("expected on the Global server in February 2027.");
   });
 });

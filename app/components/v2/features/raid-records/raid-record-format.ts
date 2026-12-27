@@ -12,11 +12,11 @@ export const RAID_RECORD_RAID_TYPE_LABEL: Record<RaidRecordRaidType, string> = {
 
 const RAID_RECORD_SERVER_LABELS: Record<SiteLanguage, Record<RaidRecordServer, string>> = {
   ko: RAID_RECORD_SERVER_LABEL,
-  en: { kr: "Korean server", jp: "Japanese server" },
+  en: { kr: "Global server", jp: "Japanese server" },
 };
 const RAID_RECORD_SERVER_SHORT_LABELS: Record<SiteLanguage, Record<RaidRecordServer, string>> = {
   ko: RAID_RECORD_SERVER_SHORT_LABEL,
-  en: { kr: "Korea", jp: "Japan" },
+  en: { kr: "Global", jp: "Japan" },
 };
 
 export function raidRecordServerLabel(server: RaidRecordServer, language: SiteLanguage): string {
