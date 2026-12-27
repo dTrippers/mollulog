@@ -7,6 +7,7 @@ import {
   listTimelineExtractions,
   readTimelineExtraction,
   readTimelineSourceVideo,
+  readVideoRaidType,
   releaseTimelineExtraction,
   removeTimelineSourceVideo,
   requestTimelineExtraction,
@@ -110,6 +111,15 @@ export async function readExtraction(
   options?: TimelineExtractionOptions,
 ): Promise<TimelineExtraction | null> {
   return run(env, "read", (query) => readTimelineExtraction(query, input), options);
+}
+
+/** The raid type the video collection has of a video, or null. */
+export async function readRaidTypeOfVideo(
+  env: DatabaseEnv,
+  youtubeId: string,
+  options?: TimelineExtractionOptions,
+): Promise<string | null> {
+  return run(env, "read_raid_type", (query) => readVideoRaidType(query, youtubeId), options);
 }
 
 export async function listExtractions(

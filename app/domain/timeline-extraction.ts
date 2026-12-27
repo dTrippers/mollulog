@@ -74,6 +74,7 @@ export type TimelineExtraction = {
   frame: string | null; // data URL, only while running
   result: TimelineExtractionResult | null;
   errorCode: TimelineExtractionErrorCode | null;
+  savedTimelineUid: string | null; // the timeline the account saved from it last
   createdAt: UtcIsoString;
   completedAt: UtcIsoString | null;
 };
@@ -107,6 +108,21 @@ export function extractionEmbedUrl(youtubeId: string, videoSec: number): string 
 export function formatVideoTime(videoSec: number): string {
   const seconds = Math.max(0, Math.floor(videoSec));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
+}
+
+// A party of the unlimit raid has ten students, which the extractor cannot read.
+export function isExtractableRaidType(raidType: string | null): boolean {
+  return raidType !== "unlimit";
+}
+
+// The account's video that is still waiting or being read. An account has one at a time, and asking for that same video
+// again is not another one.
+export function extractionInProgress<T extends Pick<TimelineExtractionSummary, "status" | "video">>(
+  recent: readonly T[],
+  askedYoutubeId?: string,
+): T | undefined {
+  const open = recent.filter(({ status }) => status === "queued" || status === "running");
+  return open.some(({ video }) => video.youtubeId === askedYoutubeId) ? undefined : open[0];
 }
 
 // ---------------------------------------------------------------------------------------------------------------------

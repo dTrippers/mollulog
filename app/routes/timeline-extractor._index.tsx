@@ -4,10 +4,15 @@ import { TimelineExtractionStartScreen } from "~/components/v2/features/timeline
 import { WalkthroughRouteError } from "~/components/v2/features/walkthroughs/WalkthroughRouteError";
 import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { parseYouTubeVideoId } from "~/domain/guide-body";
-import { extractionFailureText, type TimelineExtractionErrorCode } from "~/domain/timeline-extraction";
+import {
+  extractionFailureText,
+  extractionInProgress,
+  isExtractableRaidType,
+  type TimelineExtractionErrorCode,
+} from "~/domain/timeline-extraction";
 import { getLogger } from "~/lib/observability.server";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
-import { requestExtraction } from "~/models/timeline-extraction.server";
+import { readRaidTypeOfVideo, requestExtraction } from "~/models/timeline-extraction.server";
 import { extractionPagePath, TIMELINE_EXTRACTOR_PATH } from "./timeline-extractor._components/extraction-view";
 import {
   loadExtractionBosses,
@@ -23,7 +28,13 @@ import {
 // The address shipped copy of the guide editor asks for.
 const INVALID_ADDRESS_MESSAGE = "유튜브 영상 주소를 넣어 주세요.";
 
-type ActionData = { url: string; submitError?: string; failure?: TimelineExtractionErrorCode };
+type ActionData = {
+  url: string;
+  submitError?: string;
+  failure?: TimelineExtractionErrorCode;
+  // The video in progress the address was turned down for.
+  inProgressUid?: string;
+};
 
 // The extractor answers 404 without access and lists only the signed-in person's own videos.
 export const handle = { pageShare: hideAlways } satisfies PageShareHandle;
@@ -55,6 +66,13 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
   const youtubeId = typeof field === "string" ? parseYouTubeVideoId(field) : parseVideoParameter(video);
   if (!youtubeId) return data<ActionData>({ url, submitError: INVALID_ADDRESS_MESSAGE }, { status: 400 });
 
+  const inProgress = extractionInProgress(await loadRecentExtractions(env, sensei.id, new Date(), ctx), youtubeId);
+  if (inProgress) {
+    return data<ActionData>({ url: youtubeVideoUrl(youtubeId), inProgressUid: inProgress.uid }, { status: 409 });
+  }
+  if (!isExtractableRaidType(await readRaidTypeOfVideo(env, youtubeId, { ctx }))) {
+    return data<ActionData>({ url: youtubeVideoUrl(youtubeId), failure: "unsupported" });
+  }
   const found = await lookUpYouTubeVideo(youtubeId, env, ctx);
   if (!found) return data<ActionData>({ url: youtubeVideoUrl(youtubeId), failure: "video_unavailable" });
   try {
@@ -71,6 +89,7 @@ export default function TimelineExtractorPage() {
   const actionData = useActionData<typeof action>();
   const submit = useSubmit();
   const navigation = useNavigation();
+  const inProgressUid = actionData?.inProgressUid ?? extractionInProgress(recent)?.uid;
   return (
     <TimelineExtractionStartScreen
       recent={recent}
@@ -83,6 +102,8 @@ export default function TimelineExtractorPage() {
       submitting={navigation.state !== "idle" && navigation.formMethod === "POST"}
       submitError={actionData?.submitError}
       failure={actionData?.failure}
+      inProgressPath={inProgressUid ? extractionPagePath(inProgressUid) : null}
+      turnedDown={actionData?.inProgressUid !== undefined}
     />
   );
 }

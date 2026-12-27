@@ -1,4 +1,5 @@
 import { useMemo, useState } from "react";
+import { Link } from "react-router";
 import {
   extractionWarnings,
   isFetchingVideo,
@@ -10,8 +11,9 @@ import {
 } from "~/domain/timeline-extraction";
 import { cn } from "~/lib/utils";
 import { PageMain } from "../../layout/PageMain";
+import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { V2Page } from "../../layout/V2Page";
-import { Button } from "../../primitives/Button";
+import { Button, v2ButtonClassName } from "../../primitives/Button";
 import { StatusNotice } from "../../primitives/StatusNotice";
 import { ChatAurora } from "../ai/ChatAurora";
 import type { WalkthroughStudentsByUid } from "../walkthroughs/walkthrough-parts";
@@ -32,6 +34,8 @@ export type TimelineExtractionScreenProps = {
   raidAnswers: TimelineRaidAnswers;
   onRaidAnswersChange: (answers: TimelineRaidAnswers) => void;
   onSave: (raid: TimelineRaidContext) => void;
+  // Where the timeline saved from this extraction is, once there is one.
+  savedTimelinePath?: string | null;
   saving?: boolean;
   saveError?: string | null;
 };
@@ -45,6 +49,7 @@ export function TimelineExtractionScreen({
   raidAnswers,
   onRaidAnswersChange,
   onSave,
+  savedTimelinePath,
   saving = false,
   saveError,
 }: TimelineExtractionScreenProps) {
@@ -59,7 +64,7 @@ export function TimelineExtractionScreen({
   const warnings = useMemo(() => (done && result ? extractionWarnings(result) : null), [done, result]);
   const checkIndexes = useMemo(() => new Set(warnings?.targetCheckCastIndexes), [warnings]);
   const raid = resolveTimelineRaid(extraction.raid, raidAnswers, bosses);
-  const asking = done && raid.asked.length > 0;
+  const asking = !savedTimelinePath && raid.asked.length > 0;
 
   const [selectedIndex, setSelectedIndex] = useState<number | null>(null);
   const [playing, setPlaying] = useState<{ videoSec: number; nonce: number } | null>(null);
@@ -129,32 +134,53 @@ export function TimelineExtractionScreen({
                     selectedIndex={done ? selectedIndex : null}
                     checkIndexes={checkIndexes}
                     onSelect={done ? showCast : undefined}
+                    onPlay={done ? playCast : undefined}
                   />
                 ) : null}
               </div>
               <TimelineExtractionStatus extraction={extraction} castCount={casts.length} partyCount={parties.length}>
-                {done ? (
+                {done || asking ? (
                   <div className="mt-4 flex flex-col gap-4">
-                    <TimelineRaidQuestions
-                      raid={raid}
-                      bosses={bosses}
-                      answers={raidAnswers}
-                      onAnswersChange={onRaidAnswersChange}
-                    />
+                    {/* Asked while the video is still being read, so the answers are ready when it is done. */}
+                    {asking ? (
+                      <TimelineRaidQuestions
+                        raid={raid}
+                        bosses={bosses}
+                        answers={raidAnswers}
+                        onAnswersChange={onRaidAnswersChange}
+                      />
+                    ) : null}
                     {saveError ? <StatusNotice tone="danger">{saveError}</StatusNotice> : null}
-                    <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-                      <Button
-                        variant="primary"
-                        disabled={!raid.context || saving}
-                        onClick={() => {
-                          if (raid.context) onSave(raid.context);
-                        }}
-                        className="min-h-9 px-4 font-semibold"
-                      >
-                        {saving ? "저장 중…" : "타임라인으로 저장"}
-                      </Button>
-                      {warnings ? <TimelineExtractionWarningList warnings={warnings} onCheckTarget={showCast} /> : null}
-                    </div>
+                    {done ? (
+                      <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+                        {savedTimelinePath ? (
+                          <Link
+                            to={savedTimelinePath}
+                            {...getV2LinkTransitionProps("forward")}
+                            className={v2ButtonClassName({
+                              variant: "primary",
+                              className: "min-h-9 px-4 font-semibold",
+                            })}
+                          >
+                            저장한 타임라인 보기
+                          </Link>
+                        ) : (
+                          <Button
+                            variant="primary"
+                            disabled={!raid.context || saving}
+                            onClick={() => {
+                              if (raid.context) onSave(raid.context);
+                            }}
+                            className="min-h-9 px-4 font-semibold"
+                          >
+                            {saving ? "저장 중…" : "타임라인으로 저장"}
+                          </Button>
+                        )}
+                        {warnings ? (
+                          <TimelineExtractionWarningList warnings={warnings} onCheckTarget={showCast} />
+                        ) : null}
+                      </div>
+                    ) : null}
                   </div>
                 ) : null}
               </TimelineExtractionStatus>

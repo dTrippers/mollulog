@@ -1,12 +1,17 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getSenseiTimelineExtractorAccess } from "~/models/sensei";
-import { readExtraction, requestExtraction } from "~/models/timeline-extraction.server";
+import {
+  listExtractions,
+  readExtraction,
+  readRaidTypeOfVideo,
+  requestExtraction,
+} from "~/models/timeline-extraction.server";
 import { loader as refreshLoader } from "~/routes/api.timeline-extractions.$uid";
 import { loadExtractionEditorDraft } from "~/routes/timeline-extractor._components/editor-draft.server";
 import { action as startAction, loader as startLoader } from "~/routes/timeline-extractor._index";
 import { action as extractionAction, loader as extractionLoader } from "~/routes/timeline-extractor.$uid";
-import { extraction } from "../../helpers/timeline-extraction-fixtures";
+import { extraction, extractionSummary } from "../../helpers/timeline-extraction-fixtures";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 jest.mock("~/models/sensei", () => ({ getSenseiTimelineExtractorAccess: jest.fn() }));
@@ -14,6 +19,7 @@ jest.mock("~/models/timeline-extraction.server", () => ({
   TIMELINE_EXTRACTION_KEPT_DAYS: 30,
   listExtractions: jest.fn(async () => []),
   readExtraction: jest.fn(),
+  readRaidTypeOfVideo: jest.fn(),
   requestExtraction: jest.fn(),
 }));
 jest.mock("~/routes/timelines._components/timeline-route-data.server", () => ({
@@ -54,6 +60,8 @@ beforeEach(() => {
   jest.mocked(getActiveSensei).mockResolvedValue({ id: 7, username: "sensei" } as never);
   jest.mocked(getSenseiTimelineExtractorAccess).mockResolvedValue(true);
   jest.mocked(readExtraction).mockResolvedValue(null);
+  jest.mocked(listExtractions).mockResolvedValue([]);
+  jest.mocked(readRaidTypeOfVideo).mockResolvedValue(null);
   jest.mocked(requestExtraction).mockResolvedValue({ uid: "ex9" } as never);
 });
 
@@ -88,6 +96,15 @@ describe("timeline extractor pages", () => {
 
     expect((response as Response).headers.get("Location")).toBe("/timeline-extractor/ex9");
     expect(requestExtraction).toHaveBeenCalledWith(env, { senseiId: 7, video: extraction().video }, { ctx });
+  });
+
+  it("does not retry while another video is being read", async () => {
+    jest.mocked(readExtraction).mockResolvedValue(extraction({ status: "failed", errorCode: "failed" }));
+    jest.mocked(listExtractions).mockResolvedValue([extractionSummary("running", "otherVideo1")]);
+    const response = await extractionAction(args("/timeline-extractor/ex1", { uid: "ex1" }, { intent: "retry" }));
+
+    expect((response as Response).headers.get("Location")).toBe("/timeline-extractor?video=abcdefghijk");
+    expect(requestExtraction).not.toHaveBeenCalled();
   });
 
   it("only fills the field from an address, without asking for anything", async () => {
@@ -138,6 +155,35 @@ describe("submitting a video", () => {
       { senseiId: 7, video: { youtubeId: "abcdefghijk", title: null, channelTitle: null } },
       { ctx },
     );
+  });
+
+  it.each(["queued", "running"] as const)("takes no other video while one is %s", async (state) => {
+    jest.mocked(listExtractions).mockResolvedValue([extractionSummary(state, "otherVideo1")]);
+    const response = await submit({ url: "https://youtu.be/abcdefghijk" });
+
+    expect(response).toMatchObject({
+      init: { status: 409 },
+      data: { url: "https://youtu.be/abcdefghijk", inProgressUid: "ex-otherVideo1" },
+    });
+    expect(requestExtraction).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ["the same video is being read", extractionSummary("running", "abcdefghijk")],
+    ["the others have ended", extractionSummary("done", "otherVideo1")],
+  ])("opens the video's extraction when %s", async (_case, summary) => {
+    jest.mocked(listExtractions).mockResolvedValue([summary]);
+    const response = await submit({ url: "https://youtu.be/abcdefghijk" });
+
+    expect((response as Response).headers.get("Location")).toBe("/timeline-extractor/ex9");
+  });
+
+  it("queues no video the collection has as an unlimit raid", async () => {
+    jest.mocked(readRaidTypeOfVideo).mockResolvedValue("unlimit");
+    const response = await submit({ url: "https://youtu.be/abcdefghijk" });
+
+    expect(response).toMatchObject({ data: { failure: "unsupported" } });
+    expect(requestExtraction).not.toHaveBeenCalled();
   });
 
   it("answers an address that is not a YouTube video with a message", async () => {

@@ -2,6 +2,8 @@ import type {
   TimelineExtraction,
   TimelineExtractionCast,
   TimelineExtractionParty,
+  TimelineExtractionStatus,
+  TimelineExtractionSummary,
   TimelineRaidContext,
 } from "~/domain/timeline-extraction";
 
@@ -55,8 +57,23 @@ export function extraction(overrides: Partial<TimelineExtraction> = {}): Timelin
     frame: null,
     result: { durationSec: 240, casts: [extractionCast()], parties: [extractionParty([["s1", 5]])] },
     errorCode: null,
+    savedTimelineUid: null,
     createdAt: "2026-12-20T00:00:00.000Z" as TimelineExtraction["createdAt"],
     completedAt: "2026-12-20T00:05:00.000Z" as TimelineExtraction["completedAt"],
     ...overrides,
+  };
+}
+
+export function extractionSummary(status: TimelineExtractionStatus, youtubeId: string): TimelineExtractionSummary {
+  const { raid, createdAt } = extraction();
+  return {
+    uid: `ex-${youtubeId}`,
+    status,
+    video: { youtubeId, title: null, channelTitle: null },
+    raid,
+    castCount: 0,
+    partyCount: 0,
+    requestedAt: createdAt,
+    errorCode: null,
   };
 }

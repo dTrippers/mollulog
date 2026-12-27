@@ -6,11 +6,12 @@ import { TimelineExtractionStartScreen } from "~/components/v2/features/timeline
 import { WalkthroughRouteError } from "~/components/v2/features/walkthroughs/WalkthroughRouteError";
 import type { WalkthroughStudent } from "~/components/v2/features/walkthroughs/walkthrough-parts";
 import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
-import type { TimelineRaidAnswers, TimelineRaidContext } from "~/domain/timeline-extraction";
+import { extractionInProgress, type TimelineRaidAnswers, type TimelineRaidContext } from "~/domain/timeline-extraction";
 import { routeError } from "~/lib/http-errors";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { readExtraction, requestExtraction } from "~/models/timeline-extraction.server";
 import {
+  createTimelinePath,
   type ExtractionView,
   extractionPagePath,
   TIMELINE_EXTRACTOR_PATH,
@@ -18,6 +19,7 @@ import {
 import {
   extractionNotFound,
   loadExtractionView,
+  loadRecentExtractions,
   requireExtractorSensei,
 } from "./timeline-extractor._components/route-data.server";
 import { youtubeVideoUrl } from "./timeline-extractor._components/submit.server";
@@ -44,7 +46,12 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   const extraction = params.uid ? await readExtraction(env, { senseiId: sensei.id, uid: params.uid }, { ctx }) : null;
   if (!extraction) throw extractionNotFound();
   if ((await request.formData()).get("intent") !== "retry") throw routeError(400, "timeline_extraction.invalid_action");
-  const { uid } = await requestExtraction(env, { senseiId: sensei.id, video: extraction.video }, { ctx });
+  const { video } = extraction;
+  // The start page says that another video is still being read, with this one's address in the field.
+  if (extractionInProgress(await loadRecentExtractions(env, sensei.id, new Date(), ctx), video.youtubeId)) {
+    return redirect(createTimelinePath(video.youtubeId));
+  }
+  const { uid } = await requestExtraction(env, { senseiId: sensei.id, video }, { ctx });
   return redirect(extractionPagePath(uid));
 };
 
@@ -62,6 +69,7 @@ function ExtractionPage({ loaded, failedVideoUrl }: { loaded: ExtractionView; fa
   );
 
   if (extraction.status === "failed") {
+    const inProgress = extractionInProgress(recent);
     return (
       <TimelineExtractionStartScreen
         recent={recent}
@@ -73,6 +81,7 @@ function ExtractionPage({ loaded, failedVideoUrl }: { loaded: ExtractionView; fa
         onRetry={() => submit({ intent: "retry" }, { method: "post" })}
         onSubmit={(url) => submit({ url }, { method: "post", action: TIMELINE_EXTRACTOR_PATH })}
         submitting={navigation.state !== "idle" && navigation.formMethod === "POST"}
+        inProgressPath={inProgress ? extractionPagePath(inProgress.uid) : null}
       />
     );
   }
@@ -89,6 +98,7 @@ function ExtractionPage({ loaded, failedVideoUrl }: { loaded: ExtractionView; fa
       raidAnswers={raidAnswers}
       onRaidAnswersChange={setRaidAnswers}
       onSave={save}
+      savedTimelinePath={extraction.savedTimelineUid ? `/timelines/${extraction.savedTimelineUid}` : null}
       saving={navigation.location?.pathname === "/timelines/new"}
     />
   );

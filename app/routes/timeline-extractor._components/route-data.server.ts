@@ -19,12 +19,10 @@ export async function requireExtractorSensei(env: Env, request: Request, ctx: Ex
 }
 
 export async function loadExtractionBosses(env: Env): Promise<TimelineExtractionBoss[]> {
-  return (await loadTimelineBosses(env)).map(({ uid, name, terrains, defenseTypes }) => ({
-    uid,
-    name,
-    terrains,
-    defenseTypes,
-  }));
+  // The unlimit raid's parties of ten cannot be read.
+  return (await loadTimelineBosses(env))
+    .filter(({ partySize }) => partySize === 6)
+    .map(({ uid, name, terrains, defenseTypes }) => ({ uid, name, terrains, defenseTypes }));
 }
 
 // A boss no timeline can be written for is not a known fact of the video, so the Sensei is asked for one.

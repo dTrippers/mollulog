@@ -30,6 +30,8 @@ function summaryState(summary: TimelineExtractionSummary): string {
     return summary.partyCount > 0 ? `${summary.partyCount}파티 · ${casts}` : casts;
   }
   if (summary.status === "failed") return extractionFailureText(summary.errorCode ?? "failed").title;
+  // The list does not know the stage a running extraction is in.
+  if (summary.status === "running") return "추출 중";
   return extractionStatusHeading({ status: summary.status, progress: null });
 }
 

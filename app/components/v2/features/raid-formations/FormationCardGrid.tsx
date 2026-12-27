@@ -5,6 +5,7 @@ import type {
   RaidFormationSort,
   RaidFormationVideosData,
 } from "~/domain/raid-formation";
+import { isExtractableRaidType } from "~/domain/timeline-extraction";
 import { cn } from "~/lib/utils";
 import {
   FormationBossBand,
@@ -149,7 +150,9 @@ function FormationCard({
               <FormationVideoRow
                 key={video.youtubeId}
                 video={video}
-                createTimelinePath={createTimelinePath?.(video.youtubeId)}
+                createTimelinePath={
+                  isExtractableRaidType(video.raidType) ? createTimelinePath?.(video.youtubeId) : undefined
+                }
               />
             ))}
           </div>

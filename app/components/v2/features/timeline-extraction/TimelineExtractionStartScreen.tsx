@@ -1,11 +1,13 @@
 import { ExclamationTriangleIcon, LinkIcon } from "@heroicons/react/16/solid";
 import { type FormEvent, useId, useRef, useState } from "react";
+import { Link } from "react-router";
 import { extractionFailureText, type TimelineExtractionErrorCode } from "~/domain/timeline-extraction";
 import { cn } from "~/lib/utils";
 import { PageMain } from "../../layout/PageMain";
+import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { V2Page } from "../../layout/V2Page";
-import { Button } from "../../primitives/Button";
+import { Button, v2ButtonClassName } from "../../primitives/Button";
 import { ChatAurora } from "../ai/ChatAurora";
 import { TimelineExtractionHeader } from "./TimelineExtractionHeader";
 import { TimelineExtractionRecentList, type TimelineExtractionRecentListProps } from "./TimelineExtractionRecentList";
@@ -21,6 +23,10 @@ export type TimelineExtractionStartScreenProps = TimelineExtractionRecentListPro
   failure?: TimelineExtractionErrorCode | null;
   // Offers "다시 시도" under a general failure.
   onRetry?: () => void;
+  // The account's video that is still being read. Another one is taken only after it.
+  inProgressPath?: string | null;
+  // Whether the submitted address was turned down for that video.
+  turnedDown?: boolean;
 };
 
 function Failure({ title, detail, onRetry }: { title: string; detail: string | null; onRetry?: () => void }) {
@@ -48,6 +54,8 @@ export function TimelineExtractionStartScreen({
   defaultUrl = "",
   failure,
   onRetry,
+  inProgressPath,
+  turnedDown = false,
   ...recent
 }: TimelineExtractionStartScreenProps) {
   const [url, setUrl] = useState(defaultUrl);
@@ -111,6 +119,23 @@ export function TimelineExtractionStartScreen({
                 </div>
               </div>
             </form>
+            {inProgressPath ? (
+              <div
+                role={turnedDown ? "alert" : undefined}
+                className="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-left text-sm break-keep"
+              >
+                <p className={turnedDown ? "font-semibold text-v2-danger" : "text-v2-fg-secondary"}>
+                  진행 중인 영상 추출이 끝나면 다음 영상을 추출할 수 있어요.
+                </p>
+                <Link
+                  to={inProgressPath}
+                  {...getV2LinkTransitionProps("forward")}
+                  className={v2ButtonClassName({ size: "sm" })}
+                >
+                  추출 중인 영상 보기
+                </Link>
+              </div>
+            ) : null}
             {submitError ? <Failure title={submitError} detail={null} /> : null}
             {!submitError && failure ? (
               <Failure {...extractionFailureText(failure)} onRetry={failure === "failed" ? onRetry : undefined} />

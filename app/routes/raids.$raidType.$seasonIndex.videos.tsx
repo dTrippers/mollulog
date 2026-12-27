@@ -14,6 +14,7 @@ import { EXACT_PARTY_SEARCH_PARAM, parseExactParties, partiesContainExactParties
 import { canClearWithRecruitedTiers } from "~/domain/raid-formation";
 import { buildRaidPartyStudentMap, type PartySlotView } from "~/domain/raid-party";
 import { getFilterableRaidDifficulties, getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
+import { isExtractableRaidType } from "~/domain/timeline-extraction";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { parseSiteAddress } from "~/lib/site-language";
 import { messages } from "~/messages/raid-season/videos";
@@ -25,12 +26,12 @@ import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
 import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
-import { offersTimelineExtraction } from "./timeline-extractor._components/entry-access.server";
-import { createTimelinePath } from "./timeline-extractor._components/extraction-view";
 import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/RaidSeasonFrame";
 import RaidVideosPanel from "./raids.$raidType.$seasonIndex._components/RaidVideosPanel";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 import { useRaidVideosFeed } from "./raids.$raidType.$seasonIndex._components/useRaidVideosFeed";
+import { offersTimelineExtraction } from "./timeline-extractor._components/entry-access.server";
+import { createTimelinePath } from "./timeline-extractor._components/extraction-view";
 
 const FILTER_PANEL_ID = "raid-videos-filter";
 // The guide links beside the title, as buttons like every other cross-screen action on the season pages.
@@ -267,7 +268,9 @@ export default function RaidVideos() {
           raidType={currentRaid.raidType}
           tierBadgeFor={hasRecruitedStudentData ? tierBadgeFor : undefined}
           emptyText={exactParties.length > 0 ? text.noExactVideos : onlyWithParty ? text.noTeamVideos : undefined}
-          createTimelinePath={canCreateTimeline ? createTimelinePath : undefined}
+          createTimelinePath={
+            canCreateTimeline && isExtractableRaidType(currentRaid.raidType) ? createTimelinePath : undefined
+          }
         />
       </section>
     </RaidSeasonFrame>

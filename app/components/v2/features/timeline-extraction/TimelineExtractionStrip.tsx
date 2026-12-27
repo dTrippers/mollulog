@@ -10,7 +10,7 @@ const percent = (part: number, whole: number) => `${Math.min(100, Math.max(0, (p
 
 // The whole video as one bar with a tick for every cast: what has been scanned while the casts are looked for, and each
 // party's stretch once the parties are known. With `onSelect` it is one control that picks the nearest cast, by
-// pressing a place or with the arrow keys.
+// pressing a place or with the arrow keys; Enter plays the picked one.
 export function TimelineExtractionStrip({
   durationSec,
   scannedSec,
@@ -19,6 +19,7 @@ export function TimelineExtractionStrip({
   selectedIndex,
   checkIndexes,
   onSelect,
+  onPlay,
 }: {
   durationSec: number;
   scannedSec: number | null;
@@ -28,15 +29,17 @@ export function TimelineExtractionStrip({
   // Casts whose target needs a look.
   checkIndexes: ReadonlySet<number>;
   onSelect?: (index: number) => void;
+  onPlay?: (index: number) => void;
 }) {
   const scanning = parties.length === 0 && scannedSec !== null;
   const pick = (event: MouseEvent<HTMLButtonElement>) => {
+    // A key press on the button has no place on the bar.
+    if (event.detail === 0) {
+      onPlay?.(selectedIndex ?? 0);
+      return;
+    }
     const box = event.currentTarget.getBoundingClientRect();
-    // A key press on the button has no place on the bar: it goes on to the next cast.
-    const index =
-      event.detail === 0
-        ? ((selectedIndex ?? -1) + 1) % casts.length
-        : nearestCastIndex(casts, ((event.clientX - box.left) / box.width) * durationSec);
+    const index = nearestCastIndex(casts, ((event.clientX - box.left) / box.width) * durationSec);
     if (index >= 0) onSelect?.(index);
   };
   const step = (event: KeyboardEvent<HTMLButtonElement>) => {
