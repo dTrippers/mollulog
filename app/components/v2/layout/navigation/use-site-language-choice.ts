@@ -9,8 +9,10 @@ import { isKoreanLanguageTag, parseSiteAddress, type SiteLanguage } from "~/lib/
 const MAX_SAVE_WAIT_MS = 1000;
 // How long the settings popover stands open before its language changes, and again before the page does.
 const SHOW_STEP_MS = 500;
-// Set just before a switch from the hint, so the page in the other language opens with the settings popover too.
-const SHOW_SETTINGS_KEY = "mollulog:show-language-setting";
+// Set just before the switch to English, to where the visitor chose it, so the English page opens with its notice.
+const CHOSEN_ENGLISH_KEY = "mollulog:chosen-english";
+
+type EnglishChoicePlace = "settings" | "hint";
 
 type SiteLanguageChoiceDependencies = {
   submit?: (preference: PreferenceSubmission) => Promise<unknown>;
@@ -23,19 +25,20 @@ function opensElsewhere(event: MouseEvent<HTMLAnchorElement>) {
   return event.metaKey || event.ctrlKey || event.shiftKey || event.altKey;
 }
 
-// Storage can be unavailable; the next page then opens without the popover.
-function readShownSetting(): string | null {
+// Storage can be unavailable; the English page then opens without its notice.
+function readChosenEnglish(): EnglishChoicePlace | null {
   try {
-    return window.sessionStorage.getItem(SHOW_SETTINGS_KEY);
+    const place = window.sessionStorage.getItem(CHOSEN_ENGLISH_KEY);
+    return place === "settings" || place === "hint" ? place : null;
   } catch {
     return null;
   }
 }
 
-function writeShownSetting(language: SiteLanguage | null) {
+function writeChosenEnglish(place: EnglishChoicePlace | null) {
   try {
-    if (language) window.sessionStorage.setItem(SHOW_SETTINGS_KEY, language);
-    else window.sessionStorage.removeItem(SHOW_SETTINGS_KEY);
+    if (place) window.sessionStorage.setItem(CHOSEN_ENGLISH_KEY, place);
+    else window.sessionStorage.removeItem(CHOSEN_ENGLISH_KEY);
   } catch {
     // See above.
   }
@@ -56,21 +59,27 @@ export function useSiteLanguageChoice(
   const [settled, setSettled] = useState(storedChoice);
   const [prefersOtherLanguage, setPrefersOtherLanguage] = useState(false);
   const [switchingTo, setSwitchingTo] = useState<SiteLanguage | null>(null);
+  const [englishNotice, setEnglishNotice] = useState<EnglishChoicePlace | null>(null);
 
   useEffect(() => {
     const firstLanguage = navigator.languages?.[0] ?? navigator.language;
     setPrefersOtherLanguage(Boolean(firstLanguage) && !isKoreanLanguageTag(firstLanguage));
   }, []);
 
-  // The visitor came here with the hint: the popover shows where to change the language back.
   useEffect(() => {
-    const shownLanguage = readShownSetting();
-    if (!shownLanguage) return;
-    if (shownLanguage === language) showSettings();
+    const place = readChosenEnglish();
+    if (!place) return;
+    if (language === "en") setEnglishNotice(place);
     // Later than this effect, because StrictMode runs it twice.
-    const timer = setTimeout(() => writeShownSetting(null), 0);
+    const timer = setTimeout(() => writeChosenEnglish(null), 0);
     return () => clearTimeout(timer);
-  }, [language, showSettings]);
+  }, [language]);
+
+  // The hint is gone after the switch, so the settings popover then shows where to change the language back.
+  const closeEnglishNotice = useCallback(() => {
+    setEnglishNotice(null);
+    if (englishNotice === "hint") showSettings();
+  }, [englishNotice, showSettings]);
 
   // Going back can bring this page back as it was left, with the other language still marked.
   useEffect(() => {
@@ -100,7 +109,10 @@ export function useSiteLanguageChoice(
       const saved = settle(chosen);
       if (opensElsewhere(event)) return;
       event.preventDefault();
-      void Promise.race([saved, wait(MAX_SAVE_WAIT_MS)]).then(() => openAddress(href));
+      void Promise.race([saved, wait(MAX_SAVE_WAIT_MS)]).then(() => {
+        if (chosen === "en" && language !== "en") writeChosenEnglish("settings");
+        openAddress(href);
+      });
     },
     [language, openAddress, settle, settled],
   );
@@ -119,7 +131,7 @@ export function useSiteLanguageChoice(
         return wait(SHOW_STEP_MS);
       });
       void Promise.all([Promise.race([saved, wait(MAX_SAVE_WAIT_MS)]), shown]).then(() => {
-        writeShownSetting(chosen);
+        writeChosenEnglish("hint");
         openAddress(href);
       });
     },
@@ -132,5 +144,7 @@ export function useSiteLanguageChoice(
     handleLanguageLinkClick,
     handleHintSwitch,
     switchingTo,
+    showEnglishNotice: englishNotice !== null,
+    closeEnglishNotice,
   };
 }

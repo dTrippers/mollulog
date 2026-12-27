@@ -48,6 +48,7 @@ import {
   mobileNavigationTutorialStorageKey,
   useMobileNavigationSettingsArrival,
 } from "./mobile-navigation-tutorial";
+import { EnglishScopeDialog } from "./EnglishScopeDialog";
 import { NavigationAccountPopover } from "./NavigationAccountPopover";
 import { NavigationDotMark  } from "./NavigationDotMark";
 import { NavigationFlyout } from "./NavigationFlyout";
@@ -464,10 +465,15 @@ export default function NavigationBar({
       setOpenPopover(`${placement}-settings`);
     }
   }, []);
-  const { showHint, closeHint, handleLanguageLinkClick, handleHintSwitch, switchingTo } = useSiteLanguageChoice(
-    siteLanguageSettled,
-    showSettings,
-  );
+  const {
+    showHint,
+    closeHint,
+    handleLanguageLinkClick,
+    handleHintSwitch,
+    switchingTo,
+    showEnglishNotice,
+    closeEnglishNotice,
+  } = useSiteLanguageChoice(siteLanguageSettled, showSettings);
 
   useEffect(() => {
     setLocalUnreadNotificationCount(unreadNotificationCount);
@@ -816,6 +822,7 @@ export default function NavigationBar({
         mobileNavigationIds={mobileNavigationIds}
         isSignedIn={currentUsername !== null}
       />
+      <EnglishScopeDialog open={showEnglishNotice} onClose={closeEnglishNotice} />
     </>
   );
 }

@@ -19,6 +19,8 @@ import type { SiteLanguage } from "~/lib/site-language";
 
 const mockSubmitPreference = submitPreference as unknown as jest.Mock<(preference: unknown) => Promise<unknown>>;
 const HINT_TEXT = "View this site in English";
+const NOTICE_TITLE = "Some features aren't translated yet";
+const CHOSEN_ENGLISH_KEY = "mollulog:chosen-english";
 
 function setBrowserLanguages(languages: string[]) {
   Object.defineProperty(navigator, "languages", { configurable: true, value: languages });
@@ -264,18 +266,44 @@ describe("language switch from the hint", () => {
     expect(marked()).toEqual(["English"]);
   });
 
-  it.each(["expanded", "rail", "mobile"])("opens the settings once on the English page in the %s layout", (placement) => {
+  it.each(["expanded", "rail", "mobile"])("shows the notice, then the settings of the %s layout, once", (placement) => {
     jest.useFakeTimers();
     layoutOnScreen(placement);
-    window.sessionStorage.setItem("mollulog:show-language-setting", "en");
+    window.sessionStorage.setItem(CHOSEN_ENGLISH_KEY, "hint");
     const first = render(<StrictMode>{navigation({ language: "en", settled: true })}</StrictMode>);
-    const dialog = screen.getByRole("dialog", { name: "Settings" });
-    expect(dialog.closest("[data-settings-placement]")?.getAttribute("data-settings-placement")).toBe(placement);
+    expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
+
+    fireEvent.click(within(screen.getByRole("dialog", { name: NOTICE_TITLE })).getByRole("button", { name: "Got it" }));
+    const dialog = document.querySelector('[role="dialog"][aria-label="Settings"]');
+    expect(dialog?.closest("[data-settings-placement]")?.getAttribute("data-settings-placement")).toBe(placement);
 
     act(() => { jest.runOnlyPendingTimers(); });
     first.unmount();
     render(navigation({ language: "en", settled: true }));
-    expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
+    expect(screen.queryByRole("dialog")).toBeNull();
+  });
+});
+
+describe("notice after English is chosen in the settings", () => {
+  afterEach(() => window.sessionStorage.clear());
+
+  it("opens on the English page and leaves the settings closed", () => {
+    window.sessionStorage.setItem(CHOSEN_ENGLISH_KEY, "settings");
+    render(navigation({ language: "en", settled: true }));
+
+    fireEvent.click(within(screen.getByRole("dialog", { name: NOTICE_TITLE })).getByRole("button", { name: "Got it" }));
+    expect(screen.queryByText(NOTICE_TITLE)).toBeNull();
+    expect(document.querySelector('[role="dialog"][aria-label="Settings"]')).toBeNull();
+  });
+
+  it("does not open on a Korean page or without a choice", () => {
+    const english = render(navigation({ language: "en", settled: true }));
+    expect(screen.queryByRole("dialog")).toBeNull();
+    english.unmount();
+
+    window.sessionStorage.setItem(CHOSEN_ENGLISH_KEY, "settings");
+    render(navigation({ settled: true }));
+    expect(screen.queryByRole("dialog")).toBeNull();
   });
 });
 
@@ -305,6 +333,8 @@ describe("useSiteLanguageChoice", () => {
 
     await act(async () => finishSave());
     expect(openAddress).toHaveBeenCalledWith("https://mollulog.net/en/students");
+    expect(window.sessionStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("settings");
+    window.sessionStorage.clear();
   });
 
   it("shows the settings before a switch from the hint opens the address", async () => {
@@ -324,7 +354,7 @@ describe("useSiteLanguageChoice", () => {
     expect(openAddress).not.toHaveBeenCalled();
     await act(async () => { jest.advanceTimersByTime(500); });
     expect(openAddress).toHaveBeenCalledWith("https://mollulog.net/en/students");
-    expect(window.sessionStorage.getItem("mollulog:show-language-setting")).toBe("en");
+    expect(window.sessionStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("hint");
     window.sessionStorage.clear();
 
     const newTab = linkClick({ metaKey: true });
