@@ -391,8 +391,8 @@ export const messages = defineMessages({
         mobileName: "フィード",
       },
       futures: {
-        name: "未来視",
-        mobileName: "未来視",
+        name: "開催予定",
+        mobileName: "開催予定",
       },
       events: {
         name: "イベント",
@@ -418,7 +418,7 @@ export const messages = defineMessages({
         name: "パッケージ",
       },
       coupons: {
-        name: "クーポン",
+        name: "シリアルコード",
       },
       integratedPlanner: {
         name: "統合プランナー",

@@ -124,7 +124,7 @@ export const messages = defineMessages({
     impactNote: "Clear impact: the difference in clear time and team count between clears with and without the student.",
   },
   ja: {
-    title: "生徒メタ",
+    title: "生徒統計",
     views: {
       summary: "概要",
       growth: "育成状況",

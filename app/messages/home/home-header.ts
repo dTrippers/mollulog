@@ -16,7 +16,7 @@ export const messages = defineMessages({
   },
   ja: {
     title: "開催中のコンテンツ",
-    schedule: "全日程（未来視）",
+    schedule: "すべての開催予定",
     leftTitle: "退会が完了しました",
     leftBody: "これまでご利用いただきありがとうございました。またいつでもお越しください！",
   },

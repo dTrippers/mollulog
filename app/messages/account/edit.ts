@@ -111,7 +111,7 @@ export const messages = defineMessages({
     accountSection: "ブルーアーカイブのアカウント情報",
     accountSectionDescription: "アカウント情報はほかの人には確認できません",
     memberCode: "会員コード",
-    memberCodeDescription: "ゲームのクーポン登録に使用できます",
+    memberCodeDescription: "ゲームのシリアルコード登録に使用できます",
     memberCodePlaceholder: "[メニュー] > [アカウント] > [お問い合わせ]で確認",
     saveAccount: "アカウント情報を保存",
     servicesSection: "連携サービス",

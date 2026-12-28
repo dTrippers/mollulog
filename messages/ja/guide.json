@@ -58,7 +58,7 @@
     "event-shop-calculator": "イベントショップの購入目標に必要な掃討回数",
     "ap-planner": "イベントショップの目標に必要なAPと貯める順番",
     "farming-calculator": "必要な装備の設計図を集めるおすすめステージ",
-    "coupons": "利用可能なクーポンの確認と登録",
+    "coupons": "利用可能なシリアルコードの確認と登録",
     "raids": "シーズンの日程と統計、上位の編成",
     "community-timelines": "ボス・地形・防御タイプ別の編成と攻略動画",
     "raid-score-calculator": "クリアタイムとスコアの変換",
@@ -143,7 +143,7 @@
     "normalStage": "ノーマル{stage}",
     "hardStage": "ハード{stage}",
     "suggestedStages": "おすすめ周回任務",
-    "availableCoupons": "利用可能なクーポン",
+    "availableCoupons": "利用可能なシリアルコード",
     "code": "コード",
     "screenshot": "スクリーンショット",
     "recording": "録画",
@@ -173,7 +173,7 @@
   "page": {
     "metaTitle": "ブルーアーカイブのガイド",
     "documentTitle": "ブルーアーカイブのガイド | MolluLog",
-    "metaDescription": "ブルーアーカイブの募集システムを理解して、未来視やプランナーなど必要なMolluLogの機能をすぐに使ってみましょう"
+    "metaDescription": "ブルーアーカイブの募集システムを理解して、開催予定やプランナーなど必要なMolluLogの機能をすぐに使ってみましょう"
   },
   "costQuestion": {
     "intro": "呼び出しチャージ0から始めて、ピックアップ生徒1人を募集できる確率と、それまでに必要なアイテムです。",
@@ -257,7 +257,7 @@
     "stackColumn": "貯まったチャージ",
     "nextColumn": "引き継ぎ先の募集",
     "pulls": "{pulls}回",
-    "carryOverNote": "ピックアップ生徒が出なかった募集回数を例にしています。2つのチャージが合算されることはありません。次の募集の生徒は未来視の予想日程で、リコレクト・アンコール募集の限定・呼び出しチャージは日本版をもとにした予想です。",
+    "carryOverNote": "ピックアップ生徒が出なかった募集回数を例にしています。2つのチャージが合算されることはありません。次の募集の生徒は「開催予定」画面の予想日程で、リコレクト・アンコール募集の限定・呼び出しチャージは日本版をもとにした予想です。",
     "nameUnavailable": "名前不明"
   },
   "recruitment": {

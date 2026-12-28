@@ -95,7 +95,7 @@ export const messages = defineMessages({
     ownedResources: "所持アイテム",
     basis: "計算基準",
     incomePlan: "獲得・消費計画",
-    futures: "未来視",
+    futures: "開催予定",
     fullPlanner: "統合プランナー",
     plan: "計画",
     save: "保存",

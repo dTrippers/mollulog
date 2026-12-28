@@ -113,8 +113,8 @@ export const messages = defineMessages({
         description: "毎月1日のショップ更新をお知らせ",
       },
       couponExpiryEnabled: {
-        title: "クーポンの期限切れ",
-        description: "使用済みとして記録していないクーポンの期限が切れるときにお知らせ",
+        title: "シリアルコードの期限切れ",
+        description: "使用済みとして記録していないシリアルコードの期限が切れるときにお知らせ",
       },
       feedbackReplyEnabled: {
         title: "お問い合わせへの返信",

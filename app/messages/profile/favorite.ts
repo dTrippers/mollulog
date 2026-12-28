@@ -35,7 +35,7 @@ export const messages = defineMessages({
     title: "お気に入り生徒一覧",
     loadFailed: "お気に入り生徒一覧を読み込めませんでした",
     empty: "お気に入り生徒はまだ登録されていません",
-    addFromForecast: "未来視を見て登録する",
+    addFromForecast: "開催予定を見て登録する",
     materials: ({ name }: { name: string | number }) => `${name}の育成素材`,
     opinionsFailed: "意見を読み込めませんでした",
     opinionCount: ({ count }: { count: string | number; value: number }) => `意見${count}件`,

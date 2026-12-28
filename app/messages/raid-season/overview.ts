@@ -85,6 +85,6 @@ export const messages = defineMessages({
     coreStudents: "主力生徒",
     usageRate: "編成率",
     noStudentStats: "生徒の統計がありません",
-    studentMeta: "生徒メタ →",
+    studentMeta: "生徒統計 →",
   },
 });

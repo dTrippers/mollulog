@@ -15,6 +15,6 @@ export const messages = defineMessages({
   ja: {
     metaTitle: "ブルーアーカイブのガイド",
     documentTitle: "ブルーアーカイブのガイド | MolluLog",
-    metaDescription: "ブルーアーカイブの募集システムを理解して、未来視やプランナーなど必要なMolluLogの機能をすぐに使ってみましょう",
+    metaDescription: "ブルーアーカイブの募集システムを理解して、開催予定やプランナーなど必要なMolluLogの機能をすぐに使ってみましょう",
   },
 });

@@ -31,7 +31,7 @@ export const messages = defineMessages({
     discord: "Discordアカウントでログイン",
     github: "GitHubアカウントでログイン",
     passkey: "パスキーでログイン",
-    description: "ログインして、生徒の情報や未来視の計画を管理しましょう。",
+    description: "ログインして、生徒の情報や今後の募集計画を管理しましょう。",
     passkeyUnavailable: "このブラウザではパスキーを使用できません。別の方法でログインしてください。",
     passkeyFailed: "パスキーの確認に失敗しました。別の方法でログインしてください。",
   },

@@ -23,7 +23,7 @@ export const messages = defineMessages({
   ja: {
     pageTitle: "イベント情報",
     events: "イベント",
-    futures: "未来視",
+    futures: "開催予定",
     loadFailed: "イベント情報を読み込めませんでした",
     retry: "もう一度試す",
     minigameFailed: "ミニゲーム情報を読み込めなかったため、ミニゲームタブを表示できませんでした",

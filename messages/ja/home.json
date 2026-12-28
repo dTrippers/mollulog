@@ -72,7 +72,7 @@
   },
   "homeHeader": {
     "title": "開催中のコンテンツ",
-    "schedule": "全日程（未来視）",
+    "schedule": "すべての開催予定",
     "leftTitle": "退会が完了しました",
     "leftBody": "これまでご利用いただきありがとうございました。またいつでもお越しください！"
   },
@@ -106,7 +106,7 @@
   },
   "homeRaidSection": {
     "noSeason": "予定されているシーズンはありません",
-    "seeForecast": "未来視で見る",
+    "seeForecast": "開催予定を見る",
     "failed": "日程を読み込めませんでした",
     "raids": "レイド",
     "total": "総力戦・大決戦",
@@ -128,7 +128,7 @@
     "news": "MolluLogのお知らせ"
   },
   "page": {
-    "metaTitle": "MolluLog - ブルーアーカイブの未来視・コンテンツ情報と便利ツール",
+    "metaTitle": "MolluLog - ブルーアーカイブの開催予定・コンテンツ情報と便利ツール",
     "metaDescription": "ブルーアーカイブのコンテンツ情報を確認して、各種ツールでさまざまな計画を管理しましょう。",
     "feedTitle": "最近のフィード",
     "youtubeTitle": "公式YouTubeの最新動画"

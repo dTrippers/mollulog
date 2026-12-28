@@ -35,7 +35,7 @@ export const messages = defineMessages({
     calculating: "計算中…",
     hideUntargeted: "お気に入り生徒のいないイベントを隠す",
     selectedMissing: "選択したイベントが現在の予定に見つかりません。",
-    empty: "表示する予定がありません。未来視でお気に入り生徒を登録するか、獲得の計画を追加してください。",
+    empty: "表示する予定がありません。「開催予定」でお気に入り生徒を登録するか、獲得の計画を追加してください。",
     date: "日付",
     content: "内容",
     change: "増減",

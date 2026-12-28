@@ -57,7 +57,7 @@ export const messages = defineMessages({
     "event-shop-calculator": "イベントショップの購入目標に必要な掃討回数",
     "ap-planner": "イベントショップの目標に必要なAPと貯める順番",
     "farming-calculator": "必要な装備の設計図を集めるおすすめステージ",
-    coupons: "利用可能なクーポンの確認と登録",
+    coupons: "利用可能なシリアルコードの確認と登録",
     raids: "シーズンの日程と統計、上位の編成",
     "community-timelines": "ボス・地形・防御タイプ別の編成と攻略動画",
     "raid-score-calculator": "クリアタイムとスコアの変換",

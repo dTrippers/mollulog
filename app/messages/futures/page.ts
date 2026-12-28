@@ -32,9 +32,9 @@ export const messages = defineMessages({
     shownCount: ({ shown, total }: { shown: string | number; total: string | number }) => `Showing ${shown} of ${total}`,
   },
   ja: {
-    metaTitle: "ブルーアーカイブのイベント・ピックアップ未来視",
-    metaDescription: "ブルーアーカイブ（グローバル版）のイベント、総力戦、ピックアップの未来視情報まとめ",
-    title: "未来視",
+    metaTitle: "ブルーアーカイブのイベント・ピックアップ開催予定",
+    metaDescription: "ブルーアーカイブ（グローバル版）のイベント、総力戦、ピックアップの開催予定まとめ",
+    title: "開催予定",
     headerDescription: "グローバル版の日程は日本版をもとにした推定のため、変更される場合があります",
     filterTitle: "コンテンツの絞り込み",
     filter: "絞り込み",

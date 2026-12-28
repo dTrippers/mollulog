@@ -32,13 +32,13 @@
     "metaDescription": "グローバル版で{date}に開催{held, select, true {された} other {予定の}}{name}について、日本版の上位順位・生徒の統計・攻略動画などを確認できます",
     "raids": "総力戦・大決戦",
     "reload": "再読み込み",
-    "futures": "未来視",
+    "futures": "開催予定",
     "pageTitle": "{boss} {type}の情報",
     "pageTitleWithoutBoss": "{type}の情報",
     "pageDescription": "総力戦・大決戦の日本版の編成・統計と攻略動画を確認できます。日程はグローバル版です",
     "screens": {
       "overview": "シーズン概要",
-      "students": "生徒メタ",
+      "students": "生徒統計",
       "combos": "人気編成",
       "ranks": "上位編成検索",
       "compare": "シーズン比較"
@@ -47,7 +47,7 @@
     "currentRaid": "今回の{type}へ →",
     "videos": "収集した動画",
     "videosShort": "動画",
-    "guides": "攻略・戦術動画",
+    "guides": "攻略・編成動画",
     "guidesShort": "攻略",
     "youtube": "YouTube検索",
     "guideLinks": "攻略・動画"
@@ -90,7 +90,7 @@
     "watch": "動画を見る"
   },
   "students": {
-    "title": "生徒メタ",
+    "title": "生徒統計",
     "views": {
       "summary": "概要",
       "growth": "育成状況",
@@ -162,7 +162,7 @@
     "filterAndSort": "フィルターと並び替え",
     "filter": "フィルター",
     "title": "収集した動画",
-    "guides": "攻略・戦術動画 →",
+    "guides": "攻略・編成動画 →",
     "youtube": "YouTube検索",
     "classifiedNote": "編成情報は自動判定のため、正確でない場合があります。",
     "exactMatch": "{count, number}部隊がすべて一致する動画",
@@ -206,8 +206,8 @@
     "topStudents": "よく使われた生徒",
     "topCombos": "よく使われた編成",
     "partyLabel": "編成{combo}の部隊{party}",
-    "students": "生徒メタを見る →",
-    "rangeStudents": "この範囲の生徒メタを見る →",
+    "students": "生徒統計を見る →",
+    "rangeStudents": "この範囲の生徒統計を見る →",
     "ranks": "上位編成を検索 →",
     "rangeRanks": "この範囲の編成を検索 →",
     "wholeRange": "全範囲",
@@ -263,7 +263,7 @@
     "coreStudents": "主力生徒",
     "usageRate": "編成率",
     "noStudentStats": "生徒の統計がありません",
-    "studentMeta": "生徒メタ →"
+    "studentMeta": "生徒統計 →"
   },
   "compare": {
     "title": "シーズン比較",

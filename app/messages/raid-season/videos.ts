@@ -31,7 +31,7 @@ export const messages = defineMessages({
     filterAndSort: "フィルターと並び替え",
     filter: "フィルター",
     title: "収集した動画",
-    guides: "攻略・戦術動画 →",
+    guides: "攻略・編成動画 →",
     youtube: "YouTube検索",
     classifiedNote: "編成情報は自動判定のため、正確でない場合があります。",
     exactMatch: ({ count }: { count: number }) => `${formatNumber(count)}部隊がすべて一致する動画`,

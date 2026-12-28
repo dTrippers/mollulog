@@ -205,7 +205,7 @@ export const messages = defineMessages({
     normalStage: ({ stage }: { stage: string | number }) => `ノーマル${stage}`,
     hardStage: ({ stage }: { stage: string | number }) => `ハード${stage}`,
     suggestedStages: "おすすめ周回任務",
-    availableCoupons: "利用可能なクーポン",
+    availableCoupons: "利用可能なシリアルコード",
     code: "コード",
     screenshot: "スクリーンショット",
     recording: "録画",

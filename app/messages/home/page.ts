@@ -15,7 +15,7 @@ export const messages = defineMessages({
     youtubeTitle: "Latest Official YouTube Videos",
   },
   ja: {
-    metaTitle: "MolluLog - ブルーアーカイブの未来視・コンテンツ情報と便利ツール",
+    metaTitle: "MolluLog - ブルーアーカイブの開催予定・コンテンツ情報と便利ツール",
     metaDescription: "ブルーアーカイブのコンテンツ情報を確認して、各種ツールでさまざまな計画を管理しましょう。",
     feedTitle: "最近のフィード",
     youtubeTitle: "公式YouTubeの最新動画",

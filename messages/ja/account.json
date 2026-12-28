@@ -36,7 +36,7 @@
     "discord": "Discordアカウントでログイン",
     "github": "GitHubアカウントでログイン",
     "passkey": "パスキーでログイン",
-    "description": "ログインして、生徒の情報や未来視の計画を管理しましょう。",
+    "description": "ログインして、生徒の情報や今後の募集計画を管理しましょう。",
     "passkeyUnavailable": "このブラウザではパスキーを使用できません。別の方法でログインしてください。",
     "passkeyFailed": "パスキーの確認に失敗しました。別の方法でログインしてください。"
   },
@@ -63,7 +63,7 @@
     "accountSection": "ブルーアーカイブのアカウント情報",
     "accountSectionDescription": "アカウント情報はほかの人には確認できません",
     "memberCode": "会員コード",
-    "memberCodeDescription": "ゲームのクーポン登録に使用できます",
+    "memberCodeDescription": "ゲームのシリアルコード登録に使用できます",
     "memberCodePlaceholder": "[メニュー] > [アカウント] > [お問い合わせ]で確認",
     "saveAccount": "アカウント情報を保存",
     "servicesSection": "連携サービス",
