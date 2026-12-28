@@ -908,9 +908,10 @@ function DesktopNavigationGroup({
           <div
             className={cn(
               "mt-0.5 grid gap-y-0.5 pl-7",
-              language === "ko" ? "grid-cols-[5.25rem_minmax(0,1fr)]" : "grid-cols-[6.25rem_minmax(0,1fr)]",
+              language === "ko" && "grid-cols-[5.25rem_minmax(0,1fr)]",
+              language === "en" && "grid-cols-[6.25rem_minmax(0,1fr)]",
               // Kana take their own width, so the names fit.
-              language === "ja" && "[font-feature-settings:'palt']",
+              language === "ja" && "grid-cols-[5.9375rem_minmax(0,1fr)] [font-feature-settings:'palt']",
             )}
           >
             {secondaryItems.map((item) => renderRow(item, true))}
