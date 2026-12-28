@@ -8,5 +8,5 @@ export const action = (args: ActionFunctionArgs) =>
     args,
     "internal.timeline-extractions.claim",
     (body) => ({ workerId: requiredString(body, "workerId") }),
-    async (env, _input, ctx) => data({ task: await claimExtraction(env, new Date(), { ctx }) }),
+    async (env, _input, ctx) => data({ task: await claimExtraction(env, { ctx }) }),
   );

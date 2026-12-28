@@ -3,7 +3,7 @@ import type { TimelineExtraction, TimelineExtractionBoss } from "~/domain/timeli
 import { routeError } from "~/lib/http-errors";
 import { getSenseiTimelineExtractorAccess } from "~/models/sensei";
 import { getAllStudentsMap } from "~/models/student";
-import { listExtractions, readExtraction, TIMELINE_EXTRACTION_KEPT_DAYS } from "~/models/timeline-extraction.server";
+import { listExtractions, readExtraction } from "~/models/timeline-extraction.server";
 import { loadTimelineBosses, toWalkthroughRouteStudent } from "../timelines._components/timeline-route-data.server";
 import type { ExtractionView } from "./extraction-view";
 
@@ -49,8 +49,10 @@ function referencedStudentUids({ progress, result }: TimelineExtraction): Set<st
   return uids;
 }
 
+const RECENT_EXTRACTION_DAYS = 30;
+
 export async function loadRecentExtractions(env: Env, senseiId: number, now: Date, ctx: ExecutionContext) {
-  const since = new Date(now.getTime() - TIMELINE_EXTRACTION_KEPT_DAYS * 24 * 60 * 60 * 1000).toISOString();
+  const since = new Date(now.getTime() - RECENT_EXTRACTION_DAYS * 24 * 60 * 60 * 1000).toISOString();
   return listExtractions(env, { senseiId, since }, { ctx });
 }
 

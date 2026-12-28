@@ -1,12 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getSenseiTimelineExtractorAccess } from "~/models/sensei";
-import {
-  listExtractions,
-  readExtraction,
-  readRaidTypeOfVideo,
-  requestExtraction,
-} from "~/models/timeline-extraction.server";
+import { readExtraction, readRaidTypeOfVideo, requestExtraction } from "~/models/timeline-extraction.server";
 import { loader as refreshLoader } from "~/routes/api.timeline-extractions.$uid";
 import { loadExtractionEditorDraft } from "~/routes/timeline-extractor._components/editor-draft.server";
 import { action as startAction, loader as startLoader } from "~/routes/timeline-extractor._index";
@@ -16,7 +11,6 @@ import { extraction } from "../../helpers/timeline-extraction-fixtures";
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 jest.mock("~/models/sensei", () => ({ getSenseiTimelineExtractorAccess: jest.fn() }));
 jest.mock("~/models/timeline-extraction.server", () => ({
-  TIMELINE_EXTRACTION_KEPT_DAYS: 30,
   listExtractions: jest.fn(async () => []),
   readExtraction: jest.fn(),
   readRaidTypeOfVideo: jest.fn(),

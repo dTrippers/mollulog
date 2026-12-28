@@ -32,7 +32,7 @@
     "student-state:migration": "node scripts/student-state-migration.mjs"
   },
   "dependencies": {
-    "@dtrippers/mollulog-sdk": "0.14.0",
+    "@dtrippers/mollulog-sdk": "0.15.0",
     "@graphql-typed-document-node/core": "^3.2.0",
     "@headlessui/react": "^2.2.10",
     "@heroicons/react": "^2.2.0",

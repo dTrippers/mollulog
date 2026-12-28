@@ -136,15 +136,12 @@ export async function listExtractions(
 // ---------------------------------------------------------------------------------------------------------------------
 
 export const TIMELINE_EXTRACTION_LEASE_SECONDS = 180;
-export const TIMELINE_EXTRACTION_KEPT_DAYS = 30;
 
 export async function claimExtraction(
   env: DatabaseEnv,
-  now: Date,
   options?: TimelineExtractionOptions,
 ): Promise<{ uid: string; youtubeId: string; attempt: number; leaseToken: string } | null> {
   const leaseToken = crypto.randomUUID();
-  const purgeBefore = new Date(now.getTime() - TIMELINE_EXTRACTION_KEPT_DAYS * 24 * 60 * 60 * 1000).toISOString();
   const task = await run(
     env,
     "claim",
@@ -153,7 +150,6 @@ export async function claimExtraction(
         leaseToken,
         leaseSeconds: TIMELINE_EXTRACTION_LEASE_SECONDS,
         maxAttempts: TIMELINE_EXTRACTION_MAX_ATTEMPTS,
-        purgeBefore,
       }),
     options,
   );
