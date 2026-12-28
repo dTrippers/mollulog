@@ -324,6 +324,7 @@ function ConfiguredTreasureHuntScreen({ eventUid, config }: { eventUid: string; 
                     className={`grid gap-1 transition-opacity duration-v2-base motion-reduce:transition-none ${isCalculating && probabilityReady ? "opacity-60" : ""}`}
                     style={{
                       gridTemplateColumns: `repeat(${composition.boardWidth}, minmax(0, 1fr))`,
+                      gridTemplateRows: `repeat(${composition.boardHeight}, minmax(0, 1fr))`,
                       aspectRatio: `${composition.boardWidth} / ${composition.boardHeight}`,
                     }}
                   >
