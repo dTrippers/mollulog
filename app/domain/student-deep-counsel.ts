@@ -1,4 +1,4 @@
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
 import { ResourceTypeEnum, StudentCatalogStat, StudentCatalogStatModifierKind } from "~/graphql/graphql";
 import { type GameTextLanguage, gameTextLang, gameTextValue, toGameText } from "~/lib/game-text";
 import type { SiteLanguage } from "~/lib/site-language";
@@ -167,7 +167,7 @@ export function buildStudentDeepCounsel(raw: DeepCounselRaw, language: SiteLangu
 function resourceName(name: RawName, language: SiteLanguage): Pick<DeepCounselCostEntry, "name" | "nameLanguage"> {
   if (language === "ko") return { name: name.name };
   const text = toGameText(name.localizedName, language);
-  if (text === null) return { name: NAME_UNAVAILABLE };
+  if (text === null) return { name: NAME_UNAVAILABLE[language] };
   const nameLanguage = gameTextLang(text);
   return { name: gameTextValue(text), ...(nameLanguage ? { nameLanguage } : {}) };
 }

@@ -25,4 +25,15 @@ export const messages = defineMessages({
     videosBefore: "",
     videosAfter: ({ count }: { count: number }) => ` event ${pluralForm("en", count) === "one" ? `video` : `videos`}`,
   },
+  ja: {
+    haloOn: "ヘイローモードを使用中です",
+    changeSetting: "設定で変更",
+    previousVideo: "前の動画",
+    nextVideo: "次の動画",
+    soundOff: "音声オフ",
+    soundOn: "音声オン",
+    artwork: "イラストへ",
+    videosBefore: "イベント動画",
+    videosAfter: (_: { count: number }) => `本`,
+  },
 });

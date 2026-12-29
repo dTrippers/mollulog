@@ -16,4 +16,11 @@ export const messages = defineMessages({
     ownership: "Stock",
     shortageOnly: "Short Items Only",
   },
+  ja: {
+    findByName: "名前で検索",
+    namePlaceholder: "素材名",
+    rarity: "レアリティ",
+    ownership: "所持状況",
+    shortageOnly: "不足素材のみ",
+  },
 });

@@ -9,7 +9,7 @@ import type {
   ShopResource,
 } from "~/domain/event-shop";
 import type { CardGameData } from "~/domain/event-shop/card-game";
-import { withEnglishNames } from "~/domain/event-shop/game-name";
+import { withTranslatedNames } from "~/domain/event-shop/game-name";
 import { graphql } from "~/graphql";
 import type {
   EventContentShopContentQuery,
@@ -20,7 +20,8 @@ import { ResourceTypeEnum, RunTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchLazySourceCached, fetchSourceCached } from "~/lib/cache";
 import { compareInstantAsc, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
-import type { SiteLanguage } from "~/lib/site-language";
+import { localizedFieldVariables } from "~/lib/game-text";
+import { isTranslatedLanguage, type SiteLanguage } from "~/lib/site-language";
 import {
   getAllRecruitmentGroups,
   getRecruitmentGroupsByUids,
@@ -279,14 +280,14 @@ export async function getRecruitmentGroups(
 // Get Event Shop Content (stages, shopResources, eventRewardBonus)
 //
 const eventContentShopContentQuery = graphql(`
-  query EventContentShopContent($eventUid: String!, $runType: RunTypeEnum!, $english: Boolean!) {
+  query EventContentShopContent($eventUid: String!, $runType: RunTypeEnum!, $translated: Boolean!, $languages: [Language!]!) {
     eventContent(uid: $eventUid) {
       stages(runType: $runType) {
         uid stageNumber stageIndex stageType enterCostAmount
         rewards {
           amount probability tag
           resource {
-            __typename uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity
+            __typename uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity
             ... on Item { category }
             ... on Emblem { imageUrl(lang: ko) }
           }
@@ -295,33 +296,33 @@ const eventContentShopContentQuery = graphql(`
       shopResources(runType: $runType) {
         uid resourceAmount shopAmount
         resource {
-          type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity
+          type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity
           ... on Emblem { imageUrl(lang: ko) }
-          ... on Furniture { interactionStudents { uid name localizedName(languages: [en, ja]) @include(if: $english) { value } } }
+          ... on Furniture { interactionStudents { uid name localizedName(languages: $languages) @include(if: $translated) { value } } }
         }
-        paymentResource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } }
+        paymentResource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } }
         purchaseTiers {
           tierIndex
           startQuantity
           quantity
           unitPrice
-          paymentResource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } }
+          paymentResource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } }
         }
       }
       bonuses(runType: $runType) {
         percentage
-        resource { uid name localizedName(languages: [en, ja]) @include(if: $english) { value } }
-        student { uid name localizedName(languages: [en, ja]) @include(if: $english) { value } role }
+        resource { uid name localizedName(languages: $languages) @include(if: $translated) { value } }
+        student { uid name localizedName(languages: $languages) @include(if: $translated) { value } role }
       }
       missions(runType: $runType) {
         uid displayOrder
         condition { type count }
-        reward { amount resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
+        reward { amount resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
       }
       minigameConfigs(runType: $runType) {
         minigameType
-        payment { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } } }
-        payments { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } } }
+        payment { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
+        payments { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
         roadPuzzle {
           instantClearRound
           maps {
@@ -330,11 +331,11 @@ const eventContentShopContentQuery = graphql(`
             tiles { x y z type rotation }
             fixedRails { x y z entranceIndex exitIndex rotation }
           }
-          railSetReward { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } } }
+          railSetReward { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
           rounds {
             round isLoop mapUids
-            rewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
-            additionalRewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+            rewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+            additionalRewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
           }
         }
         treasureHunt {
@@ -343,14 +344,14 @@ const eventContentShopContentQuery = graphql(`
             round
             boardWidth
             boardHeight
-            cellCost { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } } }
-            openCellRewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+            cellCost { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
+            openCellRewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
             treasures {
               uid
               width
               height
               count
-              rewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+              rewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
             }
           }
         }
@@ -358,7 +359,7 @@ const eventContentShopContentQuery = graphql(`
           slotCount
           flipCosts {
             flip
-            payments { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } } }
+            payments { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
           }
           drawRules {
             model
@@ -371,10 +372,10 @@ const eventContentShopContentQuery = graphql(`
           cards {
             uid
             cardGroupUid
-            name(lang: ko) localizedName(languages: [en, ja]) @include(if: $english) { value }
+            name(lang: ko) localizedName(languages: $languages) @include(if: $translated) { value }
             rarity
             slots { slot weight }
-            rewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+            rewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
           }
         }
         janken {
@@ -382,16 +383,16 @@ const eventContentShopContentQuery = graphql(`
           multipleMax
           stages {
             uid stageType stageNumber previousStageUid
-            entryCost { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } } }
-            rewards { amount probability tag resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+            entryCost { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
+            rewards { amount probability tag resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
           }
           scoreRewards {
             tier score
-            rewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+            rewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
           }
           equipmentUpgrade {
             maxTier
-            costResource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } }
+            costResource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } }
             tierCosts { tier quantity }
           }
           equipments { uid unlockStageUid tiers { tier attackPower hitPoint } }
@@ -400,24 +401,24 @@ const eventContentShopContentQuery = graphql(`
           loopRound
           rounds {
             round
-            drawCost { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } } }
+            drawCost { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
             drawCount
             items {
               groupId displayOrder count isPrize
-              rewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+              rewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
             }
           }
         }
         cardGame {
-          entryCost { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } } }
-          perkCostResource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } }
-          perks { uid name(lang: ko) localizedName(languages: [en, ja]) @include(if: $english) { value } description(lang: ko) localizedDescription(languages: [en, ja]) @include(if: $english) { value } cost requiredPerkUids shopOrder }
-          startingStrikers { uid name(lang: ko) localizedName(languages: [en, ja]) @include(if: $english) { value } maxHealth exCost }
-          startingDeck { uid name(lang: ko) localizedName(languages: [en, ja]) @include(if: $english) { value } cost copies }
+          entryCost { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
+          perkCostResource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } }
+          perks { uid name(lang: ko) localizedName(languages: $languages) @include(if: $translated) { value } description(lang: ko) localizedDescription(languages: $languages) @include(if: $translated) { value } cost requiredPerkUids shopOrder }
+          startingStrikers { uid name(lang: ko) localizedName(languages: $languages) @include(if: $translated) { value } maxHealth exCost }
+          startingDeck { uid name(lang: ko) localizedName(languages: $languages) @include(if: $translated) { value } cost copies }
           floors { floor mapCount nodesPerPath }
           rewardTiers {
             minPoint
-            rewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
+            rewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
           }
         }
         rewardGroups {
@@ -427,9 +428,9 @@ const eventContentShopContentQuery = graphql(`
             quantityExpected
             quantityMax
             quantityVariable
-            resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } ... on Emblem { imageUrl(lang: ko) } }
+            resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } }
           }
-          rewards { quantity resource { type uid name localizedName(languages: [en, ja]) @include(if: $english) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
+          rewards { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
         }
       }
     }
@@ -1207,7 +1208,7 @@ export async function getEventShopContent(
   return getEventShopContentForMetadata(env, metadata, forceRefresh, language);
 }
 
-/** The names of an English read are the game data's English ones, or its Japanese ones where it has no English. */
+/** The names of a translated read are the game data's in that language, or its Japanese ones. */
 export async function getEventShopContentForMetadata(
   env: Env,
   metadata: EventMetadata,
@@ -1220,7 +1221,7 @@ export async function getEventShopContentForMetadata(
   }
 
   const { runType } = metadata;
-  const english = language === "en";
+  const translated = isTranslatedLanguage(language);
 
   return fetchLazySourceCached(
     env,
@@ -1228,19 +1229,19 @@ export async function getEventShopContentForMetadata(
       "source",
       "event-shop",
       9,
-      cacheQuery({ contentUid: shopContentUid, runType, ...(english ? { language } : {}) }),
+      cacheQuery({ contentUid: shopContentUid, runType, ...(translated ? { language } : {}) }),
     ),
     async () => {
       const { data, error } = await runQuery(eventContentShopContentQuery, {
         eventUid: shopContentUid,
         runType: toRunTypeEnum(runType),
-        english,
+        ...localizedFieldVariables(language),
       });
       if (error) throw error;
       if (!data) throw new Error("Failed to fetch event shop metadata.");
       if (!data.eventContent) return null;
 
-      const content = english ? withEnglishNames(data.eventContent) : data.eventContent;
+      const content = translated ? withTranslatedNames(data.eventContent, language) : data.eventContent;
       const { stages, shopResources, bonuses, minigameConfigs, missions } = content;
       return {
         stages: transformStages(stages),
@@ -1263,8 +1264,8 @@ export async function getEventShopContentForMetadata(
         ? EVENT_UNREGISTERED_CONTENT_TTL
         : EVENT_STATIC_CONTENT_TTL,
     forceRefresh,
-    // The hourly English refresh must see a failure, so that the next run reads the names again.
-    { rejectOnForcedRefresh: english },
+    // The hourly refresh of the translated sources must see a failure, so that the next run reads the names again.
+    { rejectOnForcedRefresh: translated },
   );
 }
 

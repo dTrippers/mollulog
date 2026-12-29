@@ -38,4 +38,22 @@ export const messages = defineMessages({
       },
     },
   },
+  ja: {
+    regular: {
+      label: "恒常",
+      stackLabel: "呼び出しチャージ",
+      next: {
+        standard: "次の恒常募集",
+      },
+    },
+    limited: {
+      label: "限定",
+      stackLabel: "限定・呼び出しチャージ",
+      next: {
+        limited: "次の限定募集",
+        fest: "次のフェス募集",
+        recollect: "次のリコレクト・アンコール募集",
+      },
+    },
+  },
 });

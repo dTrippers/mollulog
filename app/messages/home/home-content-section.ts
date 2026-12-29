@@ -26,4 +26,16 @@ export const messages = defineMessages({
     noMainStory: "No main story is out yet",
     otherContent: "Other Content",
   },
+  ja: {
+    failed: "日程を読み込めませんでした",
+    drill: "合同火力演習",
+    noDrill: "予定されているシーズンはありません",
+    campaign: "キャンペーン",
+    noCampaign: "予定されているキャンペーンはありません",
+    campaignName: ({ category, multiplier }: { category: string | number; multiplier: string | number }) => `${category}${multiplier}倍`,
+    mainStory: "メインストーリー",
+    mainStoryFailed: "メインストーリーを読み込めませんでした",
+    noMainStory: "公開中のメインストーリーはありません",
+    otherContent: "その他のコンテンツ",
+  },
 });

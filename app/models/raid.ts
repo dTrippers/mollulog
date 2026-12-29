@@ -4,7 +4,8 @@ import type { Defense, Difficulty as GraphqlDifficulty } from "~/graphql/graphql
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchSourceCached } from "~/lib/cache";
 import { compareInstantAsc, isInstantAfter, nowUtcIso, toUtcIso, type UtcIsoString } from "~/lib/date-time";
-import { type GameText, toGameText } from "~/lib/game-text";
+import { GAME_TEXT_LANGUAGES, type GameText, toGameText } from "~/lib/game-text";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
 const ALL_RAID_SCHEDULES_CACHE_KEY = cacheKey("source", "raid-schedule", 1, cacheQuery({ region: "gl" }));
 
@@ -223,12 +224,12 @@ export function getAllRaidSchedules(
   );
 }
 
-const englishRaidBossNamesQuery = graphql(`
-  query EnglishRaidBossNames {
+const translatedRaidBossNamesQuery = graphql(`
+  query TranslatedRaidBossNames($languages: [Language!]!) {
     raidBosses {
       nodes {
         uid
-        localizedName(languages: [en, ja]) { language value }
+        localizedName(languages: $languages) { language value }
         japaneseName: localizedName(languages: [ja]) { language value }
       }
     }
@@ -236,25 +237,25 @@ const englishRaidBossNamesQuery = graphql(`
 `);
 
 /**
- * The boss names of the English site, keyed by boss uid: BAQL's official English name, else the Japanese one, and null
+ * The boss names of a translated site, keyed by boss uid: BAQL's official name, else the Japanese one, and null
  * with neither. Search also finds a boss by `japaneseName`. Every boss BAQL has, also under the uid the site normalizes it to.
  */
-export async function getEnglishRaidBossNames(
-  env: Env,
+export async function getTranslatedRaidBossNames(
+  env: Env, language: TranslatedLanguage,
   forceRefresh = false,
 ): Promise<{ uid: string; name: GameText | null; japaneseName: string | null }[]> {
   const fetchNames = async () => {
-    const { data, error } = await runQuery(englishRaidBossNamesQuery, {});
+    const { data, error } = await runQuery(translatedRaidBossNamesQuery, { languages: GAME_TEXT_LANGUAGES[language] });
     if (error || !data) {
       throw error ?? "failed to fetch raid boss names";
     }
     return data.raidBosses.nodes.map(({ uid, localizedName, japaneseName }) => ({
       uid,
-      name: toGameText(localizedName, "en"),
+      name: toGameText(localizedName, language),
       japaneseName: japaneseName?.value.trim() || null,
     }));
   };
-  const key = cacheKey("source", "raid-boss-name", 2, "all:en");
+  const key = cacheKey("source", "raid-boss-name", 2, `all:${language}`);
   const bosses = await fetchSourceCached(env, key, fetchNames, forceRefresh, { rejectOnForcedRefresh: true });
   // Some schedules name a boss by another uid than this list does, so its name is found under both.
   const uids = new Set(bosses.map(({ uid }) => uid));

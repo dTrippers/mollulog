@@ -21,7 +21,7 @@ describe("getStudentDeepCounsel", () => {
 
     const result = await getStudentDeepCounsel("10010", "ko");
 
-    expect(mockRunQuery).toHaveBeenCalledWith(expect.anything(), { uid: "10010" });
+    expect(mockRunQuery).toHaveBeenCalledWith(expect.anything(), { uid: "10010", languages: ["en", "ja"] });
     expect(result?.steps).toEqual([{ step: 1, modifiers: [{ stat: "MAX_HP", kind: "BASE", value: 37 }], cost: [] }]);
   });
 

@@ -33,7 +33,7 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =
     matches,
     pathname: location.pathname,
     koreanEventName: data?.eventName,
-    titles: { ko: cardFlipMessages.ko.menuTitle, en: cardFlipMessages.en.menuTitle },
+    titles: { ko: cardFlipMessages.ko.menuTitle, en: cardFlipMessages.en.menuTitle, ja: cardFlipMessages.ja.menuTitle },
   });
 
 export default function EventCardFlipDetailRoute() {

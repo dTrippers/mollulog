@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     nameUnavailable: "Name unavailable",
   },
+  ja: {
+    nameUnavailable: "不明",
+  },
 });

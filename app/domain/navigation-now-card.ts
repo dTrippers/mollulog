@@ -13,7 +13,7 @@ export type NavigationNowEvent = {
   uid: string;
   name: string;
   // The name on the English site; only a card read for an English page has it.
-  englishName?: GameText;
+  translatedName?: GameText;
   imageUrl: string | null;
   imageBlurhash: string | null;
   contentType: TimelineContent["contentType"];
@@ -31,7 +31,7 @@ export type NavigationNowRaid = {
   // Null when BAQL has no name for the boss in any language.
   bossName: string | null;
   // The boss name on the English site; only a card read for an English page has it.
-  englishBossName?: GameText;
+  translatedBossName?: GameText;
   startAt: UtcIsoString;
   endAt: UtcIsoString;
   ongoing: boolean;
@@ -44,7 +44,7 @@ export type NavigationNowCard = {
   raid: NavigationNowPart<NavigationNowRaid>;
 };
 
-export type NavigationNowEventCandidate = TimelineContent & { englishName?: GameText };
+export type NavigationNowEventCandidate = TimelineContent & { translatedName?: GameText };
 
 export type NavigationNowRaidCandidate = {
   uid: string;
@@ -52,7 +52,7 @@ export type NavigationNowRaidCandidate = {
   seasonIndex: number;
   bossUid: string;
   bossName: string | null;
-  englishBossName?: GameText;
+  translatedBossName?: GameText;
   startAt: UtcIsoString;
   endAt: UtcIsoString | null;
 };
@@ -69,8 +69,8 @@ export function selectNavigationNowEvent(
   return {
     uid: hero.uid,
     name: hero.name,
-    ...((hero as NavigationNowEventCandidate).englishName
-      ? { englishName: (hero as NavigationNowEventCandidate).englishName }
+    ...((hero as NavigationNowEventCandidate).translatedName
+      ? { translatedName: (hero as NavigationNowEventCandidate).translatedName }
       : {}),
     imageUrl: hero.imageUrl,
     imageBlurhash: hero.imageBlurhash,
@@ -96,7 +96,7 @@ export function selectNavigationNowRaid(
     seasonIndex: season.seasonIndex,
     bossUid: season.bossUid,
     bossName: season.bossName,
-    ...(season.englishBossName ? { englishBossName: season.englishBossName } : {}),
+    ...(season.translatedBossName ? { translatedBossName: season.translatedBossName } : {}),
     startAt: season.startAt,
     endAt: season.endAt,
     ongoing: slot.ongoing.length > 0,

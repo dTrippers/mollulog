@@ -21,15 +21,15 @@ import {
   type UtcIsoString,
 } from "~/lib/date-time";
 import { captureServerError, getLogger } from "~/lib/observability.server";
-import type { SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { getAllCoupons } from "~/models/coupon";
 import { getNavigationMenuBadges } from "~/models/navigation-menu-badges";
 import { getPersonalNavigationState } from "~/models/personal-navigation";
 import { getLatestPostTime } from "~/models/post";
-import { getEnglishRaidBossNames } from "~/models/raid";
+import { getTranslatedRaidBossNames } from "~/models/raid";
 import { getKoreanRaidSchedules } from "~/models/raid-season.server";
 import type { TimelineContent } from "~/models/timeline-content";
-import { getEnglishEventNamer } from "~/models/timeline-content-names";
+import { getEventNamer } from "~/models/timeline-content-names";
 import { getTimelineContentsByContentTypes } from "~/models/timeline-dates.server";
 import { getNavigationNowEventCandidates, getNavigationNowRaidCandidates } from "./navigation-now";
 
@@ -135,25 +135,25 @@ export async function refreshNavigationNowCardSources(env: Env, ctx?: ExecutionC
 
 // An English page's card names the raid boss in English. A failed name read fails the raid part of the card, as a failed
 // candidate read does.
-async function getEnglishNowRaidCandidates(
-  env: Env,
+async function getTranslatedNowRaidCandidates(
+  env: Env, language: TranslatedLanguage,
   candidates: Promise<NavigationNowRaidCandidate[]>,
 ): Promise<NavigationNowRaidCandidate[]> {
   // Read beside the candidates, so a cold cache does not wait for one after the other.
-  const [raids, names] = await Promise.all([candidates, getEnglishRaidBossNames(env)]);
+  const [raids, names] = await Promise.all([candidates, getTranslatedRaidBossNames(env, language)]);
   const nameByUid = new Map(names.map(({ uid, name }) => [uid, name]));
-  return raids.map((raid) => ({ ...raid, englishBossName: nameByUid.get(raid.bossUid) ?? undefined }));
+  return raids.map((raid) => ({ ...raid, translatedBossName: nameByUid.get(raid.bossUid) ?? undefined }));
 }
 
 // An English page's card names the event in English. A failed name read fails the event part of the card, as a failed
 // candidate read does.
-async function getEnglishNowEventCandidates(
-  env: Env,
+async function getTranslatedNowEventCandidates(
+  env: Env, language: TranslatedLanguage,
   candidates: Promise<NavigationNowEventCandidate[]>,
 ): Promise<NavigationNowEventCandidate[]> {
   // Read beside the candidates, so a cold cache does not wait for one after the other.
-  const [events, nameContent] = await Promise.all([candidates, getEnglishEventNamer(env)]);
-  return events.map((event) => ({ ...event, englishName: nameContent(event)[0] }));
+  const [events, nameContent] = await Promise.all([candidates, getEventNamer(env, language)]);
+  return events.map((event) => ({ ...event, translatedName: nameContent(event)[0] }));
 }
 
 export async function getNavigationBarContentsRaw(
@@ -234,7 +234,7 @@ export async function getNavigationBarContents(
       "event",
       () => {
         const candidates = getNavigationNowEventCandidates(publicReadEnv, forceRefresh, ctx);
-        return language === "en" ? getEnglishNowEventCandidates(publicReadEnv, candidates) : candidates;
+        return isTranslatedLanguage(language) ? getTranslatedNowEventCandidates(publicReadEnv, language, candidates) : candidates;
       },
       (candidates) => selectNavigationNowEvent(candidates, now),
     ),
@@ -244,7 +244,7 @@ export async function getNavigationBarContents(
       "raid",
       () => {
         const candidates = getNavigationNowRaidCandidates(publicReadEnv, forceRefresh, ctx);
-        return language === "en" ? getEnglishNowRaidCandidates(publicReadEnv, candidates) : candidates;
+        return isTranslatedLanguage(language) ? getTranslatedNowRaidCandidates(publicReadEnv, language, candidates) : candidates;
       },
       (candidates) => selectNavigationNowRaid(candidates, now),
     ),

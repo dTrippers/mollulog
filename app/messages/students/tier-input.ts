@@ -10,4 +10,8 @@ export const messages = defineMessages({
     unselected: "not selected",
     picker: ({ label }: { label: string | number }) => `Choose ${label}`,
   },
+  ja: {
+    unselected: "選択",
+    picker: ({ label }: { label: string | number }) => `${label}の★を選択`,
+  },
 });

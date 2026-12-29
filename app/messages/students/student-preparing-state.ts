@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     preparing: "Basic student info isn't ready yet.",
   },
+  ja: {
+    preparing: "生徒の基本情報を準備中です",
+  },
 });

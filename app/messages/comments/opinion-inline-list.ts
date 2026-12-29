@@ -17,4 +17,11 @@ export const messages = defineMessages({
     moreReplies: ({ count, total }: { count: string | number; total: number }) => `Show ${count} more ${pluralForm("en", total) === "one" ? `reply` : `replies`}`,
     showMore: "Show more",
   },
+  ja: {
+    loadFailed: "意見を読み込めませんでした",
+    noOpinions: "まだ意見はありません。最初の意見を投稿しましょう。",
+    earlier: ({ count }: { count: string | number; total: number }) => `以前の意見をあと${count}件表示`,
+    moreReplies: ({ count }: { count: string | number; total: number }) => `返信をあと${count}件表示`,
+    showMore: "もっと見る",
+  },
 });

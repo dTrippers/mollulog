@@ -24,4 +24,15 @@ export const messages = defineMessages({
     history: "My Inquiries",
     historyShort: "Inquiries",
   },
+  ja: {
+    title: "ご意見・お問い合わせ",
+    metaDescription: "コンテンツや機能の提案、不具合の報告、その他のお問い合わせと、回答の履歴を確認できます。",
+    description: "サービス改善のためのご意見や新機能のリクエスト、見つけた不具合などをお知らせください。",
+    titleRequired: "件名を入力してください。",
+    contentRequired: "内容を入力してください。",
+    signInRequired: "お問い合わせの送信にはログインが必要です。",
+    mailAlternative: "アカウントがない場合は、メールでもお問い合わせできます。",
+    history: "お問い合わせ履歴",
+    historyShort: "履歴",
+  },
 });

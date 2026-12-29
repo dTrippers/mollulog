@@ -10,4 +10,8 @@ export const messages = defineMessages({
     title: "No event shop is available",
     description: "When an event shop is open or coming up, you can go straight to it from here.",
   },
+  ja: {
+    title: "利用できるイベントショップはありません",
+    description: "開催中または開催予定のイベントショップがあると、ここからすぐに移動できます。",
+  },
 });

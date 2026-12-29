@@ -1,5 +1,5 @@
 import { type KoreanEventSchedule, toKoreanEventSchedules } from "@dtrippers/mollulog-sdk";
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
 import { eventImage } from "~/domain/event-image";
 import { cacheKey, fetchRouteCached } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
@@ -12,12 +12,12 @@ import {
   type UtcIsoString,
 } from "~/lib/date-time";
 import { type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
-import type { SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { eventLogoImageUrls } from "~/models/assets";
 import { getEventContentGlSchedules, getEventContentsList, getEventShopContent } from "~/models/event-content";
 import type { RunType } from "~/models/timeline-content";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
-import { getEnglishTimelineContentNames } from "~/models/timeline-content-names";
+import { getTranslatedTimelineContentNames } from "~/models/timeline-content-names";
 import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 
 const EVENT_CONTENT_WARM_CONCURRENCY = 6;
@@ -237,21 +237,22 @@ export async function getEventList(
   // The names are read beside the list, so a cold cache does not wait for one after the other.
   const [cachedEvents, names] = await Promise.all([
     getEventListCachedItems(env, forceRefresh, ctx),
-    language === "en" ? getEnglishTimelineContentNames(env) : null,
+    isTranslatedLanguage(language) ? getTranslatedTimelineContentNames(env, language) : null,
   ]);
   const events = cachedEvents.map((event) => addEventListScheduleStatuses(event, now, language));
-  return names ? withEnglishNames(events, names.events) : events;
+  return names && isTranslatedLanguage(language) ? withTranslatedNames(events, names.events, language) : events;
 }
 
-// The game data's English name of each event, else its Japanese one.
-function withEnglishNames(
+// The game data's name of each event in the language of the page, else its Japanese one.
+function withTranslatedNames(
   events: EventListItem[],
-  names: Awaited<ReturnType<typeof getEnglishTimelineContentNames>>["events"],
+  names: Awaited<ReturnType<typeof getTranslatedTimelineContentNames>>["events"],
+  language: TranslatedLanguage,
 ): EventListItem[] {
   const byUid = new Map(names.map((event) => [event.uid, event]));
   return events.map((event) => {
     const { name: gameName, japaneseName } = byUid.get(event.uid) ?? { name: null, japaneseName: null };
-    const name = gameName ?? NAME_UNAVAILABLE;
+    const name = gameName ?? NAME_UNAVAILABLE[language];
     const nameLanguage = gameTextLang(name);
     const searchNames = [...new Set([gameTextValue(gameName), japaneseName].filter((value) => value !== null))];
     return { ...event, name: gameTextValue(name), ...(nameLanguage ? { nameLanguage } : {}), searchNames };
@@ -267,11 +268,11 @@ function activeUpcomingEvents(events: Awaited<ReturnType<typeof getEventList>>) 
   );
 }
 
-/** The English shop content of the events that run now or are next, for the hourly refresh of the English sources. */
-export async function refreshEnglishEventShopContent(env: Env, ctx?: ExecutionContext): Promise<void> {
+/** The translated shop content of the events that run now or are next, for the hourly refresh of its sources. */
+export async function refreshTranslatedEventShopContent(env: Env, language: TranslatedLanguage, ctx?: ExecutionContext): Promise<void> {
   const events = await getEventList(env, nowUtcIso(), false, ctx);
   await mapWithConcurrencyLimit(activeUpcomingEvents(events), EVENT_CONTENT_WARM_CONCURRENCY, (event) =>
-    getEventShopContent(env, event.latestTimelineUid, true, ctx, "en"),
+    getEventShopContent(env, event.latestTimelineUid, true, ctx, language),
   );
 }
 

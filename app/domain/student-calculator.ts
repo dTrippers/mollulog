@@ -1,4 +1,4 @@
-import type { StudentTextLanguages } from "~/domain/student-english-texts";
+import type { StudentTextLanguages } from "~/domain/student-translation";
 import { EQUIPMENT_LEVEL_MAX_LEVEL } from "~/domain/student-growth-state";
 import {
   EX_SKILL_MAX_LEVEL,

@@ -10,4 +10,8 @@ export const messages = defineMessages({
     conditions: "Conversion Inputs",
     conditionsDescription: "Enter the values to convert.",
   },
+  ja: {
+    conditions: "換算条件",
+    conditionsDescription: "計算に使う値を入力してください",
+  },
 });

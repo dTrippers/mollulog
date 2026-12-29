@@ -123,19 +123,21 @@ jest.mock("~/models/growth-resource", () => ({
 
 jest.mock("~/models/student-deep-counsel", () => ({ getStudentDeepCounsel: mockGetStudentDeepCounsel }));
 
-const mockGetEnglishStudentDetailTexts = jest.fn<() => Promise<unknown>>();
-jest.mock("~/models/student-english.server", () => ({
-  getEnglishStudentDetailTexts: mockGetEnglishStudentDetailTexts,
-  getEnglishStudentRelationshipStoryRows: jest.fn(async () => []),
+const mockGetTranslatedStudentDetailTexts = jest.fn<() => Promise<unknown>>();
+jest.mock("~/models/student-translation.server", () => ({
+  getTranslatedStudentDetailTexts: mockGetTranslatedStudentDetailTexts,
+  getTranslatedStudentRelationshipStoryRows: jest.fn(async () => []),
 }));
 
-const mockLoadEnglishResourceNaming =
-  jest.fn<(env: Env, onError: (error: unknown) => void) => Promise<(resource: { uid: string }) => unknown>>();
-jest.mock("~/views/planner-names", () => ({ loadEnglishResourceNaming: mockLoadEnglishResourceNaming }));
+const mockLoadTranslatedResourceNaming =
+  jest.fn<
+    (env: Env, language: string, onError: (error: unknown) => void) => Promise<(resource: { uid: string }) => unknown>
+  >();
+jest.mock("~/views/planner-names", () => ({ loadTranslatedResourceNaming: mockLoadTranslatedResourceNaming }));
 
 const mockContentNamer = jest.fn<() => Promise<(row: unknown) => string[]>>();
-jest.mock("~/models/english-content-namer", () => ({
-  createEnglishNameReader: () => ({ namer: mockContentNamer }),
+jest.mock("~/models/content-namer", () => ({
+  createNameReader: () => ({ namer: mockContentNamer }),
 }));
 
 const mockLoadRaidBossNaming = jest.fn<(onError: (error: unknown) => void) => void>();
@@ -679,7 +681,7 @@ describe("student detail loader deep counsel", () => {
 });
 
 describe("student detail loader on the English site", () => {
-  const englishArgs = {
+  const translatedArgs = {
     params: { id: "student-a" },
     context: { cloudflare: { env, ctx: undefined } },
     request: new Request("https://mollulog.test/en/students/student-a"),
@@ -697,13 +699,13 @@ describe("student detail loader on the English site", () => {
         character: { studentVariants: [{ primaryStudent: { uid: "student-a" } }] },
       },
     });
-    mockGetEnglishStudentDetailTexts.mockResolvedValue({
+    mockGetTranslatedStudentDetailTexts.mockResolvedValue({
       name: "Student",
       equipmentNames: new Map(),
       skills: new Map(),
     });
     mockContentNamer.mockResolvedValue(() => ["Pick-Up Recruitment"]);
-    mockLoadEnglishResourceNaming.mockResolvedValue(({ uid }) => ({ name: `Item ${uid}`, searchNames: [] }));
+    mockLoadTranslatedResourceNaming.mockResolvedValue(({ uid }) => ({ name: `Item ${uid}`, searchNames: [] }));
     mockGetStudentRecruitmentGroupUids.mockResolvedValueOnce(["group-1"]);
     mockGetTimelineContentsByRecruitmentGroupUids.mockResolvedValue([
       {
@@ -719,13 +721,13 @@ describe("student detail loader on the English site", () => {
   });
 
   it("reads the tree with the English names", async () => {
-    await loader(englishArgs);
+    await loader(translatedArgs);
 
     expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "en");
   });
 
   it("names the student and the recruitments in English", async () => {
-    const result = await loader(englishArgs);
+    const result = await loader(translatedArgs);
 
     expect(result.student.name).toBe("Student");
     expect(result.recruitments).toMatchObject([{ uid: "pickup-1", nameSegments: ["Pick-Up Recruitment"] }]);
@@ -740,13 +742,13 @@ describe("student detail loader on the English site", () => {
         { ...step, uid: "1" },
       ],
     });
-    mockLoadEnglishResourceNaming.mockResolvedValue(({ uid }) =>
+    mockLoadTranslatedResourceNaming.mockResolvedValue(({ uid }) =>
       uid === "1"
         ? { name: "秘伝", nameLanguage: "ja", searchNames: [] }
         : { name: "Secret Tech Notes", searchNames: [] },
     );
 
-    expect((await loader(englishArgs)).skillStepMaterials).toEqual({
+    expect((await loader(translatedArgs)).skillStepMaterials).toEqual({
       status: "available",
       steps: {
         normal10: [
@@ -758,23 +760,23 @@ describe("student detail loader on the English site", () => {
   });
 
   it("says that names are missing when the item names cannot be read", async () => {
-    mockLoadEnglishResourceNaming.mockImplementationOnce(async (_env, onError) => {
+    mockLoadTranslatedResourceNaming.mockImplementationOnce(async (_env, _language, onError) => {
       onError(new Error("BAQL unavailable"));
       return () => ({ name: "Name unavailable" });
     });
 
-    expect((await loader(englishArgs)).namesUnavailable).toBe(true);
+    expect((await loader(translatedArgs)).namesUnavailable).toBe(true);
   });
 
   it("says that names are missing when the recruitment names cannot be read", async () => {
     mockContentNamer.mockRejectedValue(new Error("BAQL unavailable"));
 
-    expect((await loader(englishArgs)).namesUnavailable).toBe(true);
+    expect((await loader(translatedArgs)).namesUnavailable).toBe(true);
   });
 
   it("says that names are missing when the boss names cannot be read", async () => {
     mockLoadRaidBossNaming.mockImplementationOnce((onError) => onError(new Error("BAQL unavailable")));
 
-    expect((await loader(englishArgs)).namesUnavailable).toBe(true);
+    expect((await loader(translatedArgs)).namesUnavailable).toBe(true);
   });
 });

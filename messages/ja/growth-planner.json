@@ -1,0 +1,104 @@
+{
+  "validation": {
+    "abilityNeedsWeapon": "能力解放は固有武器の解放後に入力できます",
+    "targetAbilityNeedsWeapon": "能力解放の目標値は固有武器の解放後に入力できます",
+    "range": "{name}は{min}〜{max}の範囲で入力できます",
+    "targetRange": "{name}の目標値は{min}〜{max}の範囲で入力できます"
+  },
+  "page": {
+    "title": "生徒育成プランナー",
+    "metaDescription": "『ブルーアーカイブ』の生徒の現在の育成状況と目標を入力して、必要な素材数を計算しましょう。",
+    "description": "生徒の現在の育成状況と目標を入力して、必要な素材数を計算しましょう。"
+  },
+  "farmingRecommendationPanel": {
+    "noStudents": "管理中の生徒がいません",
+    "noStudentsDescription": "育成目標タブで生徒を追加すると、必要な装備設計図をもとに周回ステージを計算できます。",
+    "nothingToFarm": "周回が必要な装備設計図はありません",
+    "nothingToFarmDescription": "管理中の生徒の装備設計図は、必要数がすでに所持数で足りています。",
+    "recommended": "おすすめの周回任務",
+    "recommendedDescription": "必要な装備を集めるための掃討の優先順位を提案します。優先順位は判断基準によって異なるため、参考としてお使いください。",
+    "noRecommendation": "「生徒育成プランナー」で目標を入力するか、難易度を選択してください",
+    "normal": "NORMAL",
+    "hard": "HARD",
+    "otherDifficulty": "難易度{difficulty}"
+  },
+  "growthAddStudent": {
+    "add": "生徒を追加",
+    "search": "生徒名で検索",
+    "noResults": "検索結果がありません"
+  },
+  "growthResourceRequirements": {
+    "failed": "必要素材を計算できませんでした",
+    "none": "必要な素材はありません",
+    "collapse": "必要素材を閉じる",
+    "collapseName": "{name}の必要素材を閉じる",
+    "expandName": "{name}の必要素材を開く",
+    "expandVisible": "開いて必要素材を確認",
+    "partial": "（必要数の一部を計算できていません）",
+    "activityReport": "レポート",
+    "levelExp": "レベル経験値",
+    "credit": "クレジット",
+    "calculating": "素材を計算中..."
+  },
+  "growthStudentRow": {
+    "current": "現在",
+    "target": "目標",
+    "resources": "素材",
+    "relationshipRank": "絆ランク",
+    "reload": "再読み込み",
+    "retry": "もう一度試す",
+    "notRecruited": "まだ募集していない生徒です",
+    "enroll": "所持生徒に登録",
+    "setAllMax": "すべて最大",
+    "setAllMaxName": "{name}の{side}をすべて最大",
+    "dragName": "{name}の順番を移動",
+    "moveUp": "{name}を上へ",
+    "moveDown": "{name}を下へ",
+    "studentPage": "生徒情報",
+    "calculator": "絆ランク計算機",
+    "remove": "削除",
+    "menuName": "{name}のメニュー",
+    "removeTitle": "育成目標を削除しますか？",
+    "removeText": "削除した記録は元に戻せません。",
+    "cancel": "キャンセル"
+  },
+  "growthViewSettingsPopover": {
+    "trigger": "並び替えと表示設定",
+    "sort": "並び替え",
+    "needsTwo": "生徒が2人以上いると並び順を選択できます。",
+    "view": "表示設定",
+    "shortcuts": "− / + / 最大ボタンを表示",
+    "plannerNewest": "プランナー登録が新しい順",
+    "plannerOldest": "プランナー登録が古い順",
+    "studentNewest": "生徒が新しい順",
+    "studentOldest": "生徒が古い順",
+    "name": "生徒名順",
+    "manual": "手動"
+  },
+  "growthTable": {
+    "empty": "上部の「生徒を追加」ボタンから、育成目標を管理する生徒を登録してください。",
+    "addFailed": "生徒を追加できませんでした",
+    "groupTabs": "育成状況のグループ",
+    "reorderHint": "上下の矢印キーで順番を移動できます。",
+    "table": "生徒の育成目標",
+    "student": "生徒",
+    "setAll": "一括適用"
+  },
+  "students": {
+    "signInRequired": "ログインが必要です",
+    "unsupportedMethod": "対応していないリクエスト方式です",
+    "invalidSortOrder": "並び順の指定が正しくありません",
+    "invalidOrder": "生徒の順番が正しくありません",
+    "invalidStateFormat": "保存形式が正しくありません",
+    "studentRequired": "生徒の情報が必要です",
+    "unknownStudent": "存在しない生徒です",
+    "unreleasedStudent": "未実装の生徒です",
+    "relationshipRequired": "現在または目標の絆ランクを入力してください",
+    "invalidTier": "レアリティの範囲が正しくありません",
+    "invalidNumber": "数値の形式が正しくありません",
+    "reloadFailed": "生徒の情報を再読み込みできませんでした",
+    "orderConflict": "生徒の一覧が変わったため、順番を保存できませんでした",
+    "saveFailed": "保存できませんでした",
+    "rejectedInput": "入力した値は保存できません"
+  }
+}

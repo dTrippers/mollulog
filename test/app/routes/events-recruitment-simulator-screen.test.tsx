@@ -42,7 +42,7 @@ jest.mock("~/components/v2/layout", () => {
 });
 // The route file also holds the loader, which reads the session and the planner on the server.
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
-jest.mock("~/views/event-detail-english", () => ({ readEnglishSimulator: jest.fn() }));
+jest.mock("~/views/event-detail-translation", () => ({ readTranslatedSimulator: jest.fn() }));
 jest.mock("~/models/pyroxene-planner", () => ({ getLatestPyroxeneOwnedResource: jest.fn() }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: jest.fn() }));
 jest.mock("~/models/forecast-release-dates.server", () => ({
@@ -463,23 +463,23 @@ describe("event recruitment simulator screen in English", () => {
         <EventRecruitmentSimulator />
       </SiteLanguageProvider>,
     );
-    const expectEnglish = () => expect(`${document.body.textContent} ${spoken()}`).not.toMatch(/[가-힣]/);
-    expectEnglish();
+    const expectTranslated = () => expect(`${document.body.textContent} ${spoken()}`).not.toMatch(/[가-힣]/);
+    expectTranslated();
 
     fireEvent.click(within(bar()).getByRole("button", { name: "10 pulls" }));
     settle();
     expect(within(bar()).getByText("10 pulls", { selector: "b" })).toBeTruthy();
-    expectEnglish();
+    expectTranslated();
 
     fireEvent.click(screen.getByRole("button", { name: "About Recruitment Charge" }));
-    expectEnglish();
+    expectTranslated();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
     fireEvent.click(screen.getByRole("button", { name: "Add student" }));
-    expectEnglish();
+    expectTranslated();
     fireEvent.keyDown(screen.getByRole("dialog"), { key: "Escape" });
 
     fireEvent.click(within(bar()).getByRole("button", { name: "Reset" }));
-    expectEnglish();
+    expectTranslated();
   });
 });

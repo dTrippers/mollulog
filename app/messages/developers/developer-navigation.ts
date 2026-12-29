@@ -22,4 +22,14 @@ export const messages = defineMessages({
     historyShortTitle: "Change History",
     historyDescription: "Data changed through the API",
   },
+  ja: {
+    intro: "紹介",
+    docs: "APIドキュメント",
+    keys: "APIキー",
+    applications: "アプリケーション",
+    comingSoon: "準備中",
+    historyTitle: "データ変更履歴",
+    historyShortTitle: "変更履歴",
+    historyDescription: "APIで変更したデータの履歴",
+  },
 });

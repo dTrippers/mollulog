@@ -22,12 +22,12 @@ import { timelineContentEventImage } from "~/domain/event-image";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
 import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
 import { isCardGamePlanSaveSubmission, isEventShopStateSubmission } from "~/lib/revalidation";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { messages } from "~/messages/event-detail/page";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
 import { readPageSimulationAvailability } from "~/models/recruitment-pages.server";
-import { readEnglishEventLayout } from "~/views/event-detail-english";
+import { readTranslatedEventLayout } from "~/views/event-detail-translation";
 import { CloudSlashIcon } from "./events.$uid._components/CloudSlashIcon";
 import {
   buildEventScreens,
@@ -110,11 +110,11 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
 
   // Read by the language of the address: the loader does not run again between the pages of this layout, and a page that
   // is still in Korean shows the Korean names beside it.
-  const english = language === "en" ? await readEnglishEventLayout(env, uid, shopAvailableEvents, ctx) : undefined;
+  const translation = isTranslatedLanguage(language) ? await readTranslatedEventLayout(env, language, uid, shopAvailableEvents, ctx) : undefined;
 
   return {
     status: "ready" as const,
-    ...(english ? { english } : {}),
+    ...(translation ? { translation } : {}),
     eventMetadata,
     // Decided from the server's clock, so the server render and the hydration read the same image files.
     eventImage: timelineContentEventImage({ ...eventMetadata, startAt: eventMetadata.since }, nowUtcIso()),
@@ -153,7 +153,7 @@ function headerMeta(
         </span>
       ) : null}
       <span>{period}</span>
-      <span className={language === "en" ? "relative inline-flex items-center" : "contents"}>
+      <span className={isTranslatedLanguage(language) ? "relative inline-flex items-center" : "contents"}>
         <span className="text-v2-fg-disabled [&:lang(en)]:absolute [&:lang(en)]:-left-2.5" aria-hidden="true">
           ·
         </span>
@@ -205,7 +205,7 @@ export default function EventPage() {
   }
 
   const { eventMetadata, minigameType, minigameUnavailable, shopAvailability, simulatorAvailability } = loaderData;
-  const english = language === "en" ? loaderData.english : undefined;
+  const translation = isTranslatedLanguage(language) ? loaderData.translation : undefined;
   const pathname = location.pathname;
   const activeTab = getActiveEventDetailTab(pathname, uid ?? "");
   const headerTitleHidden = matches.some((match) => (match.handle as DetailHandle | undefined)?.v2HeaderTitleHidden);
@@ -225,7 +225,7 @@ export default function EventPage() {
   // A failed minigame lookup hides that tab, so the notice names it; other partial failures keep the generic notice.
   const statusMessage = minigameUnavailable
     ? text.minigameFailed
-    : shopAvailability === "unavailable" || loaderData.shopEventsUnavailable || english?.unavailable
+    : shopAvailability === "unavailable" || loaderData.shopEventsUnavailable || translation?.unavailable
       ? text.partialFailed
       : null;
 
@@ -233,7 +233,7 @@ export default function EventPage() {
     // Every tab uses the same width and a full-width toolbar row, so switching tabs never moves the tabs or the content.
     <V2Page width="wide" toolbarSpan="full">
       <PageHeader
-        title={english ? <ContentName name={eventMetadata.name} segments={english.nameSegments} /> : eventMetadata.name}
+        title={translation ? <ContentName name={eventMetadata.name} segments={translation.nameSegments} /> : eventMetadata.name}
         meta={headerMeta(eventMetadata, timeZone, language)}
         back={back}
         titleHidden={headerTitleHidden}
@@ -283,7 +283,7 @@ export default function EventPage() {
         context={
           {
             screens: tabs,
-            events: english?.events ?? loaderData.shopAvailableEvents,
+            events: translation?.events ?? loaderData.shopAvailableEvents,
             period: describeEventPeriod(eventMetadata, timeZone, language),
           } satisfies EventLayoutContext
         }

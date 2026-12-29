@@ -12,11 +12,11 @@ import { nowUtcIso } from "~/lib/date-time";
 import type { GameText } from "~/lib/game-text";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { parseSiteAddress } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
 import { messages } from "~/messages/guide/recruitment";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
 import { getFutureContents } from "~/views/futures";
 import { getGuideFeatureCards } from "./guide._components/guide-content";
 import { useGuideContext } from "./guide._components/guide-context";
@@ -71,13 +71,14 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
   };
 
   const readStudentNames = async (): Promise<Record<string, GameText | null> | null> => {
-    if (parseSiteAddress(new URL(request.url).pathname).language !== "en") return null;
+    const { language } = parseSiteAddress(new URL(request.url).pathname);
+    if (!isTranslatedLanguage(language)) return null;
     try {
-      const names = await getEnglishStudentNamesByUid(env);
+      const names = await getTranslatedStudentNamesByUid(env, language);
       const uids = GUIDE_CARRY_OVER_ROWS.flatMap((row) => [...row.recruited, ...row.next.flatMap((n) => n.students)]);
       return Object.fromEntries(uids.map(({ uid }) => [uid, names.get(uid) ?? null]));
     } catch (error) {
-      reportFailure("student-names", "Failed to read the English student names for the recruitment guide", error);
+      reportFailure("student-names", "Failed to read the translated student names for the recruitment guide", error);
       return {};
     }
   };
@@ -148,7 +149,7 @@ function NextFeatures({ onSignIn }: { onSignIn: () => void }) {
       </ul>
       <p className="mt-6 max-w-prose text-[0.8125rem] leading-normal break-keep text-v2-fg-tertiary">
         {t.sourcesBefore}
-        {language === "en" ? <span lang="ko">{SOURCE_GUIDE_TITLE}</span> : SOURCE_GUIDE_TITLE}
+        {isTranslatedLanguage(language) ? <span lang="ko">{SOURCE_GUIDE_TITLE}</span> : SOURCE_GUIDE_TITLE}
         {t.sourcesAfter}
       </p>
     </section>

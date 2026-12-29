@@ -32,4 +32,19 @@ export const messages = defineMessages({
       failed: "Couldn't connect Discord notifications. Please try again.",
     },
   },
+  ja: {
+    status: {
+      none: "未連携",
+      pending: "連携を確認中",
+      active: "連携済み",
+      failed: "連携失敗",
+    },
+    notice: {
+      unlinked: "Discord通知の連携を解除しました。",
+      identity_in_use: "このDiscordアカウントは、すでに別の先生のアカウントに連携されています。",
+      signin_required: "ログインしてからもう一度お試しください。",
+      cancelled: "Discord通知の連携をキャンセルしました。もう一度お試しください。",
+      failed: "Discord通知の連携に失敗しました。もう一度お試しください。",
+    },
+  },
 });

@@ -39,7 +39,7 @@ import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
 import { localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { NUMBER_LOCALES, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { messages as guideMessages } from "~/messages/layout/guide";
 import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
@@ -55,9 +55,9 @@ type PinnableItem = NavigationItem & { mobileNavigationId: MobileNavigationId };
 const PYROXENE_IMAGE_URL = resourceImageUrl("currency", "2");
 const PIN_SHEET_ID = "more-bottom-tab-pins";
 
-/** The numbers on an English page are written the same way on the server and in every browser. */
+/** The numbers on a translated page are written the same way on the server and in every browser. */
 function formatNumber(value: number, language: SiteLanguage): string {
-  return value.toLocaleString(language === "en" ? "en-US" : undefined);
+  return value.toLocaleString(language === "ko" ? undefined : NUMBER_LOCALES[language]);
 }
 
 export const meta: MetaFunction = ({ location, matches }) => {

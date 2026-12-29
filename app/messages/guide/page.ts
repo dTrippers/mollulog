@@ -12,4 +12,9 @@ export const messages = defineMessages({
     documentTitle: "Blue Archive Guide | MolluLog",
     metaDescription: "Learn how recruitment works in Blue Archive and go straight to MolluLog tools such as Content Forecast and the planners.",
   },
+  ja: {
+    metaTitle: "ブルーアーカイブのガイド",
+    documentTitle: "ブルーアーカイブのガイド | MolluLog",
+    metaDescription: "ブルーアーカイブの募集システムを理解して、開催予定やプランナーなど必要なMolluLogの機能をすぐに使ってみましょう",
+  },
 });

@@ -3,7 +3,7 @@ import { type ReactNode, useId, useRef, useState } from "react";
 import { RoundStudentImage } from "~/components/v2/features/students/RoundStudentImage";
 import { StudentThumb } from "~/components/v2/features/students/StudentThumb";
 import { StudentThumbList } from "~/components/v2/features/students/StudentThumbList";
-import { splitVisibleStudentName } from "~/components/v2/features/students/split-student-name";
+import { splitVisibleStudentName, joinStudentName } from "~/components/v2/features/students/split-student-name";
 
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Popover } from "~/components/v2/primitives/Popover";
@@ -19,11 +19,10 @@ import { messages } from "~/messages/pickup-records/pickup-student-picker";
 // `altNames` are the other names search finds a student by.
 export type PickupStudentOption = { uid: string; name: string; nameLanguage?: GameTextLanguage; altNames?: string[] };
 
-// "시로코*테러" reads as "시로코(테러)", as the screen shows it. English has a space before the bracket.
+// "시로코*테러" reads as "시로코(테러)", as the screen shows it.
 function formatPickerName(rawName: string, language: SiteLanguage): string {
   const { name, variant } = splitVisibleStudentName(rawName);
-  if (!variant) return name;
-  return language === "ko" ? `${name}(${variant})` : `${name} (${variant})`;
+  return joinStudentName(name, variant, language);
 }
 
 const MAX_LISTED_STUDENTS = 50;

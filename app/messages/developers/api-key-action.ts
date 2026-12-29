@@ -30,4 +30,18 @@ export const messages = defineMessages({
     unknownRequest: "We couldn't verify the request.",
     invalidInput: "Check what you entered.",
   },
+  ja: {
+    nameRequired: "キーの名前を入力してください。",
+    nameLength: "キーの名前は1〜80文字で入力してください",
+    scopeRequired: "権限を1つ以上選択してください",
+    issueFailed: "APIキーを発行できませんでした。しばらくしてからもう一度お試しください。",
+    updateTargetMissing: "編集するAPIキーが見つかりませんでした。",
+    updateNotFound: "編集できるAPIキーが見つかりませんでした。",
+    updateFailed: "しばらくしてからもう一度お試しください。",
+    revokeTargetMissing: "削除するAPIキーが見つかりませんでした。",
+    revokeNotFound: "削除できるAPIキーが見つかりませんでした。",
+    revokeFailed: "APIキーを削除できませんでした。しばらくしてからもう一度お試しください。",
+    unknownRequest: "リクエストを確認できません。",
+    invalidInput: "入力内容を確認してください。",
+  },
 });

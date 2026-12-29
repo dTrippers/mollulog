@@ -44,7 +44,7 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =
     matches,
     pathname: location.pathname,
     koreanEventName: data?.eventName,
-    titles: { ko: jankenMessages.ko.pageTitle, en: jankenMessages.en.pageTitle },
+    titles: { ko: jankenMessages.ko.pageTitle, en: jankenMessages.en.pageTitle, ja: jankenMessages.ja.pageTitle },
   });
 
 export default function EventJankenRoute() {

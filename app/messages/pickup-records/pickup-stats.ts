@@ -28,4 +28,17 @@ export const messages = defineMessages({
     fes: "The rates count ★3 students recruited during a Fest at 0.5×.",
     unavailable: ({ count }: { count: string | number }) => `Records that couldn't be loaded and are not in the statistics: ${count}`,
   },
+  ja: {
+    title: "募集統計",
+    noRecords: "記録なし",
+    unit: "回",
+    totalPulls: "総募集回数",
+    tier3: "★3獲得数",
+    pickup: "★3PU獲得数",
+    pickupHelp: "★3PU獲得数の説明",
+    pickupHelpTitle: "★3PU獲得数",
+    pickupHelpBody: "ピックアップで獲得した生徒のみを数えます。「PU外」にした生徒は、PU獲得数と確率には含まれませんが、★3獲得数と確率にはそのまま含まれます。",
+    fes: "フェス期間中に募集した★3生徒は、確率を0.5倍にして計算しています。",
+    unavailable: ({ count }: { count: string | number }) => `読み込めなかった${count}件の記録は、統計に含まれていません。`,
+  },
 });

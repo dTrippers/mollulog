@@ -16,4 +16,11 @@ export const messages = defineMessages({
     short: ({ ap }: { ap: string | number }) => `${ap} AP short`,
     spare: ({ ap }: { ap: string | number }) => `${ap} AP to spare`,
   },
+  ja: {
+    cannotCalculate: "計算できません。",
+    loadFailed: "読み込めませんでした",
+    required: "必要",
+    short: ({ ap }: { ap: string | number }) => `AP${ap}不足`,
+    spare: ({ ap }: { ap: string | number }) => `AP${ap}余り`,
+  },
 });

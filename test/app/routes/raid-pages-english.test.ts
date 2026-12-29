@@ -83,7 +83,7 @@ function directoryStudent(uid: string, name: string, japanese: string) {
   };
 }
 
-let failing: "StudentDirectory" | "EnglishRaidBossNames" | null;
+let failing: "StudentDirectory" | "TranslatedRaidBossNames" | null;
 const operationsRead = () =>
   mockedRunQuery.mock.calls.map(
     ([query]) => (query as unknown as { definitions: { name?: { value: string } }[] }).definitions[0].name?.value,
@@ -95,7 +95,7 @@ beforeEach(() => {
   mockedRunQuery.mockImplementation((async (query: { definitions: { name?: { value: string } }[] }) => {
     const operation = query.definitions[0].name?.value;
     if (operation === failing) return { error: new Error(`${operation} failed`) };
-    if (operation === "EnglishRaidBossNames") {
+    if (operation === "TranslatedRaidBossNames") {
       return {
         data: {
           raidBosses: { nodes: [{ uid: "binah", localizedName: text("Binah"), japaneseName: text("ビナー", "ja") }] },
@@ -169,9 +169,9 @@ describe("an English season page", () => {
   });
 
   it("fails instead of showing Korean names when a name cannot be read", async () => {
-    failing = "EnglishRaidBossNames";
+    failing = "TranslatedRaidBossNames";
     await expect(request(seasonLoader, "/en/raids/total-assault/80", 80)).rejects.toThrow(
-      "EnglishRaidBossNames failed",
+      "TranslatedRaidBossNames failed",
     );
     await expect(request(seasonLoader, "/raids/total-assault/80", 80)).resolves.toBeDefined();
 

@@ -140,6 +140,8 @@ const CAFE_RANK_DATA = [
 ] as const;
 
 const KST = "Asia/Seoul";
+// In the order of `dayjs().day()`.
+const JAPANESE_WEEKDAYS = ["日", "月", "火", "水", "木", "金", "土"];
 const GAME_RESET_HOUR = 4;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
@@ -1109,10 +1111,12 @@ export function addApChargeException(
 
 export function formatApShortDate(instant: string, language: SiteLanguage = "ko"): string {
   const date = dayjs(instant).tz(KST);
-  return language === "en" ? date.locale("en").format("M/D (ddd) HH:mm") : date.format("M/D(dd) HH:mm");
+  return language === "ko" ? date.format("M/D(dd) HH:mm") : `${formatApDate(instant, language)} ${date.format("HH:mm")}`;
 }
 
 export function formatApDate(instant: string, language: SiteLanguage = "ko"): string {
   const date = dayjs(instant).tz(KST);
-  return language === "en" ? date.locale("en").format("M/D (ddd)") : date.format("M/D(ddd)");
+  if (language === "en") return date.locale("en").format("M/D (ddd)");
+  if (language === "ja") return `${date.format("M/D")}（${JAPANESE_WEEKDAYS[date.day()]}）`;
+  return date.format("M/D(ddd)");
 }

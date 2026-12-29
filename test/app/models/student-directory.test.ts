@@ -1,7 +1,11 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { print } from "graphql";
 import { runQuery } from "~/lib/baql";
-import { getStudentDirectoryStudents, syncStudentDirectory } from "~/models/student-directory";
+import {
+  getStudentDirectoryStudents,
+  getTranslatedStudentSearchNames,
+  syncStudentDirectory,
+} from "~/models/student-directory";
 
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
 
@@ -17,12 +21,12 @@ jest.mock("~/models/forecast-release-dates.server", () => ({
   getForecastReleaseDates: () => mockForecastReleaseDates(),
 }));
 
-const mockEnglishNames = jest.fn(async () => ({
+const mockTranslatedNames = jest.fn(async () => ({
   students: new Map<string, string>(),
   clubs: new Map<string, string>(),
 }));
 jest.mock("~/models/student-name-translations.server", () => ({
-  getEnglishStudentNames: () => mockEnglishNames(),
+  getEnglishStudentNames: () => mockTranslatedNames(),
 }));
 
 const env = { DISABLE_CACHE: "true" } as unknown as Env;
@@ -186,7 +190,7 @@ describe("student directory release state", () => {
 describe("English student directory source", () => {
   const text = (language: string, value: string) => ({ language, value });
 
-  function rawEnglishStudent(overrides: Record<string, unknown> = {}) {
+  function rawTranslatedStudent(overrides: Record<string, unknown> = {}) {
     const { name: _name, familyName: _familyName, altNames: _altNames, ...rest } = rawStudent();
     return {
       ...rest,
@@ -211,22 +215,40 @@ describe("English student directory source", () => {
   it("asks BAQL for English, then Japanese, and never for a name that fills a gap by itself", async () => {
     respond();
     await getStudentDirectoryStudents(env, true, "en");
-    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), { english: true });
+    expect(mockedRunQuery).toHaveBeenCalledWith(expect.anything(), { translated: true, languages: ["en", "ja"] });
 
     const document = print(mockedRunQuery.mock.calls[0][0] as never).replace(/\s+/g, " ");
-    expect(document).toContain("localizedName(languages: [en, ja]) @include(if: $english)");
+    expect(document).toContain("localizedName(languages: $languages) @include(if: $translated)");
     expect(document).not.toContain("lang: en");
     // The Korean read gets none of the English fields, and the English read none of the Korean ones.
     for (const field of ["name", "familyName", "altNames", "profile"]) {
-      expect(document).toContain(` ${field} @skip(if: $english)`);
+      expect(document).toContain(` ${field} @skip(if: $translated)`);
     }
 
+    await getStudentDirectoryStudents(env, true, "ja");
+    expect(mockedRunQuery).toHaveBeenLastCalledWith(expect.anything(), { translated: true, languages: ["ja"] });
+
     await getStudentDirectoryStudents(env, true);
-    expect(mockedRunQuery).toHaveBeenLastCalledWith(expect.anything(), { english: false });
+    expect(mockedRunQuery).toHaveBeenLastCalledWith(expect.anything(), { translated: false, languages: [] });
+  });
+
+  it.each([
+    "en",
+    "ja",
+  ] as const)("reads the names other screens show in the language of the page (%s)", async (language) => {
+    respond(rawTranslatedStudent());
+    await getTranslatedStudentSearchNames(env, language);
+    expect(mockedRunQuery).toHaveBeenLastCalledWith(
+      expect.anything(),
+      expect.objectContaining({ languages: language === "en" ? ["en", "ja"] : ["ja"] }),
+    );
   });
 
   it("gives an English text as it is and a Japanese one with its language", async () => {
-    respond(rawEnglishStudent(), rawEnglishStudent({ uid: "student-b", localizedName: text("ja", "サツキ（水着）") }));
+    respond(
+      rawTranslatedStudent(),
+      rawTranslatedStudent({ uid: "student-b", localizedName: text("ja", "サツキ（水着）") }),
+    );
 
     await expect(getStudentDirectoryStudents(env, true, "en")).resolves.toEqual([
       expect.objectContaining({
@@ -244,15 +266,15 @@ describe("English student directory source", () => {
 
   it("shows MolluLog's English names only where BAQL has none, and keeps the Japanese name for search", async () => {
     respond(
-      rawEnglishStudent(),
-      rawEnglishStudent({
+      rawTranslatedStudent(),
+      rawTranslatedStudent({
         uid: "student-b",
         localizedName: text("ja", "ヒフミ（レーシング）"),
         japaneseName: text("ja", "ヒフミ（レーシング）"),
         club: { uid: "club-b", localizedName: text("en", "Make-Up Work Club") },
       }),
     );
-    mockEnglishNames.mockResolvedValueOnce({
+    mockTranslatedNames.mockResolvedValueOnce({
       students: new Map([
         ["student-a", "Not the official name"],
         ["student-b", "Hifumi (Racing)"],
@@ -278,19 +300,19 @@ describe("English student directory source", () => {
   });
 
   it("does not read the English names for the Korean directory, and throws when they cannot be read", async () => {
-    mockEnglishNames.mockClear();
+    mockTranslatedNames.mockClear();
     respond(rawStudent());
     await getStudentDirectoryStudents(env, true);
-    expect(mockEnglishNames).not.toHaveBeenCalled();
+    expect(mockTranslatedNames).not.toHaveBeenCalled();
 
-    respond(rawEnglishStudent());
-    mockEnglishNames.mockRejectedValueOnce(new Error("database unavailable"));
+    respond(rawTranslatedStudent());
+    mockTranslatedNames.mockRejectedValueOnce(new Error("database unavailable"));
     await expect(getStudentDirectoryStudents(env, true, "en")).rejects.toThrow("database unavailable");
   });
 
   it("gives null, not the uid or a Korean text, for a value with neither language", async () => {
     respond(
-      rawEnglishStudent({
+      rawTranslatedStudent({
         name: "키사키",
         localizedName: null,
         japaneseName: null,
@@ -317,7 +339,7 @@ describe("English student directory source", () => {
     } as unknown as Env;
     respond(rawStudent());
     await syncStudentDirectory(kvEnv);
-    respond(rawEnglishStudent());
+    respond(rawTranslatedStudent());
     await syncStudentDirectory(kvEnv, true, "en");
     mockedRunQuery.mockClear();
 

@@ -10,4 +10,8 @@ export const messages = defineMessages({
     filter: "filter",
     remove: ({ label }: { label: string | number }) => `Remove ${label}`,
   },
+  ja: {
+    filter: "条件",
+    remove: ({ label }: { label: string | number }) => `${label}を解除`,
+  },
 });

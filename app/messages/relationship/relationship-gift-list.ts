@@ -18,4 +18,12 @@ export const messages = defineMessages({
     owned: "Own",
     short: "Short",
   },
+  ja: {
+    label: ({ name, rarity }: { name: string | number; rarity: string | number }) => `${name}、レア度${rarity}`,
+    quantities: ({ owned, required }: { owned: string | number; required: string | number }) => `、必要${required}、所持${owned}`,
+    shortSuffix: "、不足",
+    required: "必要",
+    owned: "所持",
+    short: "不足",
+  },
 });

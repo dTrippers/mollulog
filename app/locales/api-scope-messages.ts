@@ -6,6 +6,12 @@ import {
   KOREAN_SCOPE_NAMES,
 } from "~/domain/mollulog-api-spec";
 import type { SiteLanguage } from "~/lib/site-language";
+import {
+  SCOPE_NAMES_JA,
+  SCOPE_RESOURCES_JA,
+  USER_SCOPE_DESCRIPTIONS_JA,
+  USER_SCOPE_LABELS_JA,
+} from "./api-scope-ja";
 
 /** The English of the permissions; the Korean text is in `~/domain`. Each says what its scope allows. */
 const SCOPE_NAMES_IN_ENGLISH: Record<ApiScope, string> = {
@@ -89,6 +95,15 @@ const apiScopeText: Record<SiteLanguage, ApiScopeText> = {
     userLabel: (scope) => USER_SCOPE_LABELS_IN_ENGLISH[scope],
     userDescription: (scope) => USER_SCOPE_DESCRIPTIONS_IN_ENGLISH[scope],
     resource: ({ resource }) => SCOPE_RESOURCES_IN_ENGLISH[resource],
+  },
+  ja: {
+    names: {
+      read: (scope) => SCOPE_NAMES_JA[scope],
+      readWrite: (resource) => SCOPE_RESOURCES_JA[resource].readWrite,
+    },
+    userLabel: (scope) => USER_SCOPE_LABELS_JA[scope],
+    userDescription: (scope) => USER_SCOPE_DESCRIPTIONS_JA[scope],
+    resource: ({ resource }) => SCOPE_RESOURCES_JA[resource],
   },
 };
 

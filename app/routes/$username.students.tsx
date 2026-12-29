@@ -121,6 +121,7 @@ const GROWTH_PAYLOAD_ERROR = "저장할 값이 올바르지 않아요";
 const ROW_STUDENT_UNKNOWN: Record<SiteLanguage, string> = {
   ko: "학생 정보를 확인하지 못해서 저장하지 못했어요.",
   en: "Couldn't save because this student's data couldn't be checked.",
+  ja: "生徒の情報を確認できなかったため、保存できませんでした。",
 };
 
 export const handle = { pageShare: hideOnGrowthViewOthersCannotOpen } satisfies PageShareHandle;

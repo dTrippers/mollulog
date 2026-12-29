@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     description: "Learn how the game works and go straight to the MolluLog tools you need.",
   },
+  ja: {
+    description: "ゲームのシステムを理解して、必要なMolluLogの機能をすぐに使ってみましょう",
+  },
 });

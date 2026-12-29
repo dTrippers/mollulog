@@ -22,4 +22,14 @@ export const messages = defineMessages({
     noFollowers: "No followers yet",
     friendCode: ({ code }: { code: string | number }) => `Friend Code ${code}`,
   },
+  ja: {
+    metaTitle: ({ username }: { username: string | number }) => `${username} - フレンドリスト | MolluLog`,
+    title: "フレンドリスト",
+    tabsLabel: "フレンドリストの区分",
+    following: ({ count }: { count: string | number }) => `フォロー中（${count}）`,
+    followers: ({ count }: { count: string | number }) => `フォロワー（${count}）`,
+    noFollowing: "フォローしている先生はまだいません",
+    noFollowers: "フォロワーはまだいません",
+    friendCode: ({ code }: { code: string | number }) => `フレンドコード：${code}`,
+  },
 });

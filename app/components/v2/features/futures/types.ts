@@ -1,4 +1,4 @@
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import type { EventImage } from "~/domain/event-image";
 import type { RecruitmentPeriod } from "~/domain/recruitment-period-notice";
 import type { Attack, Defense, Terrain } from "~/graphql/graphql";

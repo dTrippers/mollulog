@@ -28,4 +28,17 @@ export const messages = defineMessages({
     signIn: "Sign in to use",
     signInDescription: "Sign in to use: sort and filter by your own records",
   },
+  ja: {
+    recruitment: "募集状況",
+    unaffiliated: "所属なし",
+    costume: "衣装名",
+    terrain: "地形適性",
+    weaponType: "武器種",
+    cover: "遮蔽",
+    skillEffect: "スキル効果",
+    acquisition: "入手区分",
+    equipment: "装備",
+    signIn: "ログインで利用可能",
+    signInDescription: "ログインで利用可能：自分の記録で並び替え・絞り込み",
+  },
 });

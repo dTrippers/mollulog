@@ -18,4 +18,12 @@ export const messages = defineMessages({
     regenerateFailed: "Couldn't regenerate the client secret. Please try again in a moment.",
     deleteFailed: "Couldn't delete the application. Please try again in a moment.",
   },
+  ja: {
+    checkRequest: "リクエスト内容を確認してください。",
+    unknownRequest: "リクエストを確認できません。",
+    createFailed: "アプリケーションを作成できませんでした。しばらくしてからもう一度お試しください。",
+    saveFailed: "変更を保存できませんでした。しばらくしてからもう一度お試しください。",
+    regenerateFailed: "Client Secretを再発行できませんでした。しばらくしてからもう一度お試しください。",
+    deleteFailed: "アプリケーションを削除できませんでした。しばらくしてからもう一度お試しください。",
+  },
 });

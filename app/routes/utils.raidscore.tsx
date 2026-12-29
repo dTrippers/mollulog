@@ -7,24 +7,24 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { ALL_TOTAL_ASSUALT_BOSS, type Boss, normalizeBossUid } from "~/domain/raid-score";
 import type { GameText } from "~/lib/game-text";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { messages } from "~/messages/raid-score/page";
-import { getEnglishRaidBossNames } from "~/models/raid";
+import { getTranslatedRaidBossNames } from "~/models/raid";
 import { getKoreanRaidSchedules } from "~/models/raid-season.server";
 import { ScoreToTimeCalculator } from "./utils.raidscore._components/ScoreToTimeCalculator";
 import { TimeToScoreCalculator } from "./utils.raidscore._components/TimeToScoreCalculator";
 
 /** The names of the Korean server's bosses in the language of the page. */
 async function readBossNames(env: Env, language: SiteLanguage): Promise<Map<Boss | string, GameText | null>> {
-  const [raids, englishNames] = await Promise.all([
+  const [raids, translatedNames] = await Promise.all([
     getKoreanRaidSchedules(env),
-    language === "en" ? getEnglishRaidBossNames(env) : null,
+    isTranslatedLanguage(language) ? getTranslatedRaidBossNames(env, language) : null,
   ]);
-  if (englishNames === null) return new Map(raids.map(({ raidBoss }) => [raidBoss.uid, raidBoss.name]));
+  if (translatedNames === null) return new Map(raids.map(({ raidBoss }) => [raidBoss.uid, raidBoss.name]));
 
-  const english = new Map(englishNames.map(({ uid, name }) => [normalizeBossUid(uid) ?? uid, name]));
+  const translation = new Map(translatedNames.map(({ uid, name }) => [normalizeBossUid(uid) ?? uid, name]));
   return new Map(
-    raids.map(({ raidBoss }) => [raidBoss.uid, english.get(normalizeBossUid(raidBoss.uid) ?? raidBoss.uid) ?? null]),
+    raids.map(({ raidBoss }) => [raidBoss.uid, translation.get(normalizeBossUid(raidBoss.uid) ?? raidBoss.uid) ?? null]),
   );
 }
 

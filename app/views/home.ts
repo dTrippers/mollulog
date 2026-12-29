@@ -3,7 +3,7 @@ import {
   type HomeRecruitmentGroup as SdkHomeRecruitmentGroup,
   selectScheduleSlot,
 } from "@dtrippers/mollulog-sdk";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import { type HomeCampaign, type HomeJointFiringDrill, koreanJointFiringDrills } from "~/domain/home-content";
 import {
   getHomeBirthdayMonthDays,

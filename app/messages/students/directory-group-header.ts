@@ -9,4 +9,7 @@ export const messages = defineMessages({
   en: {
     countUnit: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? ` student` : ` students`}`,
   },
+  ja: {
+    countUnit: (_: { count: number }) => `人`,
+  },
 });

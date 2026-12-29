@@ -34,4 +34,20 @@ export const messages = defineMessages({
       fortune_gacha: "Omikuji",
     },
   },
+  ja: {
+    failed: "計算できませんでした",
+    recalculate: "再計算",
+    waitingRoadPuzzle: "鉄道パズルの計算を待っています",
+    waitingTreasureHunt: "宝探しの計算を待っています",
+    calculating: "計算中",
+    minigame: "ミニゲーム",
+    titles: {
+      clue_search: "痕跡収集",
+      dice: "サイコロラン",
+      card_flip: "カードショップ",
+      treasure_hunt: "宝探し",
+      box_gacha: "報酬交換",
+      fortune_gacha: "おみくじ",
+    },
+  },
 });

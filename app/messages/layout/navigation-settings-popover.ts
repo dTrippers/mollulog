@@ -16,4 +16,11 @@ export const messages = defineMessages({
     haloDescription: "Hides student and event thumbnails",
     language: "Language",
   },
+  ja: {
+    settings: "設定",
+    darkMode: "ダークモード",
+    haloMode: "ヘイローモード",
+    haloDescription: "生徒・イベントのサムネイルを隠します",
+    language: "言語",
+  },
 });

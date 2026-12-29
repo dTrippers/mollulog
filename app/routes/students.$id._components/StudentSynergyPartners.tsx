@@ -25,6 +25,7 @@ type StudentSynergyPartnersProps = {
 const percentFormatters = {
   ko: new Intl.NumberFormat("ko-KR", { style: "percent", maximumFractionDigits: 1 }),
   en: new Intl.NumberFormat("en-US", { style: "percent", maximumFractionDigits: 1 }),
+  ja: new Intl.NumberFormat("ja-JP", { style: "percent", maximumFractionDigits: 1 }),
 };
 
 export default function StudentSynergyPartners({ partners, loading, failed = false, onRetry, signedIn, allStudents, recruitedStudentTiers, className }: StudentSynergyPartnersProps) {

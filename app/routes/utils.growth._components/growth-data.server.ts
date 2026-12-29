@@ -1,5 +1,5 @@
 import type { StudentGearData, StudentGrowthResourceRequirements } from "~/domain/growth-resource";
-import type { SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage } from "~/lib/site-language";
 import { getStudentGearData, getStudentGrowthResourceRequirements } from "~/models/growth-resource";
 import { getGrowthPlannerSortOrder } from "~/models/planner-state";
 import { getRecruitedStudents, type RecruitedStudent } from "~/models/recruited-student";
@@ -10,7 +10,7 @@ import {
   getStudentGrowthWithMetadata,
   type StudentGrowthWithMetadata,
 } from "~/models/student-growth";
-import { loadEnglishResourceNaming, loadEnglishStudentNaming, withResourceNames } from "~/views/planner-names";
+import { loadTranslatedResourceNaming, loadTranslatedStudentNaming, withResourceNames } from "~/views/planner-names";
 import { listAvailableGrowthStudents } from "./growth-available-students";
 import type {
   DeferredGrowthLayoutLoaderData,
@@ -27,17 +27,17 @@ type GrowthDataLoadOptions = {
   language?: SiteLanguage;
 };
 
-// The English names of the planner's students and resources. A Korean page reads its names with the data itself.
+// The translated names of the planner's students and resources. A Korean page reads its names with the data itself.
 async function loadPlannerNaming(env: Env, { logger, language }: GrowthDataLoadOptions) {
-  if (language !== "en") return null;
+  if (!language || !isTranslatedLanguage(language)) return null;
   let namesUnavailable = false;
   const onError = (error: unknown) => {
     namesUnavailable = true;
-    logger?.error("Failed to load English planner names", error);
+    logger?.error("Failed to load translated planner names", error);
   };
   const [student, resource] = await Promise.all([
-    loadEnglishStudentNaming(env, onError),
-    loadEnglishResourceNaming(env, onError),
+    loadTranslatedStudentNaming(env, language, onError),
+    loadTranslatedResourceNaming(env, language, onError),
   ]);
   return { student, resource, namesUnavailable };
 }

@@ -16,4 +16,11 @@ export const messages = defineMessages({
     genericDescription: "Check the status and replies of your inquiry.",
     contentRequired: "Enter a message.",
   },
+  ja: {
+    contact: "ご意見・お問い合わせ",
+    detail: "お問い合わせ詳細",
+    description: ({ title }: { title: string | number }) => `お問い合わせ「${title}」の対応状況とやり取りを確認できます。`,
+    genericDescription: "お問い合わせの対応状況とやり取りを確認できます。",
+    contentRequired: "内容を入力してください。",
+  },
 });

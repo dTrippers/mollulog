@@ -31,4 +31,18 @@ export const messages = defineMessages({
     totalCount: ({ total, value }: { total: string | number; value: number }) => `${total} ${pluralForm("en", value) === "one" ? `item` : `items`}`,
     shownCount: ({ shown, total }: { shown: string | number; total: string | number }) => `Showing ${shown} of ${total}`,
   },
+  ja: {
+    metaTitle: "ブルーアーカイブのイベント・ピックアップ開催予定",
+    metaDescription: "ブルーアーカイブ（グローバル版）のイベント、総力戦、ピックアップの開催予定まとめ",
+    title: "開催予定",
+    headerDescription: "グローバル版の日程は日本版をもとにした推定のため、変更される場合があります",
+    filterTitle: "コンテンツの絞り込み",
+    filter: "絞り込み",
+    reset: "リセット",
+    timeline: "タイムライン",
+    list: "リスト",
+    schedule: "日程表",
+    totalCount: ({ total }: { total: string | number; value: number }) => `全${total}件`,
+    shownCount: ({ shown, total }: { shown: string | number; total: string | number }) => `${total}件中${shown}件を表示`,
+  },
 });

@@ -34,6 +34,20 @@ import {
   API_ROUTE_SUMMARIES_ENGLISH,
   API_STATE_NOTE_WORDS_ENGLISH,
 } from "./api-docs-english";
+import {
+  API_ERROR_CONDITIONS_JAPANESE,
+  API_ERRORS_JAPANESE,
+  API_FIELD_DESCRIPTIONS_JAPANESE,
+  API_GAME_VALUES_JAPANESE,
+  API_GUIDE_JAPANESE,
+  API_OAUTH_GUIDE_JAPANESE,
+  API_PAGE_FIELD_RULES_JAPANESE,
+  API_PARAMETER_DESCRIPTIONS_JAPANESE,
+  API_ROUTE_GROUP_TITLES_JAPANESE,
+  API_ROUTE_NOTES_JAPANESE,
+  API_ROUTE_SUMMARIES_JAPANESE,
+  API_STATE_NOTE_WORDS_JAPANESE,
+} from "./api-docs-japanese";
 
 type NoteRoute = Parameters<typeof getApiStudentStateFieldNotes>[0];
 
@@ -131,52 +145,104 @@ const UID_RESOURCES: Partial<Record<string, "item" | "equipment" | "furniture">>
   listFurniture: "furniture",
 };
 
+type TranslatedDocs = {
+  credential: string;
+  codeRegionLabel: (label: string) => string;
+  gameValues: typeof API_GAME_VALUES_ENGLISH | typeof API_GAME_VALUES_JAPANESE;
+  guide: typeof API_GUIDE_ENGLISH | typeof API_GUIDE_JAPANESE;
+  oauthGuide: typeof API_OAUTH_GUIDE_ENGLISH | typeof API_OAUTH_GUIDE_JAPANESE;
+  groupTitles: typeof API_ROUTE_GROUP_TITLES_ENGLISH | typeof API_ROUTE_GROUP_TITLES_JAPANESE;
+  routeSummaries: typeof API_ROUTE_SUMMARIES_ENGLISH | typeof API_ROUTE_SUMMARIES_JAPANESE;
+  routeNotes: typeof API_ROUTE_NOTES_ENGLISH | typeof API_ROUTE_NOTES_JAPANESE;
+  pageFieldRules: typeof API_PAGE_FIELD_RULES_ENGLISH | typeof API_PAGE_FIELD_RULES_JAPANESE;
+  parameterDescriptions: typeof API_PARAMETER_DESCRIPTIONS_ENGLISH | typeof API_PARAMETER_DESCRIPTIONS_JAPANESE;
+  fieldDescriptions: typeof API_FIELD_DESCRIPTIONS_ENGLISH | typeof API_FIELD_DESCRIPTIONS_JAPANESE;
+  errorConditions: typeof API_ERROR_CONDITIONS_ENGLISH | typeof API_ERROR_CONDITIONS_JAPANESE;
+  errors: typeof API_ERRORS_ENGLISH | typeof API_ERRORS_JAPANESE;
+  stateNoteWords: typeof API_STATE_NOTE_WORDS_ENGLISH | typeof API_STATE_NOTE_WORDS_JAPANESE;
+};
+
 // The meaning of a game value is found by its Korean text, which the field tables carry.
-const englishGameValueMeanings: Readonly<Record<string, string>> = Object.fromEntries(
+const gameValueMeanings = (values: TranslatedDocs["gameValues"]): Readonly<Record<string, string>> => Object.fromEntries(
   (Object.keys(API_GAME_VALUES) as ApiGameValueKind[]).flatMap((kind) =>
     Object.entries<string>(API_GAME_VALUES[kind]).map(([value, korean]) => [
       korean,
-      (API_GAME_VALUES_ENGLISH[kind] as Record<string, string>)[value],
+      (values[kind] as Record<string, string>)[value],
     ]),
   ),
 );
 
-const ENGLISH_CREDENTIAL = "<API key or access token>";
-
-// A description without English keeps its Korean text, which the screen marks as Korean; a test lists none.
-const englishText: ApiDocsText = {
-  credential: ENGLISH_CREDENTIAL,
-  ...API_GUIDE_ENGLISH,
+// A description without a translation keeps its Korean text, which the screen marks as Korean; a test lists none.
+function translatedText(texts: TranslatedDocs): ApiDocsText {
+  const meanings = gameValueMeanings(texts.gameValues);
+  return {
+  credential: texts.credential,
+  ...texts.guide,
   connection: {
-    ...API_GUIDE_ENGLISH.connection,
-    authorizationValue: `Authorization: Bearer ${ENGLISH_CREDENTIAL}`,
+    ...texts.guide.connection,
+    authorizationValue: `Authorization: Bearer ${texts.credential}`,
   },
-  oauthGuide: API_OAUTH_GUIDE_ENGLISH,
-  groupTitle: (group) => API_ROUTE_GROUP_TITLES_ENGLISH[group],
-  routeSummary: (route) => API_ROUTE_SUMMARIES_ENGLISH[route.id as ApiRouteId],
+  oauthGuide: texts.oauthGuide,
+  groupTitle: (group) => texts.groupTitles[group],
+  routeSummary: (route) => texts.routeSummaries[route.id as ApiRouteId],
   routeNotes: (route) => [
-    ...API_ROUTE_NOTES_ENGLISH[route.id as ApiRouteId],
-    ...(routeTakesStudentState(route) ? API_PAGE_FIELD_RULES_ENGLISH : []),
+    ...texts.routeNotes[route.id as ApiRouteId],
+    ...(routeTakesStudentState(route) ? texts.pageFieldRules : []),
   ],
   parameterDescription: (route, parameter) => {
     const resource = UID_RESOURCES[route.id];
     if (parameter.name === "uids") {
-      return resource ? API_PARAMETER_DESCRIPTIONS_ENGLISH.uids(resource) : parameter.description;
+      return resource ? texts.parameterDescriptions.uids(resource) : parameter.description;
     }
-    const key = parameter.name as Exclude<keyof typeof API_PARAMETER_DESCRIPTIONS_ENGLISH, "uids">;
-    return API_PARAMETER_DESCRIPTIONS_ENGLISH[key] ?? parameter.description;
+    const key = parameter.name as Exclude<keyof typeof texts.parameterDescriptions, "uids">;
+    return texts.parameterDescriptions[key] ?? parameter.description;
   },
-  fieldDescription: (korean) => API_FIELD_DESCRIPTIONS_ENGLISH[korean] ?? korean,
-  valueMeaning: (korean) => englishGameValueMeanings[korean] ?? korean,
-  errorCondition: (korean) => API_ERROR_CONDITIONS_ENGLISH[korean] ?? korean,
-  errorTitle: (code) => API_ERRORS_ENGLISH[code].title,
-  errorDescription: (code) => API_ERRORS_ENGLISH[code].description,
+  fieldDescription: (korean) => texts.fieldDescriptions[korean] ?? korean,
+  valueMeaning: (korean) => meanings[korean] ?? korean,
+  errorCondition: (korean) => texts.errorConditions[korean] ?? korean,
+  errorTitle: (code) => texts.errors[code].title,
+  errorDescription: (code) => texts.errors[code].description,
   stateFieldNotes: (route, field, kind) =>
-    getApiStudentStateFieldNotes(route, field, kind, API_STATE_NOTE_WORDS_ENGLISH),
-  codeRegionLabel: (label) => `${label} code`,
-};
+    getApiStudentStateFieldNotes(route, field, kind, texts.stateNoteWords),
+  codeRegionLabel: texts.codeRegionLabel,
+  };
+}
 
-const API_DOCS_TEXT: Record<SiteLanguage, ApiDocsText> = { ko: koreanText, en: englishText };
+const API_DOCS_TEXT: Record<SiteLanguage, ApiDocsText> = {
+  ko: koreanText,
+  en: translatedText({
+    credential: "<API key or access token>",
+    codeRegionLabel: (label) => `${label} code`,
+    gameValues: API_GAME_VALUES_ENGLISH,
+    guide: API_GUIDE_ENGLISH,
+    oauthGuide: API_OAUTH_GUIDE_ENGLISH,
+    groupTitles: API_ROUTE_GROUP_TITLES_ENGLISH,
+    routeSummaries: API_ROUTE_SUMMARIES_ENGLISH,
+    routeNotes: API_ROUTE_NOTES_ENGLISH,
+    pageFieldRules: API_PAGE_FIELD_RULES_ENGLISH,
+    parameterDescriptions: API_PARAMETER_DESCRIPTIONS_ENGLISH,
+    fieldDescriptions: API_FIELD_DESCRIPTIONS_ENGLISH,
+    errorConditions: API_ERROR_CONDITIONS_ENGLISH,
+    errors: API_ERRORS_ENGLISH,
+    stateNoteWords: API_STATE_NOTE_WORDS_ENGLISH,
+  }),
+  ja: translatedText({
+    credential: "<APIキーまたはアクセストークン>",
+    codeRegionLabel: (label) => `${label}のコード`,
+    gameValues: API_GAME_VALUES_JAPANESE,
+    guide: API_GUIDE_JAPANESE,
+    oauthGuide: API_OAUTH_GUIDE_JAPANESE,
+    groupTitles: API_ROUTE_GROUP_TITLES_JAPANESE,
+    routeSummaries: API_ROUTE_SUMMARIES_JAPANESE,
+    routeNotes: API_ROUTE_NOTES_JAPANESE,
+    pageFieldRules: API_PAGE_FIELD_RULES_JAPANESE,
+    parameterDescriptions: API_PARAMETER_DESCRIPTIONS_JAPANESE,
+    fieldDescriptions: API_FIELD_DESCRIPTIONS_JAPANESE,
+    errorConditions: API_ERROR_CONDITIONS_JAPANESE,
+    errors: API_ERRORS_JAPANESE,
+    stateNoteWords: API_STATE_NOTE_WORDS_JAPANESE,
+  }),
+};
 
 export function getApiDocsText(language: SiteLanguage): ApiDocsText {
   return API_DOCS_TEXT[language];

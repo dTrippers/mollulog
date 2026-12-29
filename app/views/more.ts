@@ -5,7 +5,7 @@ import { isRecordedRecruitmentResult } from "~/domain/recruitment-result";
 import { getInstantTime, isInstantAfter, nowUtcIso } from "~/lib/date-time";
 import type { GameText } from "~/lib/game-text";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
-import type { SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage } from "~/lib/site-language";
 import { countUnregisteredActiveCoupons } from "~/models/coupon";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { getPyroxeneUserState, type PyroxeneEventData } from "~/models/pyroxene-planner";
@@ -14,7 +14,7 @@ import { getRecruitmentResults, getRecruitmentResultsByRecruitmentGroupUids } fr
 import { getRelationshipLevels } from "~/models/relationship-level";
 import type { Sensei } from "~/models/sensei";
 import { getAllStudentsMap } from "~/models/student";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
 import { getPyroxenePlannerContents } from "~/views/pyroxene";
 
 // The signed-in account. It comes from the session, so it shows even when the summary below fails to load.
@@ -70,12 +70,12 @@ export async function getMoreViewData(
   }
   const account = { username: sensei.username, profileStudentId: sensei.profileStudentId };
   try {
-    const [rows, englishNames] = await Promise.all([
+    const [rows, translatedNames] = await Promise.all([
       getMorePersonalSummaryRows(env, sensei.id, ctx),
-      language === "en" ? getEnglishStudentNamesByUid(env) : null,
+      isTranslatedLanguage(language) ? getTranslatedStudentNamesByUid(env, language) : null,
     ]);
     const summary = buildSummary(rows);
-    return { account, summary: englishNames ? withEnglishStudentNames(summary, englishNames) : summary };
+    return { account, summary: translatedNames ? withTranslatedStudentNames(summary, translatedNames) : summary };
   } catch (error) {
     console.error("Failed to load the more screen's account summary.", sanitizeErrorForLogging(error));
     return { account, summary: null };
@@ -86,7 +86,7 @@ export async function getMoreViewData(
  * The summary with the English names of its students. A pickup student who is not in the catalog yet only has the
  * Korean name MolluLog stores, which is shown as Korean.
  */
-function withEnglishStudentNames(summary: MoreSummary, names: ReadonlyMap<string, GameText | null>): MoreSummary {
+function withTranslatedStudentNames(summary: MoreSummary, names: ReadonlyMap<string, GameText | null>): MoreSummary {
   const { pyroxene, relationship } = summary;
   return {
     ...summary,

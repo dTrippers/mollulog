@@ -26,7 +26,7 @@ export const STUDENT_DIRECTORY_COOKIE_MAX_AGE = 400 * 24 * 60 * 60;
  * Where the cookie keeps the chosen outfits of each language. An outfit is known by its name, which differs between the
  * languages, so each language reads and writes its own choice and carries the other one along.
  */
-const COSTUME_KEYS = { ko: "costumes", en: "costumesEn" } as const satisfies Record<SiteLanguage, string>;
+const COSTUME_KEYS = { ko: "costumes", en: "costumesEn", ja: "costumesJa" } as const satisfies Record<SiteLanguage, string>;
 
 function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);

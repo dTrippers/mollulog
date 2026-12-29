@@ -4,7 +4,13 @@ import { describe, expect, it, jest } from "@jest/globals";
 import type { MetaDescriptor } from "react-router";
 import { getGuideCarryOverRows, getGuideRateGroups } from "~/domain/recruitment-guide";
 import { formatEpisodeRange, formatMainStoryChapterTitle, formatStoryVolumeTitle } from "~/domain/story";
-import { ENGLISH_SITE_PATHS } from "~/lib/site-language";
+import {
+  SITE_LANGUAGES,
+  type SiteLanguage,
+  TRANSLATED_LANGUAGES,
+  TRANSLATED_SITE_PATHS,
+  type TranslatedLanguage,
+} from "~/lib/site-language";
 import { boxGachaMessages, cardGameMessages } from "~/locales/event-shop-messages";
 import { meta as homeMeta } from "~/routes/_index";
 import { meta as profileMeta } from "~/routes/$username._index";
@@ -18,7 +24,7 @@ import { meta as raidRecordMeta } from "~/routes/$username_.raids.$id";
 import { meta as raidRecordEditMeta } from "~/routes/$username_.raids.$id_.edit";
 import { meta as raidRecordNewMeta } from "~/routes/$username_.raids.new";
 import { meta as raidRecordTableMeta } from "~/routes/$username_.raids.table";
-import { applicationInputErrorsInEnglish } from "~/routes/developers._components/developer-messages";
+import { applicationInputErrors } from "~/routes/developers._components/developer-messages";
 import { meta as developersMeta } from "~/routes/developers._index";
 import { meta as developerApplicationsMeta } from "~/routes/developers.applications._index";
 import { meta as developerApplicationDetailMeta } from "~/routes/developers.applications.$uid";
@@ -56,7 +62,7 @@ import { meta as inventoryMeta } from "~/routes/utils.resources.inventory";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
 // The event pages read their English names through the database models, which these descriptions never do.
-jest.mock("~/views/event-detail-english", () => ({}));
+jest.mock("~/views/event-detail-translation", () => ({}));
 
 const HANGUL = /[가-힣]/;
 
@@ -161,7 +167,7 @@ const RAID_SEASON_PATTERN = "/raids/:raidType/:seasonIndex";
 // The student screens too: the layout describes the overview, and the statistics screen describes itself.
 const STUDENT_PATTERN = "/students/:id";
 
-// A user's record screens are left out of search engines in both languages, so they have no canonical address.
+// A user's record screens are left out of search engines in every language, so they have no canonical address.
 const RECORD_SCREEN = /^\/@:username\/(pickups|raids)(\/|$)/;
 const RECORD_SCREEN_META: Record<string, (args: never) => unknown> = {
   "/@:username/pickups": pickupsMeta,
@@ -173,18 +179,19 @@ const RECORD_SCREEN_META: Record<string, (args: never) => unknown> = {
   "/@:username/raids/:id/edit": raidRecordEditMeta,
 };
 
-// The home is the one screen whose English address has no path after the language.
-const englishAddress = (pathname: string) => `https://mollulog.net/en${pathname === "/" ? "" : pathname}`;
+// The home is the one screen whose translated address has no path after the language.
+const translatedAddress = (pathname: string, language: TranslatedLanguage) =>
+  `https://mollulog.net/${language}${pathname === "/" ? "" : pathname}`;
 
-function metaOf(pathname: string, language: "ko" | "en"): MetaDescriptor[] {
+function metaOf(pathname: string, language: SiteLanguage): MetaDescriptor[] {
   const args = { location: { pathname }, matches: [{ id: "root", loaderData: { language } }] };
   return SCREEN_META[pathname](args as never) as MetaDescriptor[];
 }
 
-describe("English screens", () => {
-  it("covers every screen of the English list but the student directory", () => {
+describe("translated screens", () => {
+  it("covers every screen of the translated list but the student directory", () => {
     // The event pages describe the event they are about; events-meta.test.ts and the simulator's case below cover them.
-    const covered = ENGLISH_SITE_PATHS.filter(
+    const covered = TRANSLATED_SITE_PATHS.filter(
       (path) =>
         path !== "/students" &&
         !ACCOUNT_SCREENS.includes(path) &&
@@ -195,33 +202,33 @@ describe("English screens", () => {
     );
     expect(Object.keys(SCREEN_META).sort()).toEqual(covered.sort());
     expect(Object.keys(USER_SCREEN_META).sort()).toEqual(
-      ENGLISH_SITE_PATHS.filter((path) => path.startsWith("/@:username") && !RECORD_SCREEN.test(path)).sort(),
+      TRANSLATED_SITE_PATHS.filter((path) => path.startsWith("/@:username") && !RECORD_SCREEN.test(path)).sort(),
     );
   });
 
   it.each(Object.keys(USER_SCREEN_META))("describes %s for sharing only, in each language", (pattern) => {
     const pathname = pattern.replace(":username", "teacher");
-    const meta = (language: "ko" | "en") =>
+    const meta = (language: SiteLanguage) =>
       USER_SCREEN_META[pattern]({
         params: { username: "@teacher" },
         location: { pathname },
         matches: [{ id: "root", loaderData: { language } }],
       } as never) as MetaDescriptor[];
 
-    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    for (const language of TRANSLATED_LANGUAGES) expect(JSON.stringify(meta(language))).not.toMatch(HANGUL);
     expect(meta("en")).toContainEqual(expect.objectContaining({ title: expect.stringContaining("@teacher - ") }));
     expect(meta("ko")).toContainEqual(expect.objectContaining({ title: expect.stringContaining("| 몰루로그") }));
-    for (const language of ["ko", "en"] as const) {
+    for (const language of SITE_LANGUAGES) {
       expect(meta(language)).not.toContainEqual(expect.objectContaining({ rel: "canonical" }));
       expect(meta(language)).not.toContainEqual(expect.objectContaining({ rel: "alternate" }));
     }
   });
 
   it.each(
-    ENGLISH_SITE_PATHS.filter((path) => path.startsWith(RAID_SEASON_PATTERN)),
+    TRANSLATED_SITE_PATHS.filter((path) => path.startsWith(RAID_SEASON_PATTERN)),
   )("describes %s in each language, with its own canonical address", (pattern) => {
     const pathname = pattern.replace(":raidType", "total-assault").replace(":seasonIndex", "80");
-    const meta = (language: "ko" | "en") =>
+    const meta = (language: SiteLanguage) =>
       raidSeasonMeta({
         data: {
           currentRaid: {
@@ -229,15 +236,16 @@ describe("English screens", () => {
             seasonIndex: 80,
             startAt: "2026-05-13T02:00:00.000Z",
             endAt: "2026-05-19T18:59:59.000Z",
-            raidBoss: { uid: "binah", name: language === "en" ? "Binah" : "비나" },
+            raidBoss: { uid: "binah", name: { ko: "비나", en: "Binah", ja: "ビナー" }[language] },
           },
         },
         location: { pathname },
         matches: [{ id: "root", loaderData: { language } }],
       } as never) as MetaDescriptor[];
-    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    for (const language of TRANSLATED_LANGUAGES) expect(JSON.stringify(meta(language))).not.toMatch(HANGUL);
     for (const [language, address] of [
       ["en", `https://mollulog.net/en${pathname}`],
+      ["ja", `https://mollulog.net/ja${pathname}`],
       ["ko", `https://mollulog.net${pathname}`],
     ] as const) {
       expect(meta(language)).toContainEqual(expect.objectContaining({ rel: "canonical", href: address }));
@@ -246,26 +254,30 @@ describe("English screens", () => {
   });
 
   it.each(
-    ENGLISH_SITE_PATHS.filter((path) => path.startsWith(STUDENT_PATTERN)),
+    TRANSLATED_SITE_PATHS.filter((path) => path.startsWith(STUDENT_PATTERN)),
   )("describes %s in each language, with its own canonical address", (pattern) => {
     const pathname = pattern.replace(":id", "10131");
     const student = { uid: "10131", name: "미카(수영복)", familyName: "미소노" };
-    const meta = (language: "ko" | "en") => {
+    const translatedNames = { en: "Mika (Swimsuit)", ja: "ミカ（水着）" };
+    const meta = (language: SiteLanguage) => {
       const matches = [{ id: "root", loaderData: { language } }];
       const data =
         pattern === STUDENT_PATTERN
-          ? { student, english: language === "en" ? { name: "Mika (Swimsuit)" } : null }
+          ? { student, translation: language === "ko" ? null : { name: translatedNames[language] } }
           : {
               primaryStudentUid: "10131",
-              studentMeta: language === "en" ? { name: "Mika (Swimsuit)", familyName: null } : student,
+              studentMeta: language === "ko" ? student : { name: translatedNames[language], familyName: null },
             };
       const describe = pattern === STUDENT_PATTERN ? studentMeta : studentStatisticsMeta;
       return describe({ data, location: { pathname }, matches } as never) as MetaDescriptor[];
     };
-    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
-    expect(JSON.stringify(meta("en"))).toContain("Mika (Swimsuit)");
+    for (const language of TRANSLATED_LANGUAGES) expect(JSON.stringify(meta(language))).not.toMatch(HANGUL);
+    for (const language of TRANSLATED_LANGUAGES) {
+      expect(JSON.stringify(meta(language))).toContain(translatedNames[language]);
+    }
     for (const [language, address] of [
       ["en", `https://mollulog.net/en${pathname}`],
+      ["ja", `https://mollulog.net/ja${pathname}`],
       ["ko", `https://mollulog.net${pathname}`],
     ] as const) {
       expect(meta(language)).toContainEqual(expect.objectContaining({ rel: "canonical", href: address }));
@@ -275,18 +287,19 @@ describe("English screens", () => {
 
   it("describes the recruitment simulator of an event in each language, with its own canonical address", () => {
     const pathname = "/events/summer-event/recruitment-simulator";
-    const meta = (language: "ko" | "en") =>
+    const meta = (language: SiteLanguage) =>
       simulatorMeta({
-        loaderData: { eventName: language === "en" ? "Summer Event" : "여름 이벤트" },
+        loaderData: { eventName: { ko: "여름 이벤트", en: "Summer Event", ja: "夏のイベント" }[language] },
         location: { pathname },
         matches: [{ id: "root", loaderData: { language } }],
       } as never) as MetaDescriptor[];
 
     expect(meta("en")).toContainEqual({ title: "Summer Event - Recruitment Simulator | MolluLog" });
-    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
+    for (const language of TRANSLATED_LANGUAGES) expect(JSON.stringify(meta(language))).not.toMatch(HANGUL);
     expect(meta("ko")).toContainEqual({ title: "여름 이벤트 - 모집 시뮬레이션 | 몰루로그" });
     for (const [language, address] of [
       ["en", `https://mollulog.net/en${pathname}`],
+      ["ja", `https://mollulog.net/ja${pathname}`],
       ["ko", `https://mollulog.net${pathname}`],
     ] as const) {
       expect(meta(language)).toContainEqual(expect.objectContaining({ rel: "canonical", href: address }));
@@ -295,23 +308,23 @@ describe("English screens", () => {
 
   it("titles the shop and minigame screens of an event in each language", () => {
     const pathname = "/events/summer-event/shop";
-    const meta = (language: "ko" | "en", nameSegments: { value: string; language?: "ko" | "ja" }[]) =>
+    const meta = (language: SiteLanguage, nameSegments: { value: string; language?: "ko" | "ja" }[]) =>
       eventScreenMeta({
         matches: [
           { id: "root", loaderData: { language } },
-          { id: "routes/events.$uid", loaderData: { english: { nameSegments, events: [], unavailable: false } } },
+          { id: "routes/events.$uid", loaderData: { translation: { nameSegments, events: [], unavailable: false } } },
         ],
         pathname,
         koreanEventName: "여름 이벤트",
-        titles: { ko: "상점 계산기", en: "Shop Calculator" },
+        titles: { ko: "상점 계산기", en: "Shop Calculator", ja: "ショップ計算機" },
       });
 
-    const english = meta("en", [{ value: "Summer Event" }]);
-    expect(english).toContainEqual({ title: "Summer Event - Shop Calculator | MolluLog" });
-    expect(english).toContainEqual(
+    const translation = meta("en", [{ value: "Summer Event" }]);
+    expect(translation).toContainEqual({ title: "Summer Event - Shop Calculator | MolluLog" });
+    expect(translation).toContainEqual(
       expect.objectContaining({ rel: "canonical", href: `https://mollulog.net/en${pathname}` }),
     );
-    expect(JSON.stringify(english)).not.toMatch(HANGUL);
+    expect(JSON.stringify(translation)).not.toMatch(HANGUL);
     // A name that only exists in Korean stays out of the title.
     expect(meta("en", [{ value: "여름 이벤트", language: "ko" }])).toContainEqual({
       title: "Shop Calculator | MolluLog",
@@ -336,12 +349,15 @@ describe("English screens", () => {
   it.each(previewOnly)("describes the link preview of %s in each language", (pathname) => {
     for (const [language, address] of [
       ["en", `https://mollulog.net/en${pathname}`],
+      ["ja", `https://mollulog.net/ja${pathname}`],
       ["ko", `https://mollulog.net${pathname}`],
     ] as const) {
       expect(metaOf(pathname, language)).toContainEqual({ property: "og:url", content: address });
       expect(metaOf(pathname, language)).not.toContainEqual(expect.objectContaining({ rel: "canonical" }));
     }
-    expect(JSON.stringify(metaOf(pathname, "en"))).not.toMatch(HANGUL);
+    for (const language of TRANSLATED_LANGUAGES) {
+      expect(JSON.stringify(metaOf(pathname, language))).not.toMatch(HANGUL);
+    }
   });
 
   it.each([
@@ -349,13 +365,16 @@ describe("English screens", () => {
     ["/developers/applications", "Applications", "애플리케이션"],
     ["/developers/applications/new", "New Application", "새 애플리케이션"],
     ["/developers/applications/:uid", "Application", "애플리케이션"],
-  ])("titles %s in each language", (pathname, english, korean) => {
-    expect(metaOf(pathname, "en")).toEqual([{ title: `${english} | MolluLog` }]);
+  ])("titles %s in each language", (pathname, translation, korean) => {
+    expect(metaOf(pathname, "en")).toEqual([{ title: `${translation} | MolluLog` }]);
     expect(metaOf(pathname, "ko")).toEqual([{ title: `${korean} | 몰루로그` }]);
+    expect(JSON.stringify(metaOf(pathname, "ja"))).not.toMatch(HANGUL);
   });
 
   it("titles the sign-in notice in each language", () => {
-    expect(JSON.stringify(metaOf("/unauthorized", "en"))).not.toMatch(HANGUL);
+    for (const language of TRANSLATED_LANGUAGES) {
+      expect(JSON.stringify(metaOf("/unauthorized", language))).not.toMatch(HANGUL);
+    }
     // The Korean page keeps the title of the site, as before.
     expect(metaOf("/unauthorized", "ko")).toEqual([]);
   });
@@ -366,42 +385,48 @@ describe("English screens", () => {
   });
 
   it.each(indexed)("describes %s in each language, with its own canonical address", (pathname) => {
-    const english = metaOf(pathname, "en");
-    expect(JSON.stringify(english)).not.toMatch(HANGUL);
-    expect(english).toContainEqual(expect.objectContaining({ rel: "canonical", href: englishAddress(pathname) }));
+    const translations = TRANSLATED_LANGUAGES.map((language) => {
+      const translation = metaOf(pathname, language);
+      expect(JSON.stringify(translation)).not.toMatch(HANGUL);
+      expect(translation).toContainEqual(
+        expect.objectContaining({ rel: "canonical", href: translatedAddress(pathname, language) }),
+      );
+      return translation;
+    });
     const korean = metaOf(pathname, "ko");
     expect(korean).toContainEqual(
       expect.objectContaining({ rel: "canonical", href: `https://mollulog.net${pathname}` }),
     );
-    for (const meta of [english, korean]) {
-      expect(meta).toContainEqual(expect.objectContaining({ rel: "alternate", hrefLang: "en" }));
-      expect(meta).toContainEqual(expect.objectContaining({ rel: "alternate", hrefLang: "ko" }));
+    for (const meta of [...translations, korean]) {
+      for (const hrefLang of SITE_LANGUAGES) {
+        expect(meta).toContainEqual(expect.objectContaining({ rel: "alternate", hrefLang }));
+      }
     }
   });
 
   it("covers every record screen of a user", () => {
     expect(Object.keys(RECORD_SCREEN_META).sort()).toEqual(
-      ENGLISH_SITE_PATHS.filter((path) => RECORD_SCREEN.test(path)).sort(),
+      TRANSLATED_SITE_PATHS.filter((path) => RECORD_SCREEN.test(path)).sort(),
     );
   });
 
   it.each(Object.keys(RECORD_SCREEN_META))("titles %s in each language, with no canonical address", (pattern) => {
-    const meta = (language: "ko" | "en") =>
+    const meta = (language: SiteLanguage) =>
       RECORD_SCREEN_META[pattern]({
         params: { username: "@sensei" },
         location: { pathname: pattern.replace(":username", "sensei").replace(":id", "some-record") },
         matches: [{ id: "root", loaderData: { language } }],
       } as never) as MetaDescriptor[];
-    expect(JSON.stringify(meta("en"))).not.toMatch(HANGUL);
-    expect(JSON.stringify(meta("en"))).toContain("| MolluLog");
+    for (const language of TRANSLATED_LANGUAGES) expect(JSON.stringify(meta(language))).not.toMatch(HANGUL);
+    for (const language of TRANSLATED_LANGUAGES) expect(JSON.stringify(meta(language))).toContain("| MolluLog");
     expect(JSON.stringify(meta("ko"))).toContain("| 몰루로그");
-    for (const language of ["ko", "en"] as const) {
+    for (const language of SITE_LANGUAGES) {
       expect(meta(language)).not.toContainEqual(expect.objectContaining({ rel: "canonical" }));
     }
   });
 
-  it("writes no Korean in the English messages", () => {
-    const directory = join(process.cwd(), "messages/en");
+  it.each(TRANSLATED_LANGUAGES)("writes no Korean in the messages of %s", (language) => {
+    const directory = join(process.cwd(), "messages", language);
     const files = readdirSync(directory);
     expect(files.length).toBeGreaterThan(0);
     for (const file of files) {
@@ -412,19 +437,19 @@ describe("English screens", () => {
       for (const text of texts(groups)) expect(text).not.toMatch(HANGUL);
     }
     // The guide of the card game takes the facts of the event, so its text stays in code.
-    for (const messages of [boxGachaMessages.en, cardGameMessages.en, applicationInputErrorsInEnglish]) {
+    for (const messages of [boxGachaMessages[language], cardGameMessages[language], applicationInputErrors[language]]) {
       for (const text of texts(messages)) expect(text).not.toMatch(HANGUL);
     }
     for (const content of [
-      getGuideStages("sensei", "en"),
-      getRecruitmentGuideQuestions("en"),
-      getGuideRateGroups("pickup", "en"),
-      getGuideRateGroups("fes", "en"),
+      getGuideStages("sensei", language),
+      getRecruitmentGuideQuestions(language),
+      getGuideRateGroups("pickup", language),
+      getGuideRateGroups("fes", language),
     ]) {
       for (const text of texts(content)) expect(text).not.toMatch(HANGUL);
     }
-    // The carry-over example takes its student names from the loader; its own labels are English.
-    for (const row of getGuideCarryOverRows("en")) {
+    // The carry-over example takes its student names from the loader; its own labels are in the language.
+    for (const row of getGuideCarryOverRows(language)) {
       for (const next of row.next) expect(next.label).not.toMatch(HANGUL);
     }
   });
@@ -439,5 +464,13 @@ describe("English screens", () => {
       name: { value: "対策委員会編", language: "ja" },
     });
     expect(formatEpisodeRange(1, 20)).toBe("1~20화");
+  });
+
+  it("writes story numbers in Japanese", () => {
+    expect(formatEpisodeRange(1, 20, "ja")).toBe("第1〜20話");
+    expect(formatEpisodeRange(1, 1, "ja")).toBe("第1話");
+    expect(formatMainStoryChapterTitle({ chapterNumber: 2, name: "レトロ・マニア" }, "ja")).toBe(
+      "第2章 レトロ・マニア",
+    );
   });
 });

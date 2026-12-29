@@ -2,7 +2,7 @@ import { Link } from "react-router";
 import type { TimelineContentType } from "~/domain/timeline-content";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import { compareInstantDesc, formatInstantPeriod, type UtcIsoString } from "~/lib/date-time";
 import { gameTerms } from "~/locales";
 import { messages } from "~/messages/students/recruitment-history-list";

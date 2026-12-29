@@ -14,4 +14,10 @@ export const messages = defineMessages({
     assist: "Assist",
     times: ({ count }: { count: string | number }) => `${count}`,
   },
+  ja: {
+    all: "すべて",
+    own: "自前",
+    assist: "助っ人",
+    times: ({ count }: { count: string | number }) => `${count}回`,
+  },
 });

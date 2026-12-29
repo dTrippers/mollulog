@@ -8,7 +8,7 @@ import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import type { EventImage } from "~/domain/event-image";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";

@@ -14,4 +14,10 @@ export const messages = defineMessages({
     maximize: ({ label }: { label: string | number }) => `Set ${label} to max`,
     max: "Max",
   },
+  ja: {
+    decrease: ({ label }: { label: string | number }) => `${label}を減らす`,
+    increase: ({ label }: { label: string | number }) => `${label}を増やす`,
+    maximize: ({ label }: { label: string | number }) => `${label}を最大にする`,
+    max: "最大",
+  },
 });

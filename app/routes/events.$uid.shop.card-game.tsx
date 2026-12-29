@@ -38,7 +38,7 @@ export const meta: MetaFunction<typeof loader> = ({ data, location, matches }) =
     matches,
     pathname: location.pathname,
     koreanEventName: data?.eventName,
-    titles: { ko: cardGameMessages.ko.pageTitle, en: cardGameMessages.en.pageTitle },
+    titles: { ko: cardGameMessages.ko.pageTitle, en: cardGameMessages.en.pageTitle, ja: cardGameMessages.ja.pageTitle },
   });
 
 export default function EventCardGameRoute() {

@@ -1,4 +1,4 @@
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
 import {
   computeRaidClearResult,
   getRaidRecordRankStatus,
@@ -20,7 +20,7 @@ import { isInstantBefore, nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import { type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
 import type { SiteLanguage } from "~/lib/site-language";
-import { getEnglishRaidBossNames } from "~/models/raid";
+import { getTranslatedRaidBossNames } from "~/models/raid";
 import {
   getRaidRecordRecruitedSnapshots,
   getRaidRecordSeasons,
@@ -29,7 +29,7 @@ import {
 } from "~/models/raid-record";
 import { findNumberedForecastRaidSeason } from "~/models/raid-season.server";
 import { getAllStudents } from "~/models/student";
-import { getEnglishStudentSearchNames } from "~/models/student-directory";
+import { getTranslatedStudentSearchNames } from "~/models/student-directory";
 
 // What a list row, a table row, and the detail header show about a season.
 export type RaidRecordSeasonView = {
@@ -60,7 +60,7 @@ export async function loadRaidRecordStudentNaming(env: Env, language: SiteLangua
   const names =
     language === "ko"
       ? null
-      : await getEnglishStudentSearchNames(env).catch((error: unknown) => {
+      : await getTranslatedStudentSearchNames(env, language).catch((error: unknown) => {
           unavailable = true;
           getLogger(env, ctx, { operation: "loadRaidRecordStudentNaming" }).error(
             "Failed to load English student names",
@@ -72,13 +72,13 @@ export async function loadRaidRecordStudentNaming(env: Env, language: SiteLangua
     unavailable,
     name(student: { uid: string; name: string; altNames: string[] }): RecordStudentName {
       if (!names) return { name: student.name, altNames: student.altNames };
-      const english = names.get(student.uid);
-      const name = english?.name ?? null;
+      const translation = names.get(student.uid);
+      const name = translation?.name ?? null;
       const nameLanguage = gameTextLang(name);
       return {
-        name: gameTextValue(name) ?? NAME_UNAVAILABLE,
+        name: gameTextValue(name) ?? NAME_UNAVAILABLE[language],
         ...(nameLanguage ? { nameLanguage } : {}),
-        altNames: [...new Set([...(english?.searchNames ?? []), student.name, ...student.altNames])],
+        altNames: [...new Set([...(translation?.searchNames ?? []), student.name, ...student.altNames])],
       };
     },
   };
@@ -173,7 +173,7 @@ export async function loadRaidRecordBossNaming(env: Env, language: SiteLanguage,
   const bosses =
     language === "ko"
       ? null
-      : await getEnglishRaidBossNames(env).catch((error: unknown) => {
+      : await getTranslatedRaidBossNames(env, language).catch((error: unknown) => {
           unavailable = true;
           getLogger(env, ctx, { operation: "loadRaidRecordBossNaming" }).error(
             "Failed to load English raid boss names",
@@ -187,16 +187,16 @@ export async function loadRaidRecordBossNaming(env: Env, language: SiteLanguage,
     name<Season extends Pick<RaidRecordSeasonView, "boss">>(season: Season): Season {
       if (language === "ko") return season;
       const { uid, name: koreanName } = season.boss;
-      const english = names.get(uid);
-      const name = english?.name ?? null;
+      const translation = names.get(uid);
+      const name = translation?.name ?? null;
       const nameLanguage = gameTextLang(name);
       return {
         ...season,
         boss: {
           uid,
-          name: unavailable ? NAME_UNAVAILABLE : gameTextValue(name),
+          name: unavailable ? NAME_UNAVAILABLE[language] : gameTextValue(name),
           ...(nameLanguage ? { nameLanguage } : {}),
-          searchNames: [english?.japaneseName, koreanName].filter((value): value is string => Boolean(value)),
+          searchNames: [translation?.japaneseName, koreanName].filter((value): value is string => Boolean(value)),
         },
       };
     },

@@ -42,14 +42,14 @@ import { canRunUntilTargets } from "~/domain/recruitment-simulation-session";
 import { buildRecruitmentPoolSnapshotFromBaql, type RecruitmentPoolSnapshot } from "~/domain/recruitment-simulator";
 import { getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import { parseSiteAddress } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { getKoreanRecruitmentPoolStudents } from "~/models/forecast-release-dates.server";
 import { getLatestPyroxeneOwnedResource } from "~/models/pyroxene-planner";
 import { getAllHistoricalRecruitmentGroupsOrThrow } from "~/models/recruitment";
 import { pageSimulationGroup, pageSimulationPeriod, readPageRecruitments } from "~/models/recruitment-pages.server";
 import { getTimelineContent } from "~/models/timeline-dates.server";
-import { readEnglishSimulator } from "~/views/event-detail-english";
+import { readTranslatedSimulator } from "~/views/event-detail-translation";
 
 // The planner's stacks are what the signed-in user last entered there. A signed-out user has none, and a read that
 // failed is its own state, so the screen never shows it as stacks of 0.
@@ -123,14 +123,15 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     }
   }
 
-  const english =
-    parseSiteAddress(new URL(request.url).pathname).language === "en"
-      ? await readEnglishSimulator(env, content, snapshot, ctx)
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  const translation =
+    isTranslatedLanguage(language)
+      ? await readTranslatedSimulator(env, language, content, snapshot, ctx)
       : null;
 
   return {
-    eventName: english ? english.eventName : content.name,
-    snapshot: english?.snapshot ?? snapshot,
+    eventName: translation ? translation.eventName : content.name,
+    snapshot: translation?.snapshot ?? snapshot,
     ruleSet,
     // The free recruits the event grants, which the cost of a run does not count.
     freePulls: getTaggedFreeRecruitmentPulls(content.tags),

@@ -20,4 +20,13 @@ export const messages = defineMessages({
     tierBounds: "Trophy Cutoffs",
     tierBound: ({ rank, tier }: { rank: string | number; tier: string | number }) => `${tier} down to ${rank}`,
   },
+  ja: {
+    title: "順位の推移",
+    caption: "シーズン別の順位",
+    season: "シーズン",
+    rank: "順位",
+    score: "スコア",
+    tierBounds: "トロフィー基準順位",
+    tierBound: ({ rank, tier }: { rank: string | number; tier: string | number }) => `${tier}は${rank}まで`,
+  },
 });

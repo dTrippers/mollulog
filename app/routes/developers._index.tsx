@@ -54,6 +54,8 @@ export default function DevelopersIndex() {
   const { showSignIn } = useSignIn();
   const addressLanguage = useAddressLanguage();
   const language = useSiteLanguage();
+  // Japanese has no space between the parts of a sentence.
+  const space = language === "ja" ? null : " ";
   const t = developerHomeMessages[language];
 
   return (
@@ -126,13 +128,15 @@ export default function DevelopersIndex() {
             <li>{t.noticeLimits}</li>
             <li>{t.noticeFreeUse}</li>
             <li>
-              {t.feedbackBefore}{" "}
+              {t.feedbackBefore}
+              {space}
               <a
                 href={canonicalUrl("/contact", addressLanguage)}
                 className="rounded-sm text-v2-link underline underline-offset-4 hover:opacity-80 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
               >
                 {t.feedbackLink}
-              </a>{" "}
+              </a>
+              {space}
               {t.feedbackAfter}
             </li>
           </ul>

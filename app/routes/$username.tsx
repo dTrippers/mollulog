@@ -27,15 +27,13 @@ import {
   V2Page,
 } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
-import { isRecordedRecruitmentResult } from "~/domain/recruitment-result";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getLogger } from "~/lib/observability.server";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
 import { isCommunityEngagementActionResult } from "~/models/community-engagement";
 import { getFollowershipSummary } from "~/models/followership";
-import { getRecruitedStudents } from "~/models/recruited-student";
 import { countRaidRecords } from "~/models/raid-record";
-import { getRecruitmentResults } from "~/models/recruitment-result.server";
+import { getPickupRecordCount, getRecruitedStudentCount } from "~/views/user-layout-counts.server";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { MovedMenusNotice, useMovedMenusNotice } from "./$username._components/MovedMenusNotice";
 import { UserFollowButton } from "./$username._components/UserFollowButton";
@@ -79,12 +77,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
       logger.error("User layout followership counts failed", error);
       return null;
     }),
-    countOrNull("recruited student", logger, async () => (await getRecruitedStudents(env, sensei.id)).length),
-    countOrNull(
-      "pickup record",
-      logger,
-      async () => (await getRecruitmentResults(env, sensei.id)).filter(isRecordedRecruitmentResult).length,
-    ),
+    countOrNull("recruited student", logger, () => getRecruitedStudentCount(env, sensei.id, { ctx, isOwner })),
+    countOrNull("pickup record", logger, () => getPickupRecordCount(env, sensei.id, { ctx, isOwner })),
     countOrNull("raid record", logger, () => countRaidRecords(env, sensei.id, { ctx })),
   ]);
 

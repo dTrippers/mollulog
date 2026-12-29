@@ -263,6 +263,8 @@ export default function DevelopersKeys() {
   const navigation = useNavigation();
   const revalidator = useRevalidator();
   const language = useSiteLanguage();
+  // Japanese has no space between the parts of a sentence.
+  const space = language === "ja" ? null : " ";
   const t = apiKeyMessages[language];
   const [isIssueOpen, setIsIssueOpen] = useState(false);
   const [isRevealVisible, setIsRevealVisible] = useState(true);
@@ -388,7 +390,10 @@ export default function DevelopersKeys() {
               </div>
               <ApplicationPermissionMatrix scopes={scopes} onChange={setScopes} error={scopeError} idPrefix="api-key" />
               <p className="text-sm text-v2-fg-secondary">
-                {t.validityBefore} <strong className="font-semibold text-v2-fg">{t.validityPeriod}</strong>{" "}
+                {t.validityBefore}
+                {space}
+                <strong className="font-semibold text-v2-fg">{t.validityPeriod}</strong>
+                {space}
                 {t.validityAfter}
               </p>
               {issueError && !hasFieldErrors ? (
@@ -734,17 +739,17 @@ function KeyRow({
 }
 
 /**
- * A button's visible text with the key it acts on named for screen readers: before the text in Korean, after it in
- * English, as each language orders the two.
+ * A button's visible text with the key it acts on named for screen readers: before the text in Korean and Japanese, after
+ * it in English, as each language orders the two.
  */
 function KeyActionLabel({ action, keyName }: { action: string; keyName: string }) {
   const language = useSiteLanguage();
   const { keyContext } = apiKeyMessages[language];
-  if (language === "ko") {
+  if (language !== "en") {
     return (
       <>
         <span className="sr-only">
-          {keyName}
+          <ForeignText>{keyName}</ForeignText>
           {` ${keyContext} `}
         </span>
         {action}

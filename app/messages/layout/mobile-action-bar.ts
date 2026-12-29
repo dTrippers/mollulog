@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     newWindow: " (opens in a new window)",
   },
+  ja: {
+    newWindow: "（新しいウィンドウ）",
+  },
 });

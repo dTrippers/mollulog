@@ -28,4 +28,17 @@ export const messages = defineMessages({
     own: "Own",
     assist: "Assist",
   },
+  ja: {
+    all: "すべて",
+    title: "歴代の編成回数",
+    empty: "表示できる総力戦・大決戦の統計がありません",
+    label: "歴代の編成統計",
+    defenseType: "防御タイプ",
+    chartLabel: "総力戦・大決戦のシーズン別編成回数グラフ",
+    legend: "★の凡例",
+    caption: "総力戦・大決戦のシーズン別編成回数",
+    season: "シーズン",
+    own: "自前",
+    assist: "助っ人",
+  },
 });

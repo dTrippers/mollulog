@@ -9,11 +9,11 @@ import { StudentPreparingState } from "~/components/v2/features/students/Student
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getPostgresConfirmedRecruitmentGroupRowsListingStudent } from "~/db/postgres/timeline-content-recruitment-groups";
-import { type ContentNameSegments, NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { type ContentNameSegments, NAME_UNAVAILABLE } from "~/domain/content-name";
 import { validateStudentEquipmentLevels } from "~/domain/student-calculator";
-import { localizeStudentDetail } from "~/domain/student-english-texts";
+import { localizeStudentDetail } from "~/domain/student-translation";
 import {
-  buildEnglishStudentRelationshipStories,
+  buildTranslatedStudentRelationshipStories,
   buildStudentRelationshipStories,
 } from "~/domain/student-relationship-stories";
 import { getExSkillLevelError, getStudentExSkillMaxLevel } from "~/domain/student-skill-configuration";
@@ -30,9 +30,9 @@ import { toUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { fetchRaidStatisticsByStudent, type RaidStatistics } from "~/lib/ranks/stats";
-import { parseSiteAddress } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { messages } from "~/messages/student-detail/overview";
-import { createEnglishNameReader } from "~/models/english-content-namer";
+import { createNameReader } from "~/models/content-namer";
 import { getStudentSkillStepMaterials } from "~/models/growth-resource";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
@@ -40,7 +40,7 @@ import { getRecruitedStudents, type RecruitedStudentCurrentStateInput } from "~/
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
 import { getStudentDetailData, getStudentRelationshipStoryRows } from "~/models/student";
 import { getStudentDeepCounsel } from "~/models/student-deep-counsel";
-import { getEnglishStudentDetailTexts, getEnglishStudentRelationshipStoryRows } from "~/models/student-english.server";
+import { getTranslatedStudentDetailTexts, getTranslatedStudentRelationshipStoryRows } from "~/models/student-translation.server";
 import { saveStudentBasicInfo } from "~/models/student-basic-info";
 import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.server";
 import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
@@ -48,7 +48,7 @@ import { readStudentRecruitmentPages } from "~/models/recruitment-pages.server";
 import { getTimelineContentsByRecruitmentGroupUids, getTimelineContentsByUids } from "~/models/timeline-content.server";
 import { applyTimelineDateRule } from "~/models/timeline-dates.server";
 import { loadCrawlerStudentStatistics } from "~/views/crawler-statistics";
-import { loadEnglishResourceNaming } from "~/views/planner-names";
+import { loadTranslatedResourceNaming } from "~/views/planner-names";
 import { loadRaidBossNamingOrUnavailable } from "~/views/raid-names";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
@@ -60,8 +60,9 @@ import StudentGradingChart from "./students.$id._components/StudentGradingChart"
 import { StudentKnowledgePopoverProvider } from "./students.$id._components/StudentKnowledgeAnnotations";
 import StudentRaidUsageChart from "./students.$id._components/StudentRaidUsageChart";
 
-/** The save errors of the English site, by what the visitor can do about them. */
-const ENGLISH_SAVE_ERRORS = {
+/** The save errors of the translated sites, by what the visitor can do about them. */
+const TRANSLATED_SAVE_ERRORS = {
+  en: {
   request: "The request was invalid. Reload the page and try again.",
   signIn: "Sign in to save to your profile.",
   missingStudent: "This student doesn't exist.",
@@ -69,6 +70,16 @@ const ENGLISH_SAVE_ERRORS = {
   loadFailed: "Couldn't check the student info. Try again in a moment.",
   input: "Couldn't save these values. Reload the page and check your growth values.",
   saveFailed: "Couldn't save your growth to your profile.",
+  },
+  ja: {
+    request: "リクエストが正しくありません。ページを再読み込みしてからもう一度お試しください。",
+    signIn: "プロフィールに保存するにはログインしてください。",
+    missingStudent: "存在しない生徒です。",
+    unreleased: "グローバル版でまだ実装されていない生徒です。",
+    loadFailed: "生徒の情報を確認できませんでした。しばらくしてからもう一度お試しください。",
+    input: "入力した値を保存できませんでした。ページを再読み込みして、育成状況を確認してください。",
+    saveFailed: "育成状況をプロフィールに保存できませんでした。",
+  },
 };
 
 const currentStateFieldKeys = [
@@ -154,16 +165,16 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const currentUserPromise = getActiveSensei(env, request);
   const allRaidsPromise = getNumberedKoreanRaidSchedules(env);
   // Read beside the Korean texts, only on the English site.
-  const englishTextsPromise = language === "en" ? getEnglishStudentDetailTexts(env, uid) : Promise.resolve(null);
+  const translationPromise = isTranslatedLanguage(language) ? getTranslatedStudentDetailTexts(env, language, uid) : Promise.resolve(null);
   const relationshipStoryRowsPromise =
-    language === "en" ? getEnglishStudentRelationshipStoryRows(uid) : getStudentRelationshipStoryRows(uid);
+    isTranslatedLanguage(language) ? getTranslatedStudentRelationshipStoryRows(language, uid) : getStudentRelationshipStoryRows(uid);
   // A failed read of the boss or recruitment names leaves only the names out, and the page says so.
   let namesUnavailable = false;
   const raidBossNamingPromise = loadRaidBossNamingOrUnavailable(env, language, (error) => {
-    logger.error("Failed to load English raid boss names", error);
+    logger.error("Failed to load translated raid boss names", error);
     namesUnavailable = true;
   });
-  englishTextsPromise.catch(() => {});
+  translationPromise.catch(() => {});
   currentUserPromise.catch(() => {});
   allRaidsPromise.catch(() => {});
   relationshipStoryRowsPromise.catch(() => {});
@@ -197,8 +208,8 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       if (!rows) throw new Error("relationship story read returned no student");
       return {
         relationshipStories:
-          language === "en"
-            ? buildEnglishStudentRelationshipStories(rows as Parameters<typeof buildEnglishStudentRelationshipStories>[0])
+          isTranslatedLanguage(language)
+            ? buildTranslatedStudentRelationshipStories(rows as Parameters<typeof buildTranslatedStudentRelationshipStories>[0], language)
             : buildStudentRelationshipStories(rows as Parameters<typeof buildStudentRelationshipStories>[0]),
         relationshipStoriesStatus: "available" as const,
       };
@@ -229,10 +240,10 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
       return { status: "failed" as const };
     });
   const resourceNamingPromise =
-    language === "en"
-      ? loadEnglishResourceNaming(env, (error) => {
+    isTranslatedLanguage(language)
+      ? loadTranslatedResourceNaming(env, language, (error) => {
           namesUnavailable = true;
-          logger.error("Failed to load English item names", error);
+          logger.error("Failed to load translated item names", error);
         })
       : Promise.resolve(null);
   const crawlerStatisticsPromise = loadCrawlerStudentStatistics({ env, ctx, request }, uid);
@@ -331,15 +342,15 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     return new Date(b.createdAt).getTime() - new Date(a.createdAt).getTime();
   });
 
-  let englishTexts: Awaited<typeof englishTextsPromise>;
+  let translatedTexts: Awaited<typeof translationPromise>;
   try {
-    englishTexts = await englishTextsPromise;
+    translatedTexts = await translationPromise;
   } catch (error) {
-    logger.error("Failed to load English student texts", error);
+    logger.error("Failed to load translated student texts", error);
     throw routeError(500, "student.load_failed", "학생 정보를 불러오지 못했어요");
   }
-  const shown = englishTexts
-    ? localizeStudentDetail(student, studentDetailData.studentCatalog, englishTexts)
+  const shown = translatedTexts && isTranslatedLanguage(language)
+    ? localizeStudentDetail(student, studentDetailData.studentCatalog, translatedTexts, language)
     : { student, studentCatalog: studentDetailData.studentCatalog };
 
   const recruitmentPages = getStudentRelevantTimelineContents(
@@ -350,14 +361,14 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   );
   let recruitmentTitle: ((content: (typeof recruitmentPages)[number]["content"]) => { nameSegments?: ContentNameSegments }) =
     () => ({});
-  if (language === "en" && recruitmentPages.length > 0) {
+  if (isTranslatedLanguage(language) && recruitmentPages.length > 0) {
     try {
-      const nameOf = await createEnglishNameReader(env).namer(recruitmentPages.map(({ content }) => content));
+      const nameOf = await createNameReader(env, language).namer(recruitmentPages.map(({ content }) => content));
       recruitmentTitle = (content) => ({ nameSegments: nameOf(content) });
     } catch (error) {
-      logger.error("Failed to load English recruitment names", error);
+      logger.error("Failed to load translated recruitment names", error);
       namesUnavailable = true;
-      recruitmentTitle = () => ({ nameSegments: [NAME_UNAVAILABLE] });
+      recruitmentTitle = () => ({ nameSegments: [NAME_UNAVAILABLE[language]] });
     }
   }
   const nameRaidBoss = await raidBossNamingPromise;
@@ -409,10 +420,10 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
 };
 
 export const action = async ({ params, context, request }: ActionFunctionArgs) => {
-  const english = parseSiteAddress(new URL(request.url).pathname).language === "en";
-  /** The Korean message, or the English one for the same case on the English site. */
-  const message = (korean: string, key: keyof typeof ENGLISH_SAVE_ERRORS) =>
-    english ? ENGLISH_SAVE_ERRORS[key] : korean;
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  /** The Korean message, or the translated one for the same case on a translated site. */
+  const message = (korean: string, key: keyof (typeof TRANSLATED_SAVE_ERRORS)["en"]) =>
+    isTranslatedLanguage(language) ? TRANSLATED_SAVE_ERRORS[language][key] : korean;
   if (request.method !== "POST") {
     return data<StudentBasicInfoActionData>(
       { ok: false, error: message("지원하지 않는 요청 방식이에요", "request") },

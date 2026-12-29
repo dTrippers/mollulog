@@ -22,4 +22,14 @@ export const messages = defineMessages({
     totalScoreLabel: "Total",
     scoreLabel: "Score",
   },
+  ja: {
+    deleteFromEditor: "記録を消すには、編集画面で削除してください。",
+    totalScoreRequired: "合計スコアを入力してください。",
+    anyScoreRequired: "防御タイプのスコアを1つ以上入力してください。",
+    scoreRequired: "スコアを入力してください。",
+    rankRequired: "順位を入力してください。",
+    rankLabel: "順位",
+    totalScoreLabel: "合計",
+    scoreLabel: "スコア",
+  },
 });

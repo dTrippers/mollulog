@@ -14,4 +14,10 @@ export const messages = defineMessages({
     accountOf: ({ username }: { username: string | number }) => `Account: ${username}`,
     accountMenu: "Account menu",
   },
+  ja: {
+    signIn: "ログイン",
+    account: "アカウント",
+    accountOf: ({ username }: { username: string | number }) => `アカウント：${username}`,
+    accountMenu: "アカウントメニュー",
+  },
 });

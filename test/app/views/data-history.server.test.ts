@@ -8,11 +8,11 @@ const mockApi = {
 };
 const mockItemCatalog = { getItemCatalogResources: jest.fn<AsyncMock>() };
 const mockStudents = { getAllStudents: jest.fn<AsyncMock>() };
-const mockDirectory = { getEnglishStudentNamesByUid: jest.fn<AsyncMock>() };
-const mockEnglishItems = jest.fn<AsyncMock>();
+const mockDirectory = { getTranslatedStudentNamesByUid: jest.fn<AsyncMock>() };
+const mockTranslatedItems = jest.fn<AsyncMock>();
 
 jest.mock("~/models/mollulog-api", () => mockApi);
-jest.mock("~/models/item-catalog", () => ({ ...mockItemCatalog, getEnglishItemCatalogNames: mockEnglishItems }));
+jest.mock("~/models/item-catalog", () => ({ ...mockItemCatalog, getTranslatedItemCatalogNames: mockTranslatedItems }));
 jest.mock("~/models/student-directory", () => mockDirectory);
 jest.mock("~/models/student", () => mockStudents);
 
@@ -82,8 +82,8 @@ describe("getDataHistoryView", () => {
     mockApi.getPersonalApiKeys.mockResolvedValue([]);
     mockStudents.getAllStudents.mockResolvedValue([{ uid: "student-1", name: "아루" }]);
     mockItemCatalog.getItemCatalogResources.mockResolvedValue([{ uid: "gift-1", name: "선물 1", type: "item" }]);
-    mockDirectory.getEnglishStudentNamesByUid.mockResolvedValue(new Map([["student-1", "Aru"]]));
-    mockEnglishItems.mockRejectedValue(new Error("names unavailable"));
+    mockDirectory.getTranslatedStudentNamesByUid.mockResolvedValue(new Map([["student-1", "Aru"]]));
+    mockTranslatedItems.mockRejectedValue(new Error("names unavailable"));
 
     await expect(
       getDataHistoryView({} as Env, 5, { cursor: null, filter: "all", language: "en" }),

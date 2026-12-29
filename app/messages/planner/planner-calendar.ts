@@ -40,4 +40,23 @@ export const messages = defineMessages({
     calculating: "Calculating expected resources",
     today: "Today",
   },
+  ja: {
+    runTypes: {
+      first: "初回",
+      rerun: "復刻",
+      permanent: "常設",
+    },
+    raidTypes: {
+      totalAssault: "総力戦",
+      elimination: "大決戦",
+    },
+    recruitment: "募集",
+    recruitmentPlan: "募集計画",
+    shopPlan: "ショップ計画",
+    apPlan: "AP貯め計画",
+    rewardAt: ({ point }: { point: string | number }) => `報酬支給：${point}`,
+    ticketExpiresAt: ({ point }: { point: string | number }) => `10回募集チケット期限：${point}`,
+    calculating: "予想所持数を計算中",
+    today: "今日",
+  },
 });

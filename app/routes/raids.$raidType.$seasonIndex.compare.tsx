@@ -31,7 +31,7 @@ import { fetchClearTimeDistribution } from "~/lib/ranks/clear-time-distribution"
 import { fetchRaidOverview, type RaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats } from "~/lib/ranks/range-stats";
 import type { GameTextLanguage } from "~/lib/game-text";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { NUMBER_LOCALES, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { messages } from "~/messages/raid-season/compare";
@@ -364,7 +364,7 @@ function SeasonComparison({
   if (activeBasis === "all" && basisOptions.length > 0) {
     const basisName = text.basisOnly({ difficulty: difficultyLabel(basisOptions[0], language) });
     const listOf = (difficulties: string[]) =>
-      difficulties.map((difficulty) => difficultyLabel(difficulty, language)).join(language === "ko" ? "·" : " and ");
+      difficulties.map((difficulty) => difficultyLabel(difficulty, language)).join({ ko: "·", en: " and ", ja: "・" }[language]);
     if (fromDifficulties.length < currentDifficulties.length) {
       basisHint = text.fromHint({ season: fromShort, difficulties: listOf(fromDifficulties), basis: basisName });
     } else if (currentDifficulties.length < fromDifficulties.length) {
@@ -577,7 +577,7 @@ function CutlineChangeRows({
 }) {
   const language = useSiteLanguage();
   const text = messages[language];
-  const numberLocale = language === "en" ? "en-US" : undefined;
+  const numberLocale = language === "ko" ? undefined : NUMBER_LOCALES[language];
   if (current.length === 0) {
     return <p className="text-xs text-v2-fg-tertiary">{text.noCutlines}</p>;
   }

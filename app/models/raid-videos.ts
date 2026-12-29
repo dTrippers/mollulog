@@ -94,6 +94,9 @@ export function raidVideoScoreLabel(
 function scoreNumber(value: number, approximate: boolean, language: SiteLanguage): string {
   // English has no unit of ten thousand, so an approximate score is written out after a tilde.
   if (language === "en") return `${approximate ? "~" : ""}${value.toLocaleString("en-US")}`;
+  if (language === "ja" && approximate) {
+    return `約${(value / 10_000).toLocaleString("ja-JP", { maximumFractionDigits: 4 })}万`;
+  }
   return approximate
     ? `약 ${(value / 10_000).toLocaleString("ko-KR", { maximumFractionDigits: 4 })}만`
     : value.toLocaleString();
@@ -102,6 +105,7 @@ function scoreNumber(value: number, approximate: boolean, language: SiteLanguage
 function scoreWithUnit(value: number, approximate: boolean, language: SiteLanguage): string {
   const number = scoreNumber(value, approximate, language);
   if (language === "en") return `${number} pts`;
+  if (language === "ja") return `${number}点`;
   return `${number}${approximate ? " 점" : "점"}`;
 }
 
@@ -119,7 +123,7 @@ export function raidVideoScoreRangeLabel(
 ): string {
   const max = scoreWithUnit(range.max.value, range.max.approximate, language);
   if (range.min.value === range.max.value && range.min.approximate === range.max.approximate) return max;
-  return `${scoreNumber(range.min.value, range.min.approximate, language)} ~ ${max}`;
+  return `${scoreNumber(range.min.value, range.min.approximate, language)}${language === "ja" ? "〜" : " ~ "}${max}`;
 }
 
 export function getRaidVideoParties(

@@ -191,7 +191,7 @@ export function buildPlannerTimelineRows(timeline: Timeline, options: PlannerTim
         row: {
           key: `aggregate-${repeated.first.date.valueOf()}`,
           date: repeated.last.date,
-          label: language === "en" ? "Hidden Items Total" : "숨긴 항목 합계",
+          label: { ko: "숨긴 항목 합계", en: "Hidden Items Total", ja: "非表示の項目の合計" }[language],
           type: "aggregate",
           delta: repeated.delta,
           balance: repeated.last.accumulatedResources.pyroxene,

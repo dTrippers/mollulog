@@ -1,13 +1,14 @@
 import { useMatches } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import { contentNameText } from "~/domain/english-content-name";
+import { contentNameText } from "~/domain/content-name";
 import type { ShopAvailableEvent } from "~/models/event-content";
-import type { EnglishEventLayout, EventPickerEvent } from "~/views/event-detail-english";
+import type { TranslatedEventLayout, EventPickerEvent } from "~/views/event-detail-translation";
+import { isTranslatedLanguage } from "~/lib/site-language";
 
 type EventRouteData = {
   eventMetadata?: { name: string };
   shopAvailableEvents?: ShopAvailableEvent[];
-  english?: EnglishEventLayout;
+  translation?: TranslatedEventLayout;
 };
 
 /** What the event layout read for its shop screens: the event's name and the selector's events, in the page's language. */
@@ -20,13 +21,13 @@ export function useShopEventRoute(): {
   const language = useSiteLanguage();
   const matches = useMatches();
   const data = matches.find((match) => match.id === "routes/events.$uid")?.data as EventRouteData | undefined;
-  if (language === "en") {
+  if (isTranslatedLanguage(language)) {
     const shop = matches.find((match) => match.id === "routes/events.$uid.shop")?.data as
       | { namesUnavailable?: boolean }
       | undefined;
     return {
-      eventName: data?.english ? contentNameText(data.english.nameSegments) : "",
-      events: data?.english?.events ?? [],
+      eventName: data?.translation ? contentNameText(data.translation.nameSegments) : "",
+      events: data?.translation?.events ?? [],
       studentNamesUnavailable: shop?.namesUnavailable,
     };
   }

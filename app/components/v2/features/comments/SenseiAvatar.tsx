@@ -6,6 +6,10 @@ import { cn } from "~/lib/utils";
 import { getStudentPortraitPresentation } from "~/models/student-image-policy";
 import { useImageFailure } from "../../primitives/use-image-failure";
 import StudentPortrait from "../students/StudentPortrait";
+import type { SiteLanguage } from "~/lib/site-language";
+
+// The only account label is the official account's. The Korean site writes the label's own name.
+const OFFICIAL_ACCOUNT_NAME: Partial<Record<SiteLanguage, string>> = { en: "Official account", ja: "公式アカウント" };
 
 // The account's profile image: the profile student's image, or the account label's own mark. An official account
 // shows a check badge. With no image, the neutral person placeholder shows.
@@ -21,9 +25,8 @@ export function SenseiAvatar({
 }) {
   const primary = getPrimaryAccountLabel(labels);
   const presentation = primary ? ACCOUNT_LABEL_PRESENTATIONS[primary] : null;
-  // The only account label is the official account's.
-  const english = useSiteLanguage() === "en";
-  const labelName = english ? "Official account" : presentation?.name;
+  const language = useSiteLanguage();
+  const labelName = presentation ? OFFICIAL_ACCOUNT_NAME[language] ?? presentation.name : undefined;
   const { haloMode } = useHaloMode();
   const fallbackPresentation = getStudentPortraitPresentation(profileStudentId, haloMode);
   const imageSrc =
@@ -51,7 +54,7 @@ export function SenseiAvatar({
           <img
             ref={image.ref}
             src={imageSrc}
-            alt={(english ? "MolluLog logo" : presentation?.profileImageAlt) ?? ""}
+            alt={(language === "ko" ? presentation?.profileImageAlt : "MolluLog logo") ?? ""}
             loading="lazy"
             onError={image.onError}
             className="size-full object-cover"

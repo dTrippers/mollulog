@@ -12,4 +12,9 @@ export const messages = defineMessages({
     caution: "Tight",
     short: "Short",
   },
+  ja: {
+    enough: "十分",
+    caution: "注意",
+    short: "不足",
+  },
 });

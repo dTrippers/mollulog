@@ -18,7 +18,7 @@ import type { SiteLanguage } from "~/lib/site-language";
 const mockSubmitPreference = submitPreference as unknown as jest.Mock<(preference: unknown) => Promise<unknown>>;
 const HINT_TEXT = "View this site in English";
 const NOTICE_TITLE = "Some features aren't translated yet";
-const CHOSEN_ENGLISH_KEY = "mollulog:chosen-english";
+const CHOSEN_TRANSLATION_KEY = "mollulog:chosen-translation";
 
 function setBrowserLanguages(languages: string[]) {
   Object.defineProperty(navigator, "languages", { configurable: true, value: languages });
@@ -154,8 +154,9 @@ describe("navigation settings popover", () => {
     ).toEqual([
       ["/students?q=1&sort=name", "ko", "ko", "page"],
       ["/en/students?q=1&sort=name", "en", "en", null],
+      ["/ja/students?q=1&sort=name", "ja", "ja", null],
     ]);
-    expect(links.map((link) => link.textContent)).toEqual(["한국어", "English"]);
+    expect(links.map((link) => link.textContent)).toEqual(["한국어", "English", "日本語"]);
   });
 
   it("marks English as current on an English page", () => {
@@ -167,9 +168,9 @@ describe("navigation settings popover", () => {
   });
 });
 
-describe("English hint", () => {
+describe("language hint", () => {
   it("is offered on a Korean page to a browser whose first language is not Korean", () => {
-    setBrowserLanguages(["ja-JP", "ko"]);
+    setBrowserLanguages(["zh-TW", "ko"]);
     render(navigation());
 
     // One for the desktop layout and one for the mobile header; CSS shows one of them.
@@ -178,6 +179,19 @@ describe("English hint", () => {
     expect(hints[0].closest("[lang]")?.getAttribute("lang")).toBe("en");
     expect(screen.getAllByRole("link", { name: "Switch" })[0].getAttribute("href")).toBe(
       "/en/students?q=1&sort=name",
+    );
+  });
+
+  it("is offered in Japanese to a Japanese browser", () => {
+    setBrowserLanguages(["ja-JP", "ko"]);
+    render(navigation());
+
+    const hints = screen.getAllByText("このサイトを日本語で見る");
+    expect(hints).toHaveLength(2);
+    expect(hints[0].closest("[lang]")?.getAttribute("lang")).toBe("ja");
+    expect(screen.queryByText(HINT_TEXT)).toBeNull();
+    expect(screen.getAllByRole("link", { name: "切り替え" })[0].getAttribute("href")).toBe(
+      "/ja/students?q=1&sort=name",
     );
   });
 
@@ -254,7 +268,7 @@ describe("language switch from the hint", () => {
   it.each(["expanded", "rail", "mobile"])("shows the notice, then the settings of the %s layout, once", (placement) => {
     jest.useFakeTimers();
     layoutOnScreen(placement);
-    window.localStorage.setItem(CHOSEN_ENGLISH_KEY, "hint");
+    window.localStorage.setItem(CHOSEN_TRANSLATION_KEY, "hint");
     const first = render(<StrictMode>{navigation({ language: "en", settled: true })}</StrictMode>);
     expect(screen.queryByRole("dialog", { name: "Settings" })).toBeNull();
 
@@ -273,7 +287,7 @@ describe("notice after English is chosen in the settings", () => {
   afterEach(() => window.localStorage.clear());
 
   it("opens on the English page and leaves the settings closed", () => {
-    window.localStorage.setItem(CHOSEN_ENGLISH_KEY, "settings");
+    window.localStorage.setItem(CHOSEN_TRANSLATION_KEY, "settings");
     render(navigation({ language: "en", settled: true }));
 
     fireEvent.click(within(screen.getByRole("dialog", { name: NOTICE_TITLE })).getByRole("button", { name: "Got it" }));
@@ -282,11 +296,11 @@ describe("notice after English is chosen in the settings", () => {
   });
 
   it("does not open on a Korean page or without a choice", () => {
-    const english = render(navigation({ language: "en", settled: true }));
+    const translation = render(navigation({ language: "en", settled: true }));
     expect(screen.queryByRole("dialog")).toBeNull();
-    english.unmount();
+    translation.unmount();
 
-    window.localStorage.setItem(CHOSEN_ENGLISH_KEY, "settings");
+    window.localStorage.setItem(CHOSEN_TRANSLATION_KEY, "settings");
     render(navigation({ settled: true }));
     expect(screen.queryByRole("dialog")).toBeNull();
   });
@@ -320,7 +334,7 @@ describe("useSiteLanguageChoice", () => {
 
     await act(async () => finishSave());
     expect(openAddress).toHaveBeenCalledWith("https://mollulog.net/en/students");
-    expect(window.localStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("settings");
+    expect(window.localStorage.getItem(CHOSEN_TRANSLATION_KEY)).toBe("settings");
     window.localStorage.clear();
   });
 
@@ -341,14 +355,14 @@ describe("useSiteLanguageChoice", () => {
     expect(openAddress).not.toHaveBeenCalled();
     await act(async () => { jest.advanceTimersByTime(500); });
     expect(openAddress).toHaveBeenCalledWith("https://mollulog.net/en/students");
-    expect(window.localStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("hint");
+    expect(window.localStorage.getItem(CHOSEN_TRANSLATION_KEY)).toBe("hint");
     window.localStorage.clear();
 
     const newTab = linkClick({ metaKey: true });
     await act(async () => result.current.handleHintSwitch(newTab as never));
     expect(newTab.preventDefault).not.toHaveBeenCalled();
     expect(show).toHaveBeenCalledTimes(1);
-    expect(window.localStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("hint");
+    expect(window.localStorage.getItem(CHOSEN_TRANSLATION_KEY)).toBe("hint");
     window.localStorage.clear();
   });
 
@@ -379,7 +393,7 @@ describe("useSiteLanguageChoice", () => {
     act(() => result.current.handleLanguageLinkClick(newTab as never));
     expect(newTab.preventDefault).not.toHaveBeenCalled();
     expect(submit).toHaveBeenCalledTimes(1);
-    expect(window.localStorage.getItem(CHOSEN_ENGLISH_KEY)).toBe("settings");
+    expect(window.localStorage.getItem(CHOSEN_TRANSLATION_KEY)).toBe("settings");
     window.localStorage.clear();
 
     const current = linkClick({ currentTarget: { href: "https://mollulog.net/students" } });

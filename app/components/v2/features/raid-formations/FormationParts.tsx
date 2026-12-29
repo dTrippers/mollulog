@@ -18,6 +18,7 @@ import { StudentThumbList } from "../students/StudentThumbList";
 import { splitVisibleStudentName } from "../students/split-student-name";
 import { WalkthroughAutoBadge } from "../walkthroughs/WalkthroughConditions";
 import { WalkthroughLikeButton } from "../walkthroughs/WalkthroughEngagement";
+import type { SiteLanguage } from "~/lib/site-language";
 
 const RAID_TYPE_LABEL: Record<string, string> = {
   total_assault: "총력전",
@@ -28,7 +29,11 @@ const RAID_TYPE_LABEL: Record<string, string> = {
 const visibilityLabel = { unlisted: "목록 미노출", private: "나만 보기" } as const;
 
 // The site calls a student's tiers 학생 성장도; the label follows it (owner's wording).
-const TIER_BADGE_LABEL = "내 학생 성장도로 가능";
+const TIER_BADGE_LABEL: Record<SiteLanguage, string> = {
+  ko: "내 학생 성장도로 가능",
+  en: "Clearable for you",
+  ja: "自分の生徒でクリア可能",
+};
 
 // Marks a guide or video the Sensei can clear with their students' tiers and one helper. It is as tall as a line of
 // text-xs, so it sits after a guide's title without raising the line, and a video carries it as a strip along its
@@ -42,7 +47,7 @@ export function FormationTierBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      {language === "ko" ? TIER_BADGE_LABEL : "Clearable for you"}
+      {TIER_BADGE_LABEL[language]}
     </span>
   );
 }

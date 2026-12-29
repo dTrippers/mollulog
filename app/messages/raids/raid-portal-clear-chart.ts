@@ -17,4 +17,11 @@ export const messages = defineMessages({
     title: "Platinum Clear Difficulty",
     seasonCount: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `1 Total Assault season` : `${count} Total Assault seasons`}`,
   },
+  ja: {
+    forecast: "日程予想",
+    recent: "直近2年",
+    upcoming: "開催予定",
+    title: "プラチナクリア難易度",
+    seasonCount: ({ count }: { count: number }) => `総力戦${count}シーズン`,
+  },
 });

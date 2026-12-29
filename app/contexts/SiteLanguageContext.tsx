@@ -1,5 +1,5 @@
 import { createContext, useContext } from "react";
-import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 
 const SiteLanguageContext = createContext<SiteLanguage>(DEFAULT_SITE_LANGUAGE);
 
@@ -17,7 +17,7 @@ export function useSiteLanguage(): SiteLanguage {
 /** A page shown under another language's address although it only exists in Korean. */
 export type UntranslatedPage = {
   /** The language of the address, the navigation and the notice. */
-  addressLanguage: SiteLanguage;
+  addressLanguage: TranslatedLanguage;
   sitePath: string;
 };
 

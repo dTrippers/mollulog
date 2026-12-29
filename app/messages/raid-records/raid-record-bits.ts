@@ -10,4 +10,8 @@ export const messages = defineMessages({
     ongoing: "Ongoing",
     trophies: "Trophies",
   },
+  ja: {
+    ongoing: "開催中",
+    trophies: "トロフィー",
+  },
 });

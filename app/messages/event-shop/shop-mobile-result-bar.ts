@@ -25,4 +25,15 @@ export const messages = defineMessages({
     requiredAp: ({ stages }: { stages: number }) => `Required AP · ${formatNumber(stages)} ${pluralForm("en", stages) === "one" ? `stage` : `stages`}`,
     chooseItems: "Choose items to buy to calculate.",
   },
+  ja: {
+    selectEvent: "イベント選択",
+    event: "イベント",
+    openResult: "計算結果を開く",
+    short: ({ amount, name }: { amount: number; name: string | number }) => `${name}が${formatNumber(amount)}不足`,
+    shortCurrencies: ({ count }: { count: number }) => `財貨${formatNumber(count)}種類が不足`,
+    allEnough: "財貨はすべて足りています",
+    calculating: "計算中...",
+    requiredAp: ({ stages }: { stages: number }) => `必要AP・ステージ${formatNumber(stages)}か所`,
+    chooseItems: "購入する商品を選ぶと計算します",
+  },
 });

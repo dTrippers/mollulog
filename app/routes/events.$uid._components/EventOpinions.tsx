@@ -12,7 +12,7 @@ import { Popover } from "~/components/v2/primitives/Popover";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import type { ContentNameSegments } from "~/domain/english-content-name";
+import type { ContentNameSegments } from "~/domain/content-name";
 import type { UtcIsoString } from "~/lib/date-time";
 import { messages as commentMessages } from "~/messages/comments/comment";
 import { messages } from "~/messages/event-detail/event-opinions";

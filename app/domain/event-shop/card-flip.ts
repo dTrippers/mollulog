@@ -80,8 +80,8 @@ export function cardFlipCardAccessibleName(card: CardFlipCard, language: SiteLan
   const t = cardFlipMessages[language];
   const identity: string[] = [];
   if (card.name) {
-    // The Korean page reads only a Korean name. The English one reads the name as the game data has it.
-    const readable = language === "en" || /[\uAC00-\uD7A3]/u.test(card.name);
+    // The Korean page reads only a Korean name. A translated one reads the name as the game data has it.
+    const readable = language !== "ko" || /[\uAC00-\uD7A3]/u.test(card.name);
     identity.push(readable ? card.name : t.studentNameUnavailable);
   }
   const rarity = card.rarity === 1 || card.rarity === 2 || card.rarity === 3 || card.rarity === 4 ? card.rarity : null;

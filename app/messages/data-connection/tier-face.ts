@@ -10,4 +10,8 @@ export const messages = defineMessages({
     stars: ({ tier }: { tier: string | number }) => `${tier}-star`,
     weapon: ({ level }: { level: string | number }) => `Exclusive Weapon ${level}`,
   },
+  ja: {
+    stars: ({ tier }: { tier: string | number }) => `★${tier}`,
+    weapon: ({ level }: { level: string | number }) => `固有武器${level}`,
+  },
 });

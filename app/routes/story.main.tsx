@@ -14,10 +14,10 @@ import { nowUtcIso, type UtcIsoString } from "~/lib/date-time";
 import type { GameText } from "~/lib/game-text";
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
-import { parseSiteAddress } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { messages as storyMessages } from "~/messages/story/story";
 import type { MainStoryVolume } from "~/models/main-story";
-import { getEnglishNamedKoreanMainStories, getKoreanMainStories } from "~/models/main-story.server";
+import { getTranslatedNamedKoreanMainStories, getKoreanMainStories } from "~/models/main-story.server";
 import { MainStoryReleaseOrder, MainStoryReleaseOrderSkeleton } from "./story._components/MainStoryReleaseOrder";
 import { MainStoryStoryOrder, MainStoryStoryOrderSkeleton } from "./story._components/MainStoryStoryOrder";
 import { StoryEmptyState, StoryListReveal, StoryLoadFailure } from "./story._components/StoryParts";
@@ -33,9 +33,9 @@ export const loader = async ({ context, request }: LoaderFunctionArgs): Promise<
   const { env, ctx } = context.cloudflare;
   const now = nowUtcIso();
   try {
-    const english = parseSiteAddress(new URL(request.url).pathname).language === "en";
-    const mainStories = english
-      ? await getEnglishNamedKoreanMainStories(env, { ctx })
+    const { language } = parseSiteAddress(new URL(request.url).pathname);
+    const mainStories = isTranslatedLanguage(language)
+      ? await getTranslatedNamedKoreanMainStories(env, language, { ctx })
       : await getKoreanMainStories(env, { ctx });
     return { status: "loaded", mainStories, now };
   } catch (error) {

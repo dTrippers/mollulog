@@ -12,4 +12,9 @@ export const messages = defineMessages({
     home: "Go to home",
     reload: "Reload",
   },
+  ja: {
+    unknownError: "不明なエラーが発生しました",
+    home: "トップページへ",
+    reload: "再読み込み",
+  },
 });

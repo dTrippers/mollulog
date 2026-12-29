@@ -1,22 +1,23 @@
 import { graphql } from "~/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, cacheQuery, fetchLazySourceCached } from "~/lib/cache";
-import { toGameText } from "~/lib/game-text";
+import { GAME_TEXT_LANGUAGES, toGameText } from "~/lib/game-text";
 import { getEventMetadata, toRunTypeEnum } from "~/models/event-content";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
-const englishEventShopNamesQuery = graphql(`
-  query EnglishEventShopNames($eventUid: String!, $runType: RunTypeEnum!) {
+const translatedEventShopNamesQuery = graphql(`
+  query TranslatedEventShopNames($eventUid: String!, $runType: RunTypeEnum!, $languages: [Language!]!) {
     eventContent(uid: $eventUid) {
       stages(runType: $runType) {
-        rewards { resource { uid localizedName(languages: [en, ja]) { language value } } }
+        rewards { resource { uid localizedName(languages: $languages) { language value } } }
       }
       shopResources(runType: $runType) {
-        resource { uid localizedName(languages: [en, ja]) { language value } }
-        paymentResource { uid localizedName(languages: [en, ja]) { language value } }
-        purchaseTiers { paymentResource { uid localizedName(languages: [en, ja]) { language value } } }
+        resource { uid localizedName(languages: $languages) { language value } }
+        paymentResource { uid localizedName(languages: $languages) { language value } }
+        purchaseTiers { paymentResource { uid localizedName(languages: $languages) { language value } } }
       }
       bonuses(runType: $runType) {
-        resource { uid localizedName(languages: [en, ja]) { language value } }
+        resource { uid localizedName(languages: $languages) { language value } }
       }
     }
   }
@@ -25,11 +26,11 @@ const englishEventShopNamesQuery = graphql(`
 const FRESH_TTL_SECONDS = 60 * 60;
 
 /**
- * The English names of the resources of one event shop, by resource UID, in Japanese where the game has no English one.
- * A resource with neither is left out.
+ * The names of the resources of one event shop on a translated site, by resource UID, in Japanese where the game has no
+ * text in its language. A resource with neither is left out.
  */
-export async function getEnglishEventShopResourceNames(
-  env: Env,
+export async function getTranslatedEventShopResourceNames(
+  env: Env, language: TranslatedLanguage,
   timelineUid: string,
   ctx?: ExecutionContext,
 ): Promise<Map<string, string>> {
@@ -40,11 +41,12 @@ export async function getEnglishEventShopResourceNames(
 
   const entries = await fetchLazySourceCached(
     env,
-    cacheKey("source", "event-shop-name", 1, cacheQuery({ contentUid, runType })),
+    cacheKey("source", "event-shop-name", 1, cacheQuery({ contentUid, runType, ...(language === "en" ? {} : { language }) })),
     async () => {
-      const { data, error } = await runQuery(englishEventShopNamesQuery, {
+      const { data, error } = await runQuery(translatedEventShopNamesQuery, {
         eventUid: contentUid,
         runType: toRunTypeEnum(runType),
+        languages: GAME_TEXT_LANGUAGES[language],
       });
       if (error || !data) throw error ?? new Error("Failed to fetch event shop names.");
       const content = data.eventContent;
@@ -59,7 +61,7 @@ export async function getEnglishEventShopResourceNames(
         ...content.bonuses.map(({ resource }) => resource),
       ];
       return resources.flatMap((resource): [string, string][] => {
-        const name = toGameText(resource?.localizedName, "en");
+        const name = toGameText(resource?.localizedName, language);
         if (!resource || !name) return [];
         return [[resource.uid, typeof name === "string" ? name : name.value]];
       });

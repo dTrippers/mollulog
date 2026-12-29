@@ -12,4 +12,9 @@ export const messages = defineMessages({
     review: "Review",
     reviewItem: ({ title }: { title: string | number }) => `Review ${title}`,
   },
+  ja: {
+    empty: "確認待ちのデータはありません",
+    review: "確認する",
+    reviewItem: ({ title }: { title: string | number }) => `${title}を確認する`,
+  },
 });

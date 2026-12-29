@@ -21,4 +21,13 @@ export const messages = defineMessages({
     startsToday: "Starts today",
     published: ({ monthDay }: { monthDay: string | number }) => `Out ${monthDay}`,
   },
+  ja: {
+    ongoing: "開催中、",
+    upcoming: "予定、",
+    daysLeft: ({ days }: { days: number }) => `残り${days}日`,
+    hoursLeft: ({ hours }: { hours: number }) => `残り${hours}時間`,
+    startsInDays: ({ days }: { days: number }) => `${days}日後に開始`,
+    startsToday: "今日開始",
+    published: ({ monthDay }: { monthDay: string | number }) => `${monthDay}公開`,
+  },
 });

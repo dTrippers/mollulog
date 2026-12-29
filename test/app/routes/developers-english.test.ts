@@ -18,7 +18,7 @@ import { getApiDocsText } from "~/routes/developers._components/api-docs-text";
 import { formatKeyExpiryRemaining } from "~/routes/developers._components/api-key-expiry";
 
 const HANGUL = /[가-힣]/;
-const english = getApiDocsText("en");
+const translation = getApiDocsText("en");
 const routes: readonly ApiRouteSpec[] = API_ROUTES;
 
 function schemaFields(route: ApiRouteSpec): { field: ApiSchemaField; kind: "body" | "response" }[] {
@@ -34,32 +34,34 @@ function schemaFields(route: ApiRouteSpec): { field: ApiSchemaField; kind: "body
 describe("the API documentation in English", () => {
   it.each(routes)("writes $method $path without Korean", (route) => {
     const texts = [
-      english.routeSummary(route),
-      ...english.routeNotes(route),
-      ...route.parameters.map((parameter) => english.parameterDescription(route, parameter)),
+      translation.routeSummary(route),
+      ...translation.routeNotes(route),
+      ...route.parameters.map((parameter) => translation.parameterDescription(route, parameter)),
     ];
     for (const { field, kind } of schemaFields(route)) {
-      if (field.description) texts.push(english.fieldDescription(field.description));
-      for (const { meaning } of field.values ?? []) if (meaning) texts.push(english.valueMeaning(meaning));
-      if (isApiStudentStateField(field.name)) texts.push(...english.stateFieldNotes(route, field.name, kind));
+      if (field.description) texts.push(translation.fieldDescription(field.description));
+      for (const { meaning } of field.values ?? []) if (meaning) texts.push(translation.valueMeaning(meaning));
+      if (isApiStudentStateField(field.name)) texts.push(...translation.stateFieldNotes(route, field.name, kind));
     }
     for (const text of texts) expect(text).not.toMatch(HANGUL);
   });
 
   it("keeps each route's number of notes and parameters", () => {
     const korean = getApiDocsText("ko");
-    for (const route of routes) expect(english.routeNotes(route)).toHaveLength(korean.routeNotes(route).length);
+    for (const route of routes) expect(translation.routeNotes(route)).toHaveLength(korean.routeNotes(route).length);
   });
 
   it("writes the errors, groups, game values and permissions without Korean", () => {
     const texts = [
-      ...API_ROUTE_GROUPS.map((group) => english.groupTitle(group.id)),
+      ...API_ROUTE_GROUPS.map((group) => translation.groupTitle(group.id)),
       ...(Object.keys(API_PUBLIC_ERRORS) as ApiPublicErrorCode[]).flatMap((code) => [
-        english.errorTitle(code),
-        english.errorDescription(code),
-        ...getApiRouteErrorConditions(code).map(({ condition }) => english.errorCondition(condition)),
+        translation.errorTitle(code),
+        translation.errorDescription(code),
+        ...getApiRouteErrorConditions(code).map(({ condition }) => translation.errorCondition(condition)),
       ]),
-      ...Object.values(API_GAME_VALUES).flatMap((values) => Object.values<string>(values).map(english.valueMeaning)),
+      ...Object.values(API_GAME_VALUES).flatMap((values) =>
+        Object.values<string>(values).map(translation.valueMeaning),
+      ),
       ...API_SCOPES.map((scope) => getApiScopeText("en").names.read(scope)),
       ...API_SCOPE_RESOURCES.flatMap((resource) => Object.values(getApiScopeText("en").resource(resource))),
     ];
@@ -67,10 +69,10 @@ describe("the API documentation in English", () => {
   });
 
   it("leaves no Korean in the guide or in what the caller fills in", () => {
-    expect(JSON.stringify(english)).not.toMatch(HANGUL);
+    expect(JSON.stringify(translation)).not.toMatch(HANGUL);
     const [route] = routes;
-    expect(formatApiCurlCommand("https://api.example/v1", route, english.credential)).toContain(
-      `'${english.connection.authorizationValue}'`,
+    expect(formatApiCurlCommand("https://api.example/v1", route, translation.credential)).toContain(
+      `'${translation.connection.authorizationValue}'`,
     );
     const korean = getApiDocsText("ko");
     expect(formatApiCurlCommand("https://api.example/v1", route, korean.credential)).toContain(

@@ -10,4 +10,8 @@ export const messages = defineMessages({
     attention: "something new",
     account: "something to check in your account",
   },
+  ja: {
+    attention: "新着あり",
+    account: "確認が必要な情報あり",
+  },
 });

@@ -14,4 +14,10 @@ export const messages = defineMessages({
     growth: "Fine at Low Stars",
     love: "Favorite",
   },
+  ja: {
+    performance: "性能が高い",
+    universal: "汎用性が高い",
+    growth: "低レアで十分",
+    love: "推し",
+  },
 });

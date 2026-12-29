@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     documentTitle: "Furniture | MolluLog",
   },
+  ja: {
+    documentTitle: "家具図鑑 | MolluLog",
+  },
 });

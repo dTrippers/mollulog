@@ -28,4 +28,17 @@ export const messages = defineMessages({
     credit: "Credits",
     calculating: "Calculating items...",
   },
+  ja: {
+    failed: "必要素材を計算できませんでした",
+    none: "必要な素材はありません",
+    collapse: "必要素材を閉じる",
+    collapseName: ({ name }: { name: string | number }) => `${name}の必要素材を閉じる`,
+    expandName: ({ name }: { name: string | number }) => `${name}の必要素材を開く`,
+    expandVisible: "開いて必要素材を確認",
+    partial: "（必要数の一部を計算できていません）",
+    activityReport: "レポート",
+    levelExp: "レベル経験値",
+    credit: "クレジット",
+    calculating: "素材を計算中...",
+  },
 });

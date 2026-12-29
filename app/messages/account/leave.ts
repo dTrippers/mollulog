@@ -16,4 +16,11 @@ export const messages = defineMessages({
     submit: "Delete account",
     submitting: "Deleting account...",
   },
+  ja: {
+    title: "退会",
+    back: "プロフィール管理",
+    failed: "退会処理に失敗しました。しばらくしてからもう一度お試しください。",
+    submit: "退会する",
+    submitting: "退会処理中…",
+  },
 });

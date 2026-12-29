@@ -16,4 +16,11 @@ export const messages = defineMessages({
     result: "Result",
     unknownError: "Something went wrong.",
   },
+  ja: {
+    boss: "対象ボス",
+    score: "スコア",
+    scorePlaceholder: "スコアを入力してください",
+    result: "計算結果",
+    unknownError: "不明なエラーが発生しました",
+  },
 });

@@ -12,4 +12,9 @@ export const messages = defineMessages({
     failed: "Couldn't load the analysis.",
     retry: "Try again",
   },
+  ja: {
+    empty: "表示できる記録が足りません",
+    failed: "分析情報を読み込めませんでした",
+    retry: "もう一度試す",
+  },
 });

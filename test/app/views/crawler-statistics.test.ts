@@ -14,6 +14,11 @@ jest.mock("~/lib/ranks/clear-time-distribution", () => ({
   fetchClearTimeDistribution: (params: unknown) => mockFetchDistribution(params),
 }));
 jest.mock("~/lib/ranks/range-stats", () => ({ fetchRangeStats: (params: unknown) => mockFetchRangeStats(params) }));
+const mockFetchRouteCached = jest.fn();
+jest.mock("~/lib/cache", () => ({
+  ...jest.requireActual<typeof import("~/lib/cache")>("~/lib/cache"),
+  fetchRouteCached: (...args: unknown[]) => mockFetchRouteCached(...args),
+}));
 jest.mock("~/lib/observability.server", () => ({ getLogger: () => ({ error: mockLogError }) }));
 
 import { loadCrawlerRaidStatistics, loadCrawlerStudentStatistics } from "~/views/crawler-statistics";
@@ -45,6 +50,7 @@ function season(seasonIndex: number, jpSeasonIndex: number, startAt: string, pri
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockFetchRouteCached.mockImplementation((_env, _ctx, _key, load) => (load as () => Promise<unknown>)());
   const current = season(91, 94, "2026-12-01T02:00:00.000Z", ["light", "special"]);
   const previous = season(80, 83, "2026-03-01T02:00:00.000Z", ["special"]);
   mockLoadRaidSeasonPage.mockResolvedValue({ currentRaid: current, allRaids: [current, previous] });
@@ -81,6 +87,40 @@ describe("crawler statistics", () => {
   it("reads the defense type in the address and its previous season", async () => {
     const statistics = await loadCrawlerRaidStatistics(options(GOOGLEBOT, "?defenseType=special"), "total-assault", 91);
     expect(statistics).toMatchObject({ defenseType: "special", seasonStats: "season 94", previousStats: "season 83" });
+  });
+
+  it("does not ask the ranks API for a raid type it does not have", async () => {
+    expect(await loadCrawlerRaidStatistics(options(GOOGLEBOT), "unlimit", 30)).toBeNull();
+    expect(mockLoadRaidSeasonPage).not.toHaveBeenCalled();
+    expect(mockFetchOverview).not.toHaveBeenCalled();
+    expect(mockLogError).not.toHaveBeenCalled();
+  });
+
+  it("caches each statistic under its own season and defense type, and an empty one only for a short time", async () => {
+    type CacheOptions = { freshTtl: (value: unknown) => number; maxStaleTtl: (value: unknown) => number };
+    await loadCrawlerStudentStatistics(options(GOOGLEBOT), "10135");
+    await loadCrawlerRaidStatistics(options(GOOGLEBOT, "?defenseType=special"), "total-assault", 91);
+    const key = (read: string, season: number) =>
+      `route::crawler-statistics::v1::defenseType=special::raidType=total_assault::read=${read}::season=${season}`;
+    expect(mockFetchRouteCached.mock.calls.map((call) => call[2])).toEqual([
+      "route::crawler-statistics::v1::read=student::studentUid=10135",
+      key("overview", 94),
+      key("distribution", 94),
+      key("season", 94),
+      key("season", 83),
+    ]);
+
+    const samples = [
+      [[], ["student statistics"]],
+      [{ clearLevels: {} }, { clearLevels: { torment: "1" } }],
+      [{ totalCount: 0 }, { totalCount: 1 }],
+      [{ sampleSize: 0 }, { sampleSize: 1 }],
+    ];
+    samples.forEach(([empty, present], index) => {
+      const { freshTtl, maxStaleTtl } = mockFetchRouteCached.mock.calls[index][5] as CacheOptions;
+      expect([freshTtl(empty), maxStaleTtl(empty)]).toEqual([600, 600]);
+      expect([freshTtl(present), maxStaleTtl(present)]).toEqual([86_400, 604_800]);
+    });
   });
 
   it("logs a failed read and keeps the page and the other statistics", async () => {

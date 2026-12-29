@@ -29,7 +29,7 @@ export function FilterChoiceRow<T extends string>({
   className?: string;
 }) {
   const titleId = useId();
-  const defaultLabel = useSiteLanguage() === "ko" ? "선택" : "Options";
+  const defaultLabel = { ko: "선택", en: "Options", ja: "選択" }[useSiteLanguage()];
   return (
     <div className={cn("flex min-w-0 flex-col gap-1.5 sm:gap-1", className)}>
       {title ? (

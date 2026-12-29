@@ -3,11 +3,12 @@ import { toUtcIso } from "~/lib/date-time";
 import type { GameText } from "~/lib/game-text";
 import {
   type BaqlMainStoryVolume,
-  getEnglishMainStories,
+  getTranslatedMainStories,
   getMainStories,
   type MainStoryVolume,
 } from "~/models/main-story";
 import { getMainStoryScheduleRows } from "~/models/timeline-content.server";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
 /**
  * BAQL's main stories, each part with its Korean-server release date (`koreanMainStoryPartRelease` of
@@ -21,11 +22,11 @@ export async function getKoreanMainStories(
 }
 
 /** The same stories and dates, with the names of the English page. */
-export async function getEnglishNamedKoreanMainStories(
-  env: Env,
+export async function getTranslatedNamedKoreanMainStories(
+  env: Env, language: TranslatedLanguage,
   { ctx }: { ctx?: ExecutionContext } = {},
 ): Promise<MainStoryVolume<GameText | null>[]> {
-  return withKoreanReleases(env, getEnglishMainStories(env), ctx);
+  return withKoreanReleases(env, getTranslatedMainStories(env, language), ctx);
 }
 
 async function withKoreanReleases<Name extends GameText | null>(

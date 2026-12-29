@@ -20,4 +20,13 @@ export const messages = defineMessages({
     "treasure-hunt": "Treasure Hunt",
     "road-puzzle": "Railroad Puzzle",
   },
+  ja: {
+    shop: "ショップ計算機",
+    simulator: "募集シミュレーション",
+    "card-flip": "カードショップ",
+    "card-game": "カードゲーム",
+    janken: "天下一蟹・武術大会",
+    "treasure-hunt": "宝探し",
+    "road-puzzle": "鉄道パズル",
+  },
 });

@@ -183,7 +183,7 @@ describe("navigation search", () => {
         { type: "student", name: null, uid: "3", to: "/students/3" },
         {
           type: "event",
-          name: { value: "여름 하늘", language: "ko" },
+          name: "여름 하늘",
           uid: "e",
           to: "/events/e",
           contentType: "event",

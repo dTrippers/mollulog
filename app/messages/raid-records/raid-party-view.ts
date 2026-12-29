@@ -10,4 +10,8 @@ export const messages = defineMessages({
     unknownStudent: "Unknown student",
     assist: "Assist",
   },
+  ja: {
+    unknownStudent: "不明な生徒",
+    assist: "助っ人",
+  },
 });

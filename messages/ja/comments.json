@@ -1,0 +1,81 @@
+{
+  "comment": {
+    "justNow": "たった今",
+    "minutesAgo": "{minutes}分前",
+    "hoursAgo": "{hours}時間前",
+    "daysAgo": "{days}日前",
+    "entries": {
+      "opinion": {
+        "confirmDelete": "意見を削除しますか？",
+        "edit": "意見を編集",
+        "editPlaceholder": "意見を編集してください",
+        "delete": "意見を削除",
+        "menu": "意見のメニュー"
+      },
+      "comment": {
+        "confirmDelete": "コメントを削除しますか？",
+        "edit": "コメントを編集",
+        "editPlaceholder": "コメントを編集してください",
+        "delete": "コメントを削除",
+        "menu": "コメントのメニュー"
+      }
+    },
+    "save": "保存",
+    "editReply": "返信を編集",
+    "editReplyPlaceholder": "返信を編集してください",
+    "writeReply": "返信を書く",
+    "replyPlaceholder": "返信を入力",
+    "postReply": "返信を投稿",
+    "unpin": "固定解除",
+    "pin": "固定",
+    "edit": "編集",
+    "delete": "削除",
+    "cancelEdit": "編集をキャンセル",
+    "cancelReply": "返信をキャンセル",
+    "reply": "返信する",
+    "pinEntry": "意見を固定",
+    "profile": "@{username}のプロフィール",
+    "me": "自分",
+    "onlyMe": "自分のみ",
+    "everyone": "全体公開",
+    "makePublic": "全体公開にする",
+    "makePrivate": "非公開（自分のみ）にする",
+    "visibility": "公開範囲：{value}",
+    "pinned": "固定済み",
+    "livestreamTitle": "公式生放送の感想・意見",
+    "eventTitle": "イベントの感想・意見",
+    "signInToWrite": "ログインすると意見を投稿できます",
+    "signIn": "ログイン",
+    "writeOpinion": "意見を書く",
+    "opinionPlaceholder": "意見・感想を入力",
+    "shortcutHint": "Enterで投稿、Shift+Enterで改行",
+    "post": "投稿",
+    "opinionSuffix": "意見{total}件",
+    "loading": "意見を読み込み中",
+    "loadFailed": "意見を読み込めませんでした。",
+    "retry": "もう一度試す",
+    "nothingToShow": "表示できる意見はありません。",
+    "nothingWritten": "投稿された意見はありません。",
+    "tutorialMessage": "募集結果の投稿は非表示にできます",
+    "tutorialAction": "設定を見る",
+    "tutorialClose": "募集結果の投稿を隠す機能の案内を閉じる",
+    "hideResults": "募集結果を隠す",
+    "hideResultsDescription": "募集結果に関する意見を非表示にします。",
+    "saving": "保存中...",
+    "saved": "設定を保存しました。",
+    "saveFailed": "設定を保存できませんでした。"
+  },
+  "opinionErrors": {
+    "signinRequired": "ログインが必要です。",
+    "badRequest": "不正なリクエストです。",
+    "invalidValue": "設定値が正しくありません。",
+    "saveFailed": "設定を保存できませんでした。"
+  },
+  "opinionInlineList": {
+    "loadFailed": "意見を読み込めませんでした",
+    "noOpinions": "まだ意見はありません。最初の意見を投稿しましょう。",
+    "earlier": "{total, plural, other {以前の意見をあと{count}件表示}}",
+    "moreReplies": "{total, plural, other {返信をあと{count}件表示}}",
+    "showMore": "もっと見る"
+  }
+}

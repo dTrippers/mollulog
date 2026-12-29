@@ -30,4 +30,18 @@ export const messages = defineMessages({
     videosFailed: "Couldn't load raid videos.",
     noVideos: "No raid videos with team details yet.",
   },
+  ja: {
+    clearTitle: "プラチナクリア難易度",
+    currentSeason: "開催中のシーズン",
+    nextSeason: "次のシーズン",
+    seasonPages: "シーズンのページ",
+    stats: "統計",
+    teams: "編成",
+    videos: "動画",
+    guides: "攻略",
+    strategyVideos: "攻略動画",
+    viewAll: "すべて見る",
+    videosFailed: "攻略動画を読み込めませんでした",
+    noVideos: "編成情報のある攻略動画がありません",
+  },
 });

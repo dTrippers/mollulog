@@ -16,4 +16,11 @@ export const messages = defineMessages({
     firstClear: "Story / First-Clear Rewards",
     quests: "Quests",
   },
+  ja: {
+    minigame: "ミニゲーム",
+    shopPurchases: "ショップ購入",
+    owned: "所持分",
+    firstClear: "ストーリー・初回報酬",
+    quests: "クエスト",
+  },
 });

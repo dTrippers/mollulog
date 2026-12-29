@@ -16,4 +16,11 @@ export const messages = defineMessages({
     cancelled: "Discord sign-in was canceled. Please try again.",
     failed: "Couldn't connect your Discord account. Please try again.",
   },
+  ja: {
+    linked: "Discordログインアカウントを連携しました。",
+    identityInUse: "このDiscordアカウントは、すでに別の先生のアカウントに連携されています。",
+    signinRequired: "ログインしてからもう一度お試しください。",
+    cancelled: "Discordログインをキャンセルしました。もう一度お試しください。",
+    failed: "Discordアカウントの連携に失敗しました。もう一度お試しください。",
+  },
 });

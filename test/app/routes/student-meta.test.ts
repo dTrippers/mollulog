@@ -10,7 +10,7 @@ const student = { uid: "10131", name: "미카(수영복)", familyName: "미소�
 describe("student page titles", () => {
   it("starts with the student and names the site last", () => {
     const tags = studentMeta({
-      data: { student, english: null },
+      data: { student, translation: null },
       location: { pathname: "/students/10131" },
       matches: [],
     } as unknown as Parameters<typeof studentMeta>[0]);

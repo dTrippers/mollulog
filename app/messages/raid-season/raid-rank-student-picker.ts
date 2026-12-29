@@ -16,4 +16,11 @@ export const messages = defineMessages({
     unknownStudent: "Unknown student",
     all: "All",
   },
+  ja: {
+    placeholder: "生徒名",
+    add: ({ name }: { name: string | number }) => `${name}を追加`,
+    remove: ({ name }: { name: string | number }) => `${name}を削除`,
+    unknownStudent: "不明な生徒",
+    all: "すべて",
+  },
 });

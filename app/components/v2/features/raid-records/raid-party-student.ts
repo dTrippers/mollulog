@@ -1,7 +1,7 @@
 import type { RaidRecordSnapshotField } from "~/domain/raid-record";
 import type { GameTextLanguage } from "~/lib/game-text";
 import type { SiteLanguage } from "~/lib/site-language";
-import { splitVisibleStudentName } from "../students/split-student-name";
+import { splitVisibleStudentName, joinStudentName } from "../students/split-student-name";
 
 export type RaidPartyStudent = {
   uid: string;
@@ -16,11 +16,10 @@ export type RaidPartyStudent = {
   exSkillMaxLevel?: number | null;
 };
 
-// "시로코*테러" reads as "시로코(테러)", as the other v2 pickers show it. English has a space before the bracket.
+// "시로코*테러" reads as "시로코(테러)", as the other v2 pickers show it.
 export function formatRaidStudentName(rawName: string, language: SiteLanguage = "ko"): string {
   const { name, variant } = splitVisibleStudentName(rawName);
-  if (!variant) return name;
-  return language === "ko" ? `${name}(${variant})` : `${name} (${variant})`;
+  return joinStudentName(name, variant, language);
 }
 
 // A value the student cannot have: an equipment slot they lack, or a weapon or ability release below ★6.

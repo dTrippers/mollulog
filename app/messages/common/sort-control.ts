@@ -26,4 +26,16 @@ export const messages = defineMessages({
       after: " Level",
     },
   },
+  ja: {
+    direction: ({ label }: { label: string | number }) => `並び順：${label}`,
+    sort: ({ title }: { title: string | number }) => `並び替え：${title}`,
+    chooseSort: "並び替えの基準を選択",
+    myRecords: "自分の記録",
+    signIn: "ログイン後に利用可能",
+    signInDescription: "ログイン後に利用可能：ログインして自分の記録で並び替え・絞り込み",
+    myTier: {
+      before: "自分の",
+      after: "ランク",
+    },
+  },
 });

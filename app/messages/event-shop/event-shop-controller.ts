@@ -22,4 +22,14 @@ export const messages = defineMessages({
     viewOverview: "View overview",
     report: "Report an error",
   },
+  ja: {
+    loading: "ショップ計画を読み込み中",
+    loadFailed: "ショップ情報を読み込めませんでした",
+    planKept: "計画は保存されたままです",
+    retry: "もう一度試す",
+    ended: "終了したイベントです",
+    noData: "ショップ情報はまだありません",
+    viewOverview: "概要を見る",
+    report: "誤りを報告",
+  },
 });

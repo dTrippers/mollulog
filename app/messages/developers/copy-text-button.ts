@@ -18,4 +18,12 @@ export const messages = defineMessages({
     named: ({ context, label }: { context: string | number; label: string | number }) => `${label} ${context}`,
     namedCopied: ({ context }: { context: string | number }) => `${context} copied`,
   },
+  ja: {
+    copy: "コピー",
+    copiedText: "コピー済み",
+    copiedStatus: "コピーしました",
+    failed: "コピーできませんでした。テキストを直接選択してコピーしてください。",
+    named: ({ context, label }: { context: string | number; label: string | number }) => `${context}を${label}`,
+    namedCopied: ({ context }: { context: string | number }) => `${context}をコピーしました`,
+  },
 });

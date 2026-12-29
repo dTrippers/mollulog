@@ -46,4 +46,26 @@ export const messages = defineMessages({
       shortTitle: "Pyroxenes Needed",
     },
   },
+  ja: {
+    types: {
+      title: "募集にはどんな種類がありますか？",
+      shortTitle: "募集の種類",
+    },
+    rate: {
+      title: "ピックアップ生徒はどのくらいの確率で出ますか？",
+      shortTitle: "ピックアップ確率",
+    },
+    "stack-mileage": {
+      title: "呼び出しチャージと募集回数特典はどう違いますか？",
+      shortTitle: "チャージと回数特典",
+    },
+    "carry-over": {
+      title: "貯めたチャージは、次にどの募集で使えますか？",
+      shortTitle: "チャージの引き継ぎ",
+    },
+    cost: {
+      title: "ピックアップ生徒を募集するには、青輝石がいくつ必要ですか？",
+      shortTitle: "必要な青輝石",
+    },
+  },
 });

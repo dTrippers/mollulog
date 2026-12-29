@@ -10,4 +10,8 @@ export const messages = defineMessages({
     heading: "Delete your account?",
     description: "Once you delete your account, you can't access any of your data, and it can't be recovered. Do you want to continue?",
   },
+  ja: {
+    heading: "退会手続きを進めますか？",
+    description: "退会するとすべてのデータにアクセスできなくなり、復元もできません。本当に進めますか？",
+  },
 });

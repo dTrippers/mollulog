@@ -1,14 +1,14 @@
 import type { ApiAuditHistoryFilter } from "~/domain/api-audit-history";
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
 import type { GameText } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
-import type { SiteLanguage } from "~/lib/site-language";
-import { getEnglishFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
-import { getEnglishItemCatalogNames, getItemCatalogResources } from "~/models/item-catalog";
+import { isTranslatedLanguage, type SiteLanguage } from "~/lib/site-language";
+import { getTranslatedFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getTranslatedItemCatalogNames, getItemCatalogResources } from "~/models/item-catalog";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { getApiAuditHistory, getPersonalApiKeys } from "~/models/mollulog-api";
 import { getAllStudents } from "~/models/student";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
 import type { ApiScope } from "~/domain/mollulog-api-spec";
 
 export async function getDataHistoryView(
@@ -43,33 +43,33 @@ export async function getDataHistoryView(
     ? await getFurnitureCatalogSource(env)
     : null;
 
-  // The English names replace the Korean ones by uid. A source that fails names none of its own rows, and only those.
+  // The translated names replace the Korean ones by uid. A source that fails names none of its own rows, and only those.
   let namesFailed = false;
-  const readEnglish = async <T>(read: () => Promise<T>): Promise<T | null> => {
+  const readTranslated = async <T>(read: () => Promise<T>): Promise<T | null> => {
     try {
       return await read();
     } catch (error) {
       namesFailed = true;
-      if (ctx) getLogger(env, ctx, { route: "data-history" }).error("english history names unavailable", error);
+      if (ctx) getLogger(env, ctx, { route: "data-history" }).error("translated history names unavailable", error);
       return null;
     }
   };
-  const english =
-    language === "en"
+  const translation =
+    isTranslatedLanguage(language)
       ? await Promise.all([
-          readEnglish(() => getEnglishStudentNamesByUid(env)),
-          readEnglish(() => getEnglishItemCatalogNames(env)),
-          furnitureCatalog ? readEnglish(() => getEnglishFurnitureCatalogSource(env)) : null,
+          readTranslated(() => getTranslatedStudentNamesByUid(env, language)),
+          readTranslated(() => getTranslatedItemCatalogNames(env, language)),
+          furnitureCatalog ? readTranslated(() => getTranslatedFurnitureCatalogSource(env, language)) : null,
         ])
       : null;
-  const englishFurnitureByUid = new Map(english?.[2]?.furnitures.map(({ uid, name }) => [uid, name]));
+  const translatedFurnitureByUid = new Map(translation?.[2]?.furnitures.map(({ uid, name }) => [uid, name]));
 
   const studentName = (uid: string, name: string): GameText =>
-    english ? (english[0]?.get(uid) ?? NAME_UNAVAILABLE) : name;
+    translation ? (translation[0]?.get(uid) ?? NAME_UNAVAILABLE[language]) : name;
   const itemName = (type: string, uid: string, name: string): GameText =>
-    english ? (english[1]?.[`${type}:${uid}`]?.name ?? NAME_UNAVAILABLE) : name;
+    translation ? (translation[1]?.[`${type}:${uid}`]?.name ?? NAME_UNAVAILABLE[language]) : name;
   const furnitureName = (uid: string, name: string): GameText =>
-    english ? (englishFurnitureByUid.get(uid) ?? NAME_UNAVAILABLE) : name;
+    translation ? (translatedFurnitureByUid.get(uid) ?? NAME_UNAVAILABLE[language]) : name;
 
   return {
     events: history.events,

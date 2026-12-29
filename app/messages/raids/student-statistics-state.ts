@@ -14,4 +14,10 @@ export const messages = defineMessages({
     failed: "Couldn't load the stats.",
     retry: "Try again",
   },
+  ja: {
+    loading: "読み込み中",
+    empty: "総力戦・大決戦の編成情報がありません",
+    failed: "統計を読み込めませんでした",
+    retry: "もう一度試す",
+  },
 });

@@ -757,44 +757,10 @@ export async function withStudentStateProjection<T>(
   const context = { mode, requestMode } satisfies StudentStateWriteContext;
   if (uniqueStudentUids.length === 0) return operation(db, context);
 
-  if (mode === "nullable") {
-    const before = await readCanonicalStudentStates(db, userId, uniqueStudentUids);
-    const result = await operation(db, context);
-    const after = await readCanonicalStudentStates(db, userId, uniqueStudentUids);
-    for (const studentUid of uniqueStudentUids) {
-      const prior = before.get(studentUid) ?? { state: null, target: null };
-      const next = after.get(studentUid) ?? { state: null, target: null };
-      if (
-        equalValue(canonicalAuditSnapshot(prior.state, prior.target), canonicalAuditSnapshot(next.state, next.target))
-      ) {
-        continue;
-      }
-      await db.insert(pgStudentStateAuditsTable).values({
-        userId,
-        studentUid,
-        actorUserId: userId,
-        apiKeyUid: apiActor?.apiKeyUid ?? null,
-        apiKeyName: apiActor?.apiKeyName ?? null,
-        oauthApplicationUid: apiActor?.oauthApplicationUid ?? null,
-        oauthApplicationName: apiActor?.oauthApplicationName ?? null,
-        source,
-        sourceRef,
-        beforeState: canonicalAuditSnapshot(prior.state, prior.target),
-        afterState: canonicalAuditSnapshot(next.state, next.target),
-      });
-    }
-    return result;
-  }
-
-  const before = await readLegacyStudentStates(db, userId, uniqueStudentUids);
-  const result = await operation(db, context);
-  const after = await readLegacyStudentStates(db, userId, uniqueStudentUids);
-  await writeProjectionRows(db, userId, after, before);
-  for (const studentUid of uniqueStudentUids) {
-    const prior = before.get(studentUid) ?? { recruited: null, growth: null, relationship: null };
-    const next = after.get(studentUid) ?? { recruited: null, growth: null, relationship: null };
-    if (equalValue(auditSnapshot(prior), auditSnapshot(next))) continue;
-    await db.insert(pgStudentStateAuditsTable).values({
+  const audits: (typeof pgStudentStateAuditsTable.$inferInsert)[] = [];
+  function recordChange(studentUid: string, beforeState: Record<string, unknown>, afterState: Record<string, unknown>) {
+    if (equalValue(beforeState, afterState)) return;
+    audits.push({
       userId,
       studentUid,
       actorUserId: userId,
@@ -804,9 +770,38 @@ export async function withStudentStateProjection<T>(
       oauthApplicationName: apiActor?.oauthApplicationName ?? null,
       source,
       sourceRef,
-      beforeState: auditSnapshot(prior),
-      afterState: auditSnapshot(next),
+      beforeState,
+      afterState,
     });
+  }
+
+  let result: T;
+  if (mode === "nullable") {
+    const before = await readCanonicalStudentStates(db, userId, uniqueStudentUids);
+    result = await operation(db, context);
+    const after = await readCanonicalStudentStates(db, userId, uniqueStudentUids);
+    for (const studentUid of uniqueStudentUids) {
+      const prior = before.get(studentUid) ?? { state: null, target: null };
+      const next = after.get(studentUid) ?? { state: null, target: null };
+      recordChange(
+        studentUid,
+        canonicalAuditSnapshot(prior.state, prior.target),
+        canonicalAuditSnapshot(next.state, next.target),
+      );
+    }
+  } else {
+    const before = await readLegacyStudentStates(db, userId, uniqueStudentUids);
+    result = await operation(db, context);
+    const after = await readLegacyStudentStates(db, userId, uniqueStudentUids);
+    await writeProjectionRows(db, userId, after, before);
+    for (const studentUid of uniqueStudentUids) {
+      const prior = before.get(studentUid) ?? { recruited: null, growth: null, relationship: null };
+      const next = after.get(studentUid) ?? { recruited: null, growth: null, relationship: null };
+      recordChange(studentUid, auditSnapshot(prior), auditSnapshot(next));
+    }
+  }
+  for (let offset = 0; offset < audits.length; offset += QUERY_CHUNK_SIZE) {
+    await db.insert(pgStudentStateAuditsTable).values(audits.slice(offset, offset + QUERY_CHUNK_SIZE));
   }
   return result;
 }

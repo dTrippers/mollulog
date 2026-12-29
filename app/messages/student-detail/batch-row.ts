@@ -12,4 +12,9 @@ export const messages = defineMessages({
     invalidValue: "The value to save isn't valid.",
     bondRequired: "Relationship Rank can't be empty.",
   },
+  ja: {
+    notRecruited: "所持生徒ではないため、保存できませんでした。",
+    invalidValue: "保存する値が正しくありません。",
+    bondRequired: "絆ランクは空欄にできません。",
+  },
 });

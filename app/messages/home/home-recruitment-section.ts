@@ -16,4 +16,11 @@ export const messages = defineMessages({
     none: "No students are being recruited right now",
     next: ({ date }: { date: string | number }) => `Next recruitment · Starts ${date}`,
   },
+  ja: {
+    recruitment: "生徒募集",
+    failed: "日程を読み込めませんでした",
+    viewerFailed: "お気に入り生徒と募集記録を読み込めませんでした",
+    none: "募集中の生徒はいません",
+    next: ({ date }: { date: string | number }) => `次の募集・${date}開始`,
+  },
 });

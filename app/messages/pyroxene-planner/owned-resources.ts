@@ -18,4 +18,12 @@ export const messages = defineMessages({
     received: "Rewards Already Received",
     paid: ({ date }: { date: string | number }) => `Paid ${date}`,
   },
+  ja: {
+    edit: "編集",
+    enteredAt: ({ date }: { date: string | number }) => `${date}に入力`,
+    notEntered: "まだ入力していません",
+    cancel: "キャンセル",
+    received: "受取済みの報酬",
+    paid: ({ date }: { date: string | number }) => `${date}に支給`,
+  },
 });

@@ -12,7 +12,7 @@ import { raidTypeToParam } from "~/domain/raid";
 import type { UtcIsoString } from "~/lib/date-time";
 import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import { type NavNowCardClickTarget, trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import type { SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { messages } from "~/messages/layout/navigation-now-card";
@@ -103,9 +103,9 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
   const language = useSiteLanguage();
   const { haloMode } = useHaloMode();
   const hasImage = Boolean(event.imageUrl);
-  const english = language === "en" ? event.englishName : undefined;
-  const { title, subtitle } = splitEventName(english ? gameTextValue(english) : event.name);
-  const lineLang = (line: string) => (english ? gameTextLang(english) : nameLang(line, language));
+  const translation = isTranslatedLanguage(language) ? event.translatedName : undefined;
+  const { title, subtitle } = splitEventName(translation ? gameTextValue(translation) : event.name);
+  const lineLang = (line: string) => (translation ? gameTextLang(translation) : nameLang(line, language));
   return (
     <article aria-label={messages[language].event} className="flex flex-col">
       <Link
@@ -163,8 +163,8 @@ function ExpandedEvent({ event, now, timeZone }: { event: NavigationNowEvent; no
 
 function ExpandedRaid({ raid, now, timeZone }: { raid: NavigationNowRaid; now: UtcIsoString; timeZone: string }) {
   const language = useSiteLanguage();
-  const english = language === "en" ? raid.englishBossName : undefined;
-  const bossName = english ? gameTextValue(english) : raid.bossName;
+  const translation = isTranslatedLanguage(language) ? raid.translatedBossName : undefined;
+  const bossName = translation ? gameTextValue(translation) : raid.bossName;
   return (
     <article aria-label={messages[language].raid} className="flex flex-col">
       <Link
@@ -180,7 +180,7 @@ function ExpandedRaid({ raid, now, timeZone }: { raid: NavigationNowRaid; now: U
           </span>
           {bossName === null ? null : (
             <span
-              lang={english ? gameTextLang(english) : nameLang(bossName, language)}
+              lang={translation ? gameTextLang(translation) : nameLang(bossName, language)}
               className="truncate text-[13.5px] leading-[18px] font-bold text-v2-fg"
             >
               {bossName}

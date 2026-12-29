@@ -15,4 +15,10 @@ export const messages = defineMessages({
     daysAgo: ({ days }: { days: number }) => `${days} ${pluralForm("en", days) === "one" ? `day` : `days`} ago`,
     add: "Add passkey",
   },
+  ja: {
+    addFailed: "パスキーの追加中にエラーが発生しました。",
+    today: "今日",
+    daysAgo: ({ days }: { days: number }) => `${days}日前`,
+    add: "パスキーを追加",
+  },
 });

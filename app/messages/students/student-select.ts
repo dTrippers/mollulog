@@ -16,4 +16,11 @@ export const messages = defineMessages({
     list: "Students",
     noResults: "No results.",
   },
+  ja: {
+    searchPlaceholder: "生徒名で検索",
+    dialog: "生徒を選択",
+    search: "生徒名を検索",
+    list: "生徒",
+    noResults: "検索結果がありません",
+  },
 });

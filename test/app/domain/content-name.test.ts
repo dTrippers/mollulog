@@ -1,14 +1,15 @@
 import { describe, expect, it } from "@jest/globals";
 import {
-  composeEnglishContentName,
+  type ContentNameRow,
+  type ContentNameSources,
+  composeContentName,
   contentNameText,
-  type EnglishContentNameRow,
-  type EnglishContentNameSources,
-} from "~/domain/english-content-name";
+} from "~/domain/content-name";
 import { getHomeEntryPoints, getHomeRecruitmentKindLabel } from "~/domain/home-portal";
 import type { GameText } from "~/lib/game-text";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
-const sources: EnglishContentNameSources = {
+const sources: ContentNameSources = {
   events: new Map<string, GameText | null>([
     ["1", "Named Event"],
     ["2", { value: "日本の名前", language: "ja" }],
@@ -29,8 +30,8 @@ const sources: EnglishContentNameSources = {
   raidScheduleBosses: new Map([["schedule", "boss"]]),
 };
 
-const name = (row: Partial<EnglishContentNameRow> & { contentType: string }) =>
-  composeEnglishContentName({ contentUid: null, nameI18n: { ko: "한국어 이름" }, ...row }, sources);
+const name = (row: Partial<ContentNameRow> & { contentType: string }, language: TranslatedLanguage = "en") =>
+  composeContentName({ contentUid: null, nameI18n: { ko: "한국어 이름" }, ...row }, sources, language);
 
 describe("a content title on the English site", () => {
   it("takes the title an operator wrote in English first", () => {
@@ -68,6 +69,35 @@ describe("a content title on the English site", () => {
       contentNameText(name({ contentType: "joint_firing_drill", contentUid: "d", nameI18n: { ko: "55차: 사격시험" } })),
     ).toBe("#55: Shooting Drill");
     expect(contentNameText(name({ contentType: "joint_firing_drill", contentUid: "e" }))).toBe("#56: Defense Drill");
+  });
+});
+
+describe("a content title on the Japanese site", () => {
+  it("leaves out the title an operator wrote in English", () => {
+    expect(name({ contentType: "event", contentUid: "1", nameI18n: { ko: "이름", en: "Written" } }, "ja")).toEqual([
+      "Named Event",
+    ]);
+  });
+
+  it("takes the Japanese title an operator wrote when the game data has none", () => {
+    expect(name({ contentType: "event", contentUid: "3", nameI18n: { ko: "이름", ja: "名前" } }, "ja")).toEqual([
+      "名前",
+    ]);
+    expect(name({ contentType: "event", contentUid: "3" }, "ja")).toEqual(["名称不明"]);
+  });
+
+  it("keeps a row an operator typed as written, marked as Korean", () => {
+    expect(name({ contentType: "live" }, "ja")).toEqual([{ value: "한국어 이름", language: "ko" }]);
+  });
+
+  it("names campaigns and drills from their data", () => {
+    expect(contentNameText(name({ contentType: "campaign", contentUid: "c" }, "ja"))).not.toMatch(/[가-힣A-Za-z]/);
+    expect(contentNameText(name({ contentType: "joint_firing_drill", contentUid: "e" }, "ja"))).toBe("第56回 防御演習");
+    expect(
+      contentNameText(
+        name({ contentType: "joint_firing_drill", contentUid: "d", nameI18n: { ko: "55차: 사격시험" } }, "ja"),
+      ),
+    ).toBe("第55回 射撃演習");
   });
 });
 

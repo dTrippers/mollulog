@@ -20,4 +20,13 @@ export const messages = defineMessages({
     recordTitle: "Record not found",
     recordDescription: "It may have been deleted, or the address may be wrong.",
   },
+  ja: {
+    list: "総力戦・大決戦の記録",
+    privateTitle: "非公開のプロフィールです",
+    privateDescription: "このプロフィールの情報と作成したコンテンツは、本人のみ閲覧できます。",
+    senseiTitle: "先生が見つかりません",
+    senseiDescription: "URLの@IDをもう一度確認してください。",
+    recordTitle: "記録が見つかりません",
+    recordDescription: "削除されたか、URLが間違っている可能性があります。",
+  },
 });

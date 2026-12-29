@@ -14,4 +14,10 @@ export const messages = defineMessages({
     history: "Usage History (JP Server)",
     details: "Details",
   },
+  ja: {
+    reviewSummary: "生徒の評価まとめ",
+    allReviews: "すべての評価を見る",
+    history: "歴代の編成統計（日本版）",
+    details: "詳しい統計を見る",
+  },
 });

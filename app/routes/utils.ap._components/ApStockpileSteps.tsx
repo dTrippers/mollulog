@@ -102,7 +102,10 @@ export default function ApStockpileSteps({
       {calculation.overlapEventName ? (
         <p className="text-xs text-muted-foreground">
           {t.afterPrevious}
-          {language === "en" ? " " : ""}(<ForeignText>{calculation.overlapEventName}</ForeignText>)
+          {language === "en" ? " " : ""}
+          {language === "ja" ? "（" : "("}
+          <ForeignText>{calculation.overlapEventName}</ForeignText>
+          {language === "ja" ? "）" : ")"}
           {calculation.stockpileStartsAt ? t.startsAfter : t.endsAfter}
         </p>
       ) : null}

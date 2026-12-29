@@ -16,4 +16,11 @@ export const messages = defineMessages({
       copy_failed: "Couldn't copy the link",
     },
   },
+  ja: {
+    share: "共有する",
+    copyResult: {
+      copied: "リンクをコピーしました",
+      copy_failed: "リンクをコピーできませんでした",
+    },
+  },
 });

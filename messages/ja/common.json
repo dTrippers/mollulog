@@ -1,0 +1,92 @@
+{
+  "bottomSheet": {
+    "close": "ボトムシートを閉じる"
+  },
+  "numberInput": {
+    "setMin": "最小値に設定",
+    "min": "最小",
+    "decrease": "減らす",
+    "increase": "増やす",
+    "setMax": "最大値に設定",
+    "max": "最大"
+  },
+  "resourceCard": {
+    "imageAlt": "アイテム画像",
+    "noImage": "画像なし",
+    "noImageOf": "{name}の画像なし",
+    "noItemImage": "アイテム画像なし",
+    "favoriteLevel": "好み度{level}"
+  },
+  "title": {
+    "back": "上の階層へ戻る"
+  },
+  "studentSelectForm": {
+    "search": "検索して探す...",
+    "selected": "選択中",
+    "noResults": "検索結果がありません"
+  },
+  "likeFailure": {
+    "likeFailed": "いいねを反映できませんでした。"
+  },
+  "sheet": {
+    "close": "閉じる"
+  },
+  "searchInput": {
+    "label": "名前で検索",
+    "placeholder": "生徒名",
+    "clear": "検索語を消去"
+  },
+  "dialog": {
+    "close": "閉じる"
+  },
+  "temporaryUnavailable": {
+    "title": "一時的にページを読み込めません",
+    "description": "しばらくしてからもう一度お試しください。"
+  },
+  "v2NumberInput": {
+    "quantity": "数量",
+    "minimum": "最小",
+    "maximum": "最大",
+    "minimumLabel": "{label}：最小",
+    "decreaseLabel": "{label}：減らす",
+    "increaseLabel": "{label}：増やす",
+    "maximumLabel": "{label}：最大"
+  },
+  "pagination": {
+    "nav": "ページ",
+    "previous": "前のページ",
+    "next": "次のページ",
+    "page": "{page}ページ",
+    "jumpLabel": "移動先のページ（1〜{total}）",
+    "jump": "移動"
+  },
+  "saveToast": {
+    "saving": "保存中...",
+    "failed": "保存できませんでした",
+    "retry": "もう一度試す",
+    "close": "閉じる",
+    "saved": "保存しました"
+  },
+  "formField": {
+    "required": "必須"
+  },
+  "haloModeNotice": {
+    "notice": "ヘイローモードがオンです"
+  },
+  "sortControl": {
+    "direction": "並び順：{label}",
+    "sort": "並び替え：{title}",
+    "chooseSort": "並び替えの基準を選択",
+    "myRecords": "自分の記録",
+    "signIn": "ログイン後に利用可能",
+    "signInDescription": "ログイン後に利用可能：ログインして自分の記録で並び替え・絞り込み",
+    "myTier": {
+      "before": "自分の",
+      "after": "ランク"
+    }
+  },
+  "removableChip": {
+    "filter": "条件",
+    "remove": "{label}を解除"
+  }
+}

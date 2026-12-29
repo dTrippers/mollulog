@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
+import { fetchRouteCached } from "~/lib/cache";
 import { getLogger } from "~/lib/observability.server";
 import { getFollowershipSummary } from "~/models/followership";
 import { countRaidRecords } from "~/models/raid-record";
@@ -10,6 +11,10 @@ import { getRouteSensei } from "~/routes/$username._components/route-sensei.serv
 import { buildUserScreenItems, formatUserCount, getUserScreen } from "~/routes/$username._components/user-layout";
 
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
+jest.mock("~/lib/cache", () => ({
+  ...jest.requireActual<typeof import("~/lib/cache")>("~/lib/cache"),
+  fetchRouteCached: jest.fn(),
+}));
 jest.mock("~/lib/observability.server", () => ({ getLogger: jest.fn() }));
 jest.mock("~/models/followership", () => ({ getFollowershipSummary: jest.fn() }));
 jest.mock("~/models/raid-record", () => ({ countRaidRecords: jest.fn() }));
@@ -23,6 +28,7 @@ const mockedGetFollowershipSummary = jest.mocked(getFollowershipSummary);
 const mockedGetRecruitedStudents = jest.mocked(getRecruitedStudents);
 const mockedGetRecruitmentResults = jest.mocked(getRecruitmentResults);
 const mockedCountRaidRecords = jest.mocked(countRaidRecords);
+const mockedFetchRouteCached = jest.mocked(fetchRouteCached);
 const logger = { error: jest.fn(), warn: jest.fn(), info: jest.fn(), debug: jest.fn() };
 
 const env = {} as Env;
@@ -63,6 +69,7 @@ beforeEach(() => {
     recorded(),
   ] as unknown as Awaited<ReturnType<typeof getRecruitmentResults>>);
   mockedCountRaidRecords.mockResolvedValue(4);
+  mockedFetchRouteCached.mockImplementation((_env, _ctx, _key, read) => read());
 });
 
 describe("@username layout loader", () => {
@@ -124,6 +131,21 @@ describe("@username layout loader", () => {
       followCounts: { following: 3, followers: 12 },
     });
     expect(mockedGetFollowershipSummary).toHaveBeenCalledWith(env, 1, undefined, { ctx: expect.anything() });
+  });
+
+  it("reads the owner's list counts directly and a visitor's through the cache of the profile's user", async () => {
+    await loader(args);
+    expect(mockedFetchRouteCached).not.toHaveBeenCalled();
+
+    mockedGetActiveSensei.mockResolvedValue(null);
+    mockedFetchRouteCached.mockResolvedValue(9);
+    const result = await loader(args);
+
+    expect(result).toMatchObject({ recruitedStudentCount: 9, pickupCount: 9, raidRecordCount: 4 });
+    expect(mockedFetchRouteCached.mock.calls.map(([, , key]) => key)).toEqual([
+      "route::user-recruited-student-count::v1::1",
+      "route::user-pickup-record-count::v1::1",
+    ]);
   });
 
   it("drops the follow counts when they fail to load for a visit without a follow button", async () => {
