@@ -35,11 +35,10 @@ import { isSitePathReady, isTranslatedLanguage, parseSiteAddress } from "~/lib/s
 import { gameTerms } from "~/locales";
 import { schoolNameLocale } from "~/locales/ko";
 import { messages } from "~/messages/student-detail/page";
-import { getStudentHeader } from "~/models/student";
-import { getTranslatedStudentHeader } from "~/models/student-translation.server";
 import { formatStudentFullName } from "~/models/student-name";
 import type { TimelineContent } from "~/models/timeline-content";
 import { findEventsForRecruitmentStudent, groupTimelineContentsByRecruitmentGroupUid } from "~/models/timeline-content";
+import { readStudentPageHeader, readTranslatedStudentPageHeader } from "~/views/student-page.server";
 import { StudentDetailErrorBoundary } from "./students.$id._components/StudentDetailErrorBoundary";
 
 /**
@@ -119,12 +118,12 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const { language } = address;
   const translatedPromise =
     isTranslatedLanguage(language)
-      ? getTranslatedStudentHeader(env, language, uid).catch((error: unknown) => ({ error }))
+      ? readTranslatedStudentPageHeader({ env, ctx }, language, uid).catch((error: unknown) => ({ error }))
       : Promise.resolve(null);
 
-  let student: Awaited<ReturnType<typeof getStudentHeader>>;
+  let student: Awaited<ReturnType<typeof readStudentPageHeader>>;
   try {
-    student = await getStudentHeader(env, uid);
+    student = await readStudentPageHeader({ env, ctx }, uid);
   } catch (error) {
     logger.error("Failed to load student header", error);
     if (isStudentNotFoundError(error)) {

@@ -4,7 +4,7 @@ import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals
 
 const mockGetStudentDetailData = jest.fn<(env: Env, uid: string) => Promise<unknown>>();
 const mockGetRecruitedStudents = jest.fn<() => Promise<unknown[]>>();
-const mockGetStudentDeepCounsel = jest.fn<(uid: string, language: string) => Promise<unknown>>();
+const mockGetStudentDeepCounsel = jest.fn<(uid: string, language: string, read: unknown) => Promise<unknown>>();
 const mockAction = jest.fn<(body: unknown) => void>();
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 
@@ -323,7 +323,7 @@ describe("the 심층상담 section of the student page", () => {
     await act(async () => {
       await router.navigate("/students/other");
     });
-    await waitFor(() => expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("other", "ko"));
+    await waitFor(() => expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("other", "ko", expect.any(Function)));
 
     await waitFor(async () => expect(((await slider()) as HTMLInputElement).value).toBe("0"));
     expect(cumulativeSwitch(await section()).getAttribute("aria-checked")).toBe("false");

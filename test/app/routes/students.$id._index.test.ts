@@ -3,7 +3,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 const mockGetActiveSensei = jest.fn<(env: Env, request: Request) => Promise<{ id: number } | null>>();
 const mockGetStudentDetailData = jest.fn<(env: Env, uid: string) => Promise<unknown>>();
 const mockGetRecruitedStudents = jest.fn<(env: Env, senseiId: number) => Promise<unknown[]>>();
-const mockGetStudentRelationshipStoryRows = jest.fn<(uid: string) => Promise<unknown>>();
+const mockGetStudentRelationshipStoryRows = jest.fn<(uid: string, read: unknown) => Promise<unknown>>();
 const mockGetRelationshipLevels =
   jest.fn<(env: Env, senseiId: number, studentIds: readonly string[]) => Promise<unknown[]>>();
 const mockGetStudentStateWriteMode = jest.fn<(env: Env) => Promise<"legacy" | "nullable">>();
@@ -56,7 +56,7 @@ const mockGetTimelineContentsByUids = jest.fn<
 const mockGetStudentRecruitmentGroupUids = jest.fn<(env: Env, studentUid: string) => Promise<string[]>>(async () => []);
 const mockGetStudentSkillStepMaterials =
   jest.fn<(env: Env, studentUid: string, exSkillMaxLevel: number | null) => Promise<unknown>>();
-const mockGetStudentDeepCounsel = jest.fn<(uid: string, language: string) => Promise<unknown>>();
+const mockGetStudentDeepCounsel = jest.fn<(uid: string, language: string, read: unknown) => Promise<unknown>>();
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const mockGetEventContentsList = jest.fn<(env: Env) => Promise<unknown[]>>(async () => []);
 
@@ -514,7 +514,7 @@ describe("student detail loader 인연 스토리", () => {
 
     const result = await loader(createLoaderArgs());
 
-    expect(mockGetStudentRelationshipStoryRows).toHaveBeenCalledWith("student-a");
+    expect(mockGetStudentRelationshipStoryRows).toHaveBeenCalledWith("student-a", expect.any(Function));
     expect(result.relationshipStoriesStatus).toBe("available");
     expect(result.relationshipStories).toEqual([
       { uid: "jp-1", episode: 1, title: "첫 화", favorRank: 5, pyroxeneAmount: 40, memoryLobby: false },
@@ -652,7 +652,7 @@ describe("student detail loader deep counsel", () => {
 
     const result = await loader(createLoaderArgs());
 
-    expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "ko");
+    expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "ko", expect.any(Function));
     expect(result.deepCounsel).toEqual({ status: "available", deepCounsel });
   });
 
@@ -723,7 +723,7 @@ describe("student detail loader on the English site", () => {
   it("reads the tree with the English names", async () => {
     await loader(translatedArgs);
 
-    expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "en");
+    expect(mockGetStudentDeepCounsel).toHaveBeenCalledWith("student-a", "en", expect.any(Function));
   });
 
   it("names the student and the recruitments in English", async () => {

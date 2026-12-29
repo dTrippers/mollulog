@@ -1,7 +1,14 @@
 // The translated texts of a student's pages. A Korean page reads its texts with the data itself, so it reads nothing here.
 import type { TranslatedStudentDetailTexts, TranslatedStudentHeader } from "~/domain/student-translation";
 import { graphql } from "~/graphql";
-import type { StudentTranslatedDetailQuery } from "~/graphql/graphql";
+import type {
+  StudentTranslatedDetailQuery,
+  StudentTranslatedDetailQueryVariables,
+  StudentTranslatedHeaderQuery,
+  StudentTranslatedHeaderQueryVariables,
+  StudentTranslatedRelationshipStoriesQuery,
+  StudentTranslatedRelationshipStoriesQueryVariables,
+} from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { GAME_TEXT_LANGUAGES, type GameText, toGameText } from "~/lib/game-text";
 import type { TranslatedLanguage } from "~/lib/site-language";
@@ -71,12 +78,26 @@ async function readDirectoryNames(env: Env, language: TranslatedLanguage) {
   };
 }
 
-export async function getTranslatedStudentHeader(env: Env, language: TranslatedLanguage, uid: string): Promise<TranslatedStudentHeader> {
-  const [{ data, error }, names] = await Promise.all([
-    runQuery(studentTranslationHeaderQuery, { uid, languages: GAME_TEXT_LANGUAGES[language] }),
+/** BAQL's answer to `StudentTranslatedHeader`, as `views/student-page.server.ts` caches it. */
+export async function fetchTranslatedStudentHeader(
+  variables: StudentTranslatedHeaderQueryVariables,
+): Promise<StudentTranslatedHeaderQuery | undefined> {
+  const { data, error } = await runQuery(studentTranslationHeaderQuery, variables);
+  if (error) throw error;
+  return data;
+}
+
+/** `read` gives BAQL's answer: from BAQL itself, or from the cache of the student pages. */
+export async function getTranslatedStudentHeader(
+  env: Env,
+  language: TranslatedLanguage,
+  uid: string,
+  read = fetchTranslatedStudentHeader,
+): Promise<TranslatedStudentHeader> {
+  const [data, names] = await Promise.all([
+    read({ uid, languages: GAME_TEXT_LANGUAGES[language] }),
     readDirectoryNames(env, language),
   ]);
-  if (error) throw error;
   const student = data?.student;
   if (!student) throw new Error(`BAQL returned no ${language} texts for student ${uid}`);
 
@@ -124,14 +145,26 @@ const studentTranslationRelationshipStoriesQuery = graphql(`
   }
 `);
 
+/** BAQL's answer to `StudentTranslatedRelationshipStories`, as `views/student-page.server.ts` caches it. */
+export async function fetchTranslatedStudentRelationshipStories(
+  variables: StudentTranslatedRelationshipStoriesQueryVariables,
+): Promise<StudentTranslatedRelationshipStoriesQuery | undefined> {
+  const { data, error } = await runQuery(studentTranslationRelationshipStoriesQuery, variables);
+  if (error) throw error;
+  return data;
+}
+
 /**
  * The relationship story rows of `getStudentRelationshipStoryRows` with translated titles. An episode's official
  * English title is on its row of the Global client; an episode that client does not have yet keeps the Japanese title,
- * which is on the row itself.
+ * which is on the row itself. `read` is as in `getTranslatedStudentHeader`.
  */
-export async function getTranslatedStudentRelationshipStoryRows(language: TranslatedLanguage, uid: string) {
-  const { data, error } = await runQuery(studentTranslationRelationshipStoriesQuery, { uid, languages: GAME_TEXT_LANGUAGES[language] });
-  if (error) throw error;
+export async function getTranslatedStudentRelationshipStoryRows(
+  language: TranslatedLanguage,
+  uid: string,
+  read = fetchTranslatedStudentRelationshipStories,
+) {
+  const data = await read({ uid, languages: GAME_TEXT_LANGUAGES[language] });
   if (!data) throw new Error("failed to fetch student relationship stories");
   if (!data.student) return null;
   const { jp, gl } = data.student.studentVariant;
@@ -147,15 +180,26 @@ export async function getTranslatedStudentRelationshipStoryRows(language: Transl
   }));
 }
 
+/** BAQL's answer to `StudentTranslatedDetail`, as `views/student-page.server.ts` caches it. */
+export async function fetchTranslatedStudentDetail(
+  variables: StudentTranslatedDetailQueryVariables,
+): Promise<StudentTranslatedDetailQuery | undefined> {
+  const { data, error } = await runQuery(studentTranslationDetailQuery, variables);
+  if (error) throw error;
+  return data;
+}
+
+/** `read` is as in `getTranslatedStudentHeader`. */
 export async function getTranslatedStudentDetailTexts(
-  env: Env, language: TranslatedLanguage,
+  env: Env,
+  language: TranslatedLanguage,
   uid: string,
+  read = fetchTranslatedStudentDetail,
 ): Promise<TranslatedStudentDetailTexts<TranslatedSkillDescription>> {
-  const [{ data, error }, names] = await Promise.all([
-    runQuery(studentTranslationDetailQuery, { uid, languages: GAME_TEXT_LANGUAGES[language] }),
+  const [data, names] = await Promise.all([
+    read({ uid, languages: GAME_TEXT_LANGUAGES[language] }),
     readDirectoryNames(env, language),
   ]);
-  if (error) throw error;
   const student = data?.student;
   const catalog = data?.studentCatalog;
   if (!student || !catalog) throw new Error(`BAQL returned no ${language} texts for student ${uid}`);

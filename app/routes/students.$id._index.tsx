@@ -38,9 +38,7 @@ import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getStudentRecruitmentGroupUids } from "~/models/recruitment";
 import { getRecruitedStudents, type RecruitedStudentCurrentStateInput } from "~/models/recruited-student";
 import { getRelationshipLevels, getStudentStateWriteMode } from "~/models/relationship-level";
-import { getStudentDetailData, getStudentRelationshipStoryRows } from "~/models/student";
-import { getStudentDeepCounsel } from "~/models/student-deep-counsel";
-import { getTranslatedStudentDetailTexts, getTranslatedStudentRelationshipStoryRows } from "~/models/student-translation.server";
+import { getStudentDetailData } from "~/models/student";
 import { saveStudentBasicInfo } from "~/models/student-basic-info";
 import { getStudentGradingsByStudentWithUsers } from "~/models/student-grading.server";
 import { getTagCountsByStudent } from "~/models/student-grading-tag.server";
@@ -52,6 +50,13 @@ import { loadTranslatedResourceNaming } from "~/views/planner-names";
 import { loadRaidBossNamingOrUnavailable } from "~/views/raid-names";
 import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 import { getStudentDetailContent } from "~/views/student-detail-content.server";
+import {
+  readStudentPageDeepCounsel,
+  readStudentPageDetail,
+  readStudentPageRelationshipStoryRows,
+  readTranslatedStudentPageDetailTexts,
+  readTranslatedStudentPageRelationshipStoryRows,
+} from "~/views/student-page.server";
 import { getStudentRelevantTimelineContents } from "./students.$id";
 import StudentAiSummaryCard from "./students.$id._components/StudentAiSummaryCard";
 import StudentBasicInfo from "./students.$id._components/StudentBasicInfo";
@@ -165,9 +170,13 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   const currentUserPromise = getActiveSensei(env, request);
   const allRaidsPromise = getNumberedKoreanRaidSchedules(env);
   // Read beside the Korean texts, only on the English site.
-  const translationPromise = isTranslatedLanguage(language) ? getTranslatedStudentDetailTexts(env, language, uid) : Promise.resolve(null);
-  const relationshipStoryRowsPromise =
-    isTranslatedLanguage(language) ? getTranslatedStudentRelationshipStoryRows(language, uid) : getStudentRelationshipStoryRows(uid);
+  const pageReads = { env, ctx };
+  const translationPromise = isTranslatedLanguage(language)
+    ? readTranslatedStudentPageDetailTexts(pageReads, language, uid)
+    : Promise.resolve(null);
+  const relationshipStoryRowsPromise = isTranslatedLanguage(language)
+    ? readTranslatedStudentPageRelationshipStoryRows(pageReads, language, uid)
+    : readStudentPageRelationshipStoryRows(pageReads, uid);
   // A failed read of the boss or recruitment names leaves only the names out, and the page says so.
   let namesUnavailable = false;
   const raidBossNamingPromise = loadRaidBossNamingOrUnavailable(env, language, (error) => {
@@ -179,9 +188,9 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
   allRaidsPromise.catch(() => {});
   relationshipStoryRowsPromise.catch(() => {});
 
-  let studentDetailData: Awaited<ReturnType<typeof getStudentDetailData>>;
+  let studentDetailData: Awaited<ReturnType<typeof readStudentPageDetail>>;
   try {
-    studentDetailData = await getStudentDetailData(env, uid);
+    studentDetailData = await readStudentPageDetail(pageReads, uid);
   } catch (error) {
     logger.error("Failed to load student detail", error);
     if (isStudentNotFoundError(error)) {
@@ -233,7 +242,7 @@ export const loader = async ({ params, context, request }: LoaderFunctionArgs) =
     });
   // The 심층상담 tree. A student without one is `none`; a failed read, or a BAQL that does not have the field yet, fails
   // only this section, never the page.
-  const deepCounselPromise: Promise<StudentDeepCounselRead> = getStudentDeepCounsel(uid, language)
+  const deepCounselPromise: Promise<StudentDeepCounselRead> = readStudentPageDeepCounsel(pageReads, language, uid)
     .then((deepCounsel) => (deepCounsel ? { status: "available" as const, deepCounsel } : { status: "none" as const }))
     .catch((error: unknown) => {
       logger.error("Failed to load student deep counsel", error);
@@ -456,6 +465,7 @@ export const action = async ({ params, context, request }: ActionFunctionArgs) =
     );
   }
 
+  // A save is checked against BAQL itself, never the cached answer the page shows.
   let studentDetailData: Awaited<ReturnType<typeof getStudentDetailData>>;
   try {
     studentDetailData = await getStudentDetailData(env, studentUid);
