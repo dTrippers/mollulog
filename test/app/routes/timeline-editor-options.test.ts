@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule } from "~/models/raid";
 import { getAllRaidRows } from "~/models/timeline-content.server";
@@ -42,6 +42,15 @@ const schedulesByBoss = async () =>
   Object.fromEntries(
     (await loadTimelineEditorOptions(env, 1)).bosses.map((boss) => [boss.uid, boss.schedules.map(({ key }) => key)]),
   );
+
+// The forecast season of the fixtures runs until 2026-12-28.
+beforeAll(() => {
+  jest.useFakeTimers({ advanceTimers: true, now: new Date("2026-12-25T00:00:00Z") });
+});
+
+afterAll(() => {
+  jest.useRealTimers();
+});
 
 beforeEach(() => {
   jest.clearAllMocks();
