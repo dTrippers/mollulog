@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { NAVIGATION_ICONS } from "~/components/v2/layout/navigation/navigation-icons";
 import {
   arrangeDesktopGroupItems,
@@ -20,6 +20,9 @@ import {
 } from "~/components/v2/layout/navigation/navigation-menu";
 import { getAvailableNavigationFavorites } from "~/domain/navigation-favorites";
 import { NAVIGATION_MENU_IDS, resolveMenuBadgeOverrides } from "~/domain/navigation-menu-badges";
+
+// Its menu is hidden for now; timeline-extractor-closed.test.ts covers that.
+jest.mock("~/domain/timeline-extractor-entries", () => ({ TIMELINE_EXTRACTOR_ENTRIES_OPEN: true }));
 
 const guestOptions = {
   pathname: "/",

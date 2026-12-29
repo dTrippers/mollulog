@@ -2,6 +2,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getSenseiTimelineExtractorAccess } from "~/models/sensei";
 import { offersTimelineExtraction } from "~/routes/timeline-extractor._components/entry-access.server";
 
+jest.mock("~/domain/timeline-extractor-entries", () => ({ TIMELINE_EXTRACTOR_ENTRIES_OPEN: true }));
 jest.mock("~/models/sensei", () => ({ getSenseiTimelineExtractorAccess: jest.fn() }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: () => ({ error: jest.fn() }) }));
 
