@@ -32,4 +32,19 @@ export const messages = defineMessages({
     selectEvent: "Select Event",
     otherShops: "Other event shops",
   },
+  ja: {
+    status: {
+      upcoming: "予定",
+      ongoing: "開催中",
+      ended: "終了",
+    },
+    search: "イベント検索",
+    searchPlaceholder: "イベント名または生徒名",
+    undecided: "未定",
+    confirmSpoiler: "ネタバレを含むイベントです。移動しますか？",
+    noResults: "検索結果がありません",
+    loadFailed: "イベント情報を読み込めませんでした。",
+    selectEvent: "イベント選択",
+    otherShops: "ほかのイベントショップ",
+  },
 });

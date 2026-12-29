@@ -82,6 +82,7 @@ export function TypesQuestion({ id, title }: { id: string; title: string }) {
 
 // Text only: what a stack and mileage are, side by side. The thresholds are the ones the simulator and the planner use.
 export function StackMileageQuestion({ id, title, footer }: { id: string; title: string; footer: ReactNode }) {
+  const language = useSiteLanguage();
   const t = useMessages();
   const proseClassName = "mt-2 text-[0.9375rem] leading-relaxed break-keep text-v2-fg-secondary";
   return (
@@ -99,7 +100,7 @@ export function StackMileageQuestion({ id, title, footer }: { id: string; title:
           <h3 className="text-[0.9375rem] leading-snug font-semibold text-v2-fg">{t.mileage}</h3>
           <p className={proseClassName}>{t.mileageRewards}</p>
           <p className={proseClassName}>
-            {t.mileageTickets({ thresholds: GUIDE_MILEAGE_TICKET_THRESHOLDS.join(", ") })}
+            {t.mileageTickets({ thresholds: GUIDE_MILEAGE_TICKET_THRESHOLDS.join(language === "ja" ? "・" : ", ") })}
           </p>
           <p className={proseClassName}>{t.mileageReset}</p>
         </div>

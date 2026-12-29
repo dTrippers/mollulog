@@ -16,4 +16,11 @@ export const messages = defineMessages({
     assist: "Assist",
     times: ({ count }: { count: string | number }) => `${count}`,
   },
+  ja: {
+    title: "自前vs助っ人",
+    ratio: ({ assist, own }: { assist: string | number; own: string | number }) => `自前${own}、助っ人${assist}`,
+    own: "自前",
+    assist: "助っ人",
+    times: ({ count }: { count: string | number }) => `${count}回`,
+  },
 });

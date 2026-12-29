@@ -1,9 +1,10 @@
 // The English names of the students and resources on the growth, resource and relationship screens. A Korean page reads
 // its names with the data itself, so it reads nothing here.
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
 import { type GameText, type GameTextLanguage, gameTextLang, gameTextValue } from "~/lib/game-text";
-import { getEnglishItemCatalogNames } from "~/models/item-catalog";
-import { getEnglishStudentSearchNames } from "~/models/student-directory";
+import { getTranslatedItemCatalogNames } from "~/models/item-catalog";
+import { getTranslatedStudentSearchNames } from "~/models/student-directory";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
 /** A name as these screens show it: `nameLanguage` is set when the name is not in the language of the page. */
 export type PlannerName = {
@@ -13,60 +14,66 @@ export type PlannerName = {
   searchNames: string[];
 };
 
-function plannerName(name: GameText | null | undefined, searchNames: Array<string | null | undefined>): PlannerName {
+function plannerName(
+  name: GameText | null | undefined,
+  searchNames: Array<string | null | undefined>,
+  language: TranslatedLanguage,
+): PlannerName {
   const shown = gameTextValue(name ?? null);
   const nameLanguage = gameTextLang(name);
   return {
-    name: shown ?? NAME_UNAVAILABLE,
+    name: shown ?? NAME_UNAVAILABLE[language],
     ...(nameLanguage ? { nameLanguage } : {}),
     searchNames: [...new Set(searchNames.filter((value): value is string => Boolean(value) && value !== shown))],
   };
 }
 
 /**
- * Reads the English student names and returns a function that names a student by uid. `koreanNames` are the names
+ * Reads the student names of a language and returns a function that names a student by uid. `koreanNames` are the names
  * the student has in Korean, which search also matches. A failed read is reported to `onError` and names no student.
  */
-export async function loadEnglishStudentNaming(
+export async function loadTranslatedStudentNaming(
   env: Env,
+  language: TranslatedLanguage,
   onError: (error: unknown) => void,
 ): Promise<(uid: string, koreanNames: string[]) => PlannerName> {
-  let names: Awaited<ReturnType<typeof getEnglishStudentSearchNames>> = new Map();
+  let names: Awaited<ReturnType<typeof getTranslatedStudentSearchNames>> = new Map();
   try {
-    names = await getEnglishStudentSearchNames(env);
+    names = await getTranslatedStudentSearchNames(env, language);
   } catch (error) {
     onError(error);
   }
   return (uid, koreanNames) => {
-    const english = names.get(uid);
-    return plannerName(english?.name, [...(english?.searchNames ?? []), ...koreanNames]);
+    const translation = names.get(uid);
+    return plannerName(translation?.name, [...(translation?.searchNames ?? []), ...koreanNames], language);
   };
 }
 
-// Some entries without an official English name carry their Japanese one as the English name.
-function markJapanese(name: GameText | null): GameText | null {
-  return typeof name === "string" && /[\u3040-\u30ff\u4e00-\u9fff]/.test(name) ? { value: name, language: "ja" } : name;
+// On the English site, some entries without an official English name carry their Japanese one as the English name.
+function markJapanese(name: GameText | null, language: TranslatedLanguage): GameText | null {
+  return language !== "ja" && typeof name === "string" && /[\u3040-\u30ff\u4e00-\u9fff]/.test(name) ? { value: name, language: "ja" } : name;
 }
 
 export type ResourceNameSource = { uid: string; type: string; name: string };
 
 /**
- * Reads the English item and equipment names and returns a function that names a resource. Search matches its Korean
+ * Reads the item and equipment names of a language and returns a function that names a resource. Search matches its Korean
  * and Japanese names too. A failed read is reported to `onError` and names no resource.
  */
-export async function loadEnglishResourceNaming(
+export async function loadTranslatedResourceNaming(
   env: Env,
+  language: TranslatedLanguage,
   onError: (error: unknown) => void,
 ): Promise<(resource: ResourceNameSource) => PlannerName> {
-  let names: Awaited<ReturnType<typeof getEnglishItemCatalogNames>> = {};
+  let names: Awaited<ReturnType<typeof getTranslatedItemCatalogNames>> = {};
   try {
-    names = await getEnglishItemCatalogNames(env);
+    names = await getTranslatedItemCatalogNames(env, language);
   } catch (error) {
     onError(error);
   }
   return (resource) => {
-    const english = names[`${resource.type}:${resource.uid}`];
-    return plannerName(markJapanese(english?.name ?? null), [english?.japaneseName, resource.name]);
+    const translation = names[`${resource.type}:${resource.uid}`];
+    return plannerName(markJapanese(translation?.name ?? null, language), [translation?.japaneseName, resource.name], language);
   };
 }
 

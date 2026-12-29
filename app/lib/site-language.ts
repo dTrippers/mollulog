@@ -1,29 +1,49 @@
-export const SITE_LANGUAGES = ["ko", "en"] as const;
+import { isJapaneseSiteOpen } from "./japanese-site";
+
+export const SITE_LANGUAGES = ["ko", "en", "ja"] as const;
 export type SiteLanguage = (typeof SITE_LANGUAGES)[number];
 
-export const DEFAULT_SITE_LANGUAGE: SiteLanguage = "ko";
+export const DEFAULT_SITE_LANGUAGE = "ko" satisfies SiteLanguage;
+
+/** A language the Korean site is translated into. */
+export type TranslatedLanguage = Exclude<SiteLanguage, typeof DEFAULT_SITE_LANGUAGE>;
+
+export const TRANSLATED_LANGUAGES: readonly TranslatedLanguage[] = SITE_LANGUAGES.filter(isTranslatedLanguage);
+
+export function isTranslatedLanguage(language: SiteLanguage): language is TranslatedLanguage {
+  return language !== DEFAULT_SITE_LANGUAGE;
+}
+
+/** The languages a visitor can choose. */
+export function openSiteLanguages(): SiteLanguage[] {
+  return SITE_LANGUAGES.filter((language) => language !== "ja" || isJapaneseSiteOpen());
+}
 
 export function isSiteLanguage(value: string): value is SiteLanguage {
   return SITE_LANGUAGES.includes(value as SiteLanguage);
 }
 
-/** Whether a language tag of a browser, such as `ko-KR`, is Korean. */
-export function isKoreanLanguageTag(tag: string): boolean {
-  return /^ko\b/i.test(tag);
+/**
+ * The site language for a language tag of a browser, such as `ko-KR`: the site's own where it has one, and English for
+ * a reader of any other language.
+ */
+export function siteLanguageOfTag(tag: string): SiteLanguage {
+  const language = tag.toLowerCase().split("-")[0];
+  return openSiteLanguages().find((siteLanguage) => siteLanguage === language) ?? "en";
 }
 
 /** The locale each language writes its numbers in. */
-export const NUMBER_LOCALES: Record<SiteLanguage, string> = { ko: "ko-KR", en: "en-US" };
+export const NUMBER_LOCALES: Record<SiteLanguage, string> = { ko: "ko-KR", en: "en-US", ja: "ja-JP" };
 
 /** The address prefix of each language, which is also the router's basename for it. */
-const LANGUAGE_BASENAMES: Record<SiteLanguage, string> = { ko: "/", en: "/en" };
+const LANGUAGE_BASENAMES: Record<SiteLanguage, string> = { ko: "/", en: "/en", ja: "/ja" };
 
 /**
- * The screens that exist in English, as site paths. This is the only list: the notice on a page that is still
+ * The screens that are translated, as site paths. This is the only list: the notice on a page that is still
  * in Korean, indexing, language alternates and the sitemap all follow it. Add a path here once every text on its screen
- * has both languages. A `:name` segment stands for any one segment, so a page with parameters is listed once.
+ * has every language. A `:name` segment stands for any one segment, so a page with parameters is listed once.
  */
-export const ENGLISH_SITE_PATHS: readonly string[] = [
+export const TRANSLATED_SITE_PATHS: readonly string[] = [
   "/students",
   "/utils/raidscore",
   "/more",
@@ -101,7 +121,7 @@ export const ENGLISH_SITE_PATHS: readonly string[] = [
 const UNTRANSLATED_SITE_PATHS: ReadonlySet<string> = new Set(["/students/gradings"]);
 
 // The list holds path segments and parameter names only, so nothing in it needs escaping.
-const englishSitePath = new RegExp(`^(?:${ENGLISH_SITE_PATHS.join("|").replace(/:[^/|]+/g, "[^/]+")})$`);
+const translatedSitePath = new RegExp(`^(?:${TRANSLATED_SITE_PATHS.join("|").replace(/:[^/|]+/g, "[^/]+")})$`);
 
 export type SiteAddress = {
   language: SiteLanguage;
@@ -113,12 +133,15 @@ export function siteBasename(language: SiteLanguage): string {
   return LANGUAGE_BASENAMES[language];
 }
 
-/** Reads the path of a request or of `window.location`. Only `/en` and paths under `/en/` are English. */
+/** Reads the path of a request or of `window.location`. Only `/en` and paths under `/en/` are English, and so on. */
 export function parseSiteAddress(pathname: string): SiteAddress {
-  const basename = LANGUAGE_BASENAMES.en;
-  if (pathname === basename) return { language: "en", sitePath: "/" };
-  if (pathname.startsWith(`${basename}/`)) return { language: "en", sitePath: pathname.slice(basename.length) };
-  return { language: "ko", sitePath: pathname };
+  for (const language of SITE_LANGUAGES) {
+    const basename = LANGUAGE_BASENAMES[language];
+    if (language === DEFAULT_SITE_LANGUAGE) continue;
+    if (pathname === basename) return { language, sitePath: "/" };
+    if (pathname.startsWith(`${basename}/`)) return { language, sitePath: pathname.slice(basename.length) };
+  }
+  return { language: DEFAULT_SITE_LANGUAGE, sitePath: pathname };
 }
 
 /** The address of a site path in a language. The path may carry a search string or a hash. */
@@ -134,7 +157,7 @@ export function isSitePathReady(sitePath: string, language: SiteLanguage): boole
   if (language === DEFAULT_SITE_LANGUAGE) return true;
   // A browser may send the at sign of a user's address encoded.
   const path = withoutTrailingSlash(sitePath).replace(/^\/%40/i, "/@");
-  return englishSitePath.test(path) && !UNTRANSLATED_SITE_PATHS.has(path);
+  return translatedSitePath.test(path) && !UNTRANSLATED_SITE_PATHS.has(path);
 }
 
 /**
@@ -165,7 +188,7 @@ export function localizeSiteLinks(html: string, language: SiteLanguage): string 
 
 /** The languages a visitor can open a screen in, in the order its alternates are listed. */
 export function siteLanguagesOf(sitePath: string): SiteLanguage[] {
-  return SITE_LANGUAGES.filter((language) => isSitePathReady(sitePath, language));
+  return openSiteLanguages().filter((language) => isSitePathReady(sitePath, language));
 }
 
 export function withoutTrailingSlash(pathname: string): string {

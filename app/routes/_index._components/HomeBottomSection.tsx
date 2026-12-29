@@ -107,7 +107,7 @@ export function HomeNewsBlock({
             {...getV2LinkTransitionProps("forward")}
             className={`flex min-h-9 items-center justify-between gap-3 rounded-md px-2 py-1.5 text-sm text-v2-fg hover:bg-v2-hover ${v2FocusRing} v2-interaction-transition`}
           >
-            <span lang={language === "en" ? "ko" : undefined} className="min-w-0 truncate">
+            <span lang={language === "ko" ? undefined : "ko"} className="min-w-0 truncate">
               {post.title}
             </span>
             <time dateTime={post.publishedAt} className="shrink-0 text-xs text-v2-fg-tertiary tabular-nums">

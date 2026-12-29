@@ -22,4 +22,14 @@ export const messages = defineMessages({
     saving: "Saving…",
     save: "Save as confirmed rank",
   },
+  ja: {
+    title: "順位を確定",
+    label: "確定順位",
+    suffix: "位",
+    required: "順位を入力してください。",
+    hint: "ゲームで確認した順位と同じなら、そのまま保存してください。",
+    cancel: "キャンセル",
+    saving: "保存中…",
+    save: "確定順位で保存",
+  },
 });

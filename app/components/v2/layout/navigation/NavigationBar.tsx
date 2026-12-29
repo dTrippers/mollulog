@@ -13,6 +13,7 @@ import { Link, useLocation, useMatches, useNavigate } from "react-router";
 import { SenseiAvatar } from "~/components/v2/features/comments/SenseiAvatar";
 import { FeatureHint } from "~/components/v2/features/feature-hint";
 import StudentPortrait from "~/components/v2/features/students/StudentPortrait";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { GameTextSpan } from "~/components/v2/primitives/GameTextSpan";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -35,7 +36,7 @@ import type { SiteBanner as SiteBannerData } from "~/domain/site-banner";
 import { parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
-import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
@@ -48,7 +49,6 @@ import {
   mobileNavigationTutorialStorageKey,
   useMobileNavigationSettingsArrival,
 } from "./mobile-navigation-tutorial";
-import { EnglishScopeDialog } from "./EnglishScopeDialog";
 import { NavigationAccountPopover } from "./NavigationAccountPopover";
 import { NavigationDotMark  } from "./NavigationDotMark";
 import { NavigationFlyout } from "./NavigationFlyout";
@@ -71,6 +71,7 @@ import {
 import { OverlayScrollArea } from "./OverlayScrollArea";
 import { SiteBanner, shouldRenderGlobalSiteBanner } from "./SiteBanner";
 import { SiteLanguageHint } from "./SiteLanguageHint";
+import { TranslationScopeDialog } from "./TranslationScopeDialog";
 import { useSiteLanguageChoice } from "./use-site-language-choice";
 
 type NavigationBarProps = {
@@ -299,7 +300,13 @@ function SearchResultPopup({
                 <div className="text-xs text-v2-fg-tertiary">{getSearchResultLabel(result, language)}</div>
               ) : null}
               <div className="whitespace-pre-line">
-                {result.name === null ? t.nameUnavailable : <GameTextSpan text={result.name} />}
+                {result.type === "event" ? (
+                  <ForeignText>{result.name}</ForeignText>
+                ) : result.name === null ? (
+                  t.nameUnavailable
+                ) : (
+                  <GameTextSpan text={result.name} />
+                )}
               </div>
             </div>
           </Link>
@@ -466,13 +473,13 @@ export default function NavigationBar({
     }
   }, []);
   const {
-    showHint,
+    hintLanguage,
     closeHint,
     handleLanguageLinkClick,
     handleHintSwitch,
     switchingTo,
-    showEnglishNotice,
-    closeEnglishNotice,
+    showScopeNotice,
+    closeScopeNotice,
   } = useSiteLanguageChoice(siteLanguageSettled, showSettings);
 
   useEffect(() => {
@@ -785,8 +792,9 @@ export default function NavigationBar({
             </NavigationFlyout>
           ) : null}
         </div>
-        {showHint ? (
+        {hintLanguage ? (
           <SiteLanguageHint
+            language={hintLanguage}
             onSwitch={handleHintSwitch}
             onClose={closeHint}
             className="bottom-3 left-full ml-3"
@@ -805,7 +813,7 @@ export default function NavigationBar({
         settingsProps={settingsProps}
         isSettingsOpen={isMobileSettingsOpen}
         setIsSettingsOpen={setIsMobileSettingsOpen}
-        showLanguageHint={showHint}
+        languageHint={hintLanguage}
         onLanguageHintSwitch={handleHintSwitch}
         onCloseLanguageHint={closeHint}
       />
@@ -822,7 +830,7 @@ export default function NavigationBar({
         mobileNavigationIds={mobileNavigationIds}
         isSignedIn={currentUsername !== null}
       />
-      <EnglishScopeDialog open={showEnglishNotice} onClose={closeEnglishNotice} />
+      <TranslationScopeDialog open={showScopeNotice} onClose={closeScopeNotice} />
     </>
   );
 }
@@ -896,11 +904,14 @@ function DesktopNavigationGroup({
         <div className="space-y-0.5">{items.slice(0, primaryCount).map((item) => renderRow(item, false))}</div>
         {secondaryItems.length > 0 ? (
           // Two columns in reading order: the DOM and the keyboard order are the same as the order on screen.
-          // English names are longer, so the first column is wider there.
+          // Translated names are longer, so the first column is wider there.
           <div
             className={cn(
               "mt-0.5 grid gap-y-0.5 pl-7",
-              language === "en" ? "grid-cols-[6.25rem_minmax(0,1fr)]" : "grid-cols-[5.25rem_minmax(0,1fr)]",
+              language === "ko" && "grid-cols-[5.25rem_minmax(0,1fr)]",
+              language === "en" && "grid-cols-[6.25rem_minmax(0,1fr)]",
+              // Kana take their own width, so the names fit.
+              language === "ja" && "grid-cols-[5.9375rem_minmax(0,1fr)] [font-feature-settings:'palt']",
             )}
           >
             {secondaryItems.map((item) => renderRow(item, true))}
@@ -1061,7 +1072,7 @@ function MobileBrandHeader({
   settingsProps,
   isSettingsOpen,
   setIsSettingsOpen,
-  showLanguageHint,
+  languageHint,
   onLanguageHintSwitch,
   onCloseLanguageHint,
 }: {
@@ -1075,7 +1086,7 @@ function MobileBrandHeader({
   settingsProps: NavigationSettingsProps;
   isSettingsOpen: boolean;
   setIsSettingsOpen: (isOpen: boolean) => void;
-  showLanguageHint: boolean;
+  languageHint: TranslatedLanguage | null;
   onLanguageHintSwitch: NavigationSettingsProps["onLanguageLinkClick"];
   onCloseLanguageHint: () => void;
 }) {
@@ -1198,8 +1209,9 @@ function MobileBrandHeader({
         </div>
       ) : null}
 
-      {showLanguageHint && !isSearchOpen ? (
+      {languageHint && !isSearchOpen ? (
         <SiteLanguageHint
+          language={languageHint}
           onSwitch={onLanguageHintSwitch}
           onClose={onCloseLanguageHint}
           className="top-full right-3 mt-1"

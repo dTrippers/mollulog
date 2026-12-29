@@ -20,4 +20,13 @@ export const messages = defineMessages({
     connect: "Connect",
     messageLanguage: "Discord messages are sent in Korean for now.",
   },
+  ja: {
+    unlinkConfirmation: "連携を解除すると、すべての通知を受け取れなくなります。本当に解除しますか？",
+    heading: "通知方法",
+    cancelConnection: "連携をキャンセル",
+    disconnect: "連携解除",
+    retry: "もう一度試す",
+    connect: "連携",
+    messageLanguage: "現在、Discordの通知メッセージは韓国語で送信されます。",
+  },
 });

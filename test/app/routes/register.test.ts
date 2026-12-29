@@ -339,14 +339,14 @@ describe("register action", () => {
 });
 
 describe("registration on the English site", () => {
-  function englishRequest(fields: Record<string, string>, search = "") {
+  function translatedRequest(fields: Record<string, string>, search = "") {
     const formData = new FormData();
     for (const [key, value] of Object.entries(fields)) formData.set(key, value);
     return new Request(`https://mollulog.test/en/register${search}`, { method: "POST", body: formData });
   }
 
   it("refuses a value in English and saves nothing", async () => {
-    await expect(action(args(englishRequest({ ...validFields, friendCode: "ABC" })))).resolves.toMatchObject({
+    await expect(action(args(translatedRequest({ ...validFields, friendCode: "ABC" })))).resolves.toMatchObject({
       error: { friendCode: "A friend code is 8 letters." },
     });
     expect(mockCreateSenseiWithAuthIdentity).not.toHaveBeenCalled();
@@ -362,18 +362,18 @@ describe("registration on the English site", () => {
   ])("says the failure %j of the creation in English", async (failure, error) => {
     mockCreateSenseiWithAuthIdentity.mockResolvedValue({ error: failure });
 
-    await expect(action(args(englishRequest(validFields)))).resolves.toMatchObject({ error });
+    await expect(action(args(translatedRequest(validFields)))).resolves.toMatchObject({ error });
   });
 
   it("goes to the new profile, which the router keeps under /en", async () => {
-    const response = expectRedirect(await action(args(englishRequest(validFields))), "/@teacher");
+    const response = expectRedirect(await action(args(translatedRequest(validFields))), "/@teacher");
 
     expect(response.headers.get("X-Remix-Reload-Document")).toBeNull();
   });
 
   it("loads the document again for a redirect target that is not on the English site", async () => {
     const response = expectRedirect(
-      await action(args(englishRequest(validFields, "?redirectTo=/futures"))),
+      await action(args(translatedRequest(validFields, "?redirectTo=/futures"))),
       // An absolute address, because the router would put its basename before a path.
       "https://mollulog.test/futures",
     );

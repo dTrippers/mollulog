@@ -342,7 +342,7 @@ describe("the language of the consent page", () => {
     loader(createArgs(new Request(url, { headers: requestHeaders })));
   const location = (result: unknown) => (result instanceof Response ? result.headers.get("Location") : null);
   const koreanUrl = authorizeUrl();
-  const englishPath = `/en${koreanUrl.slice("https://mollulog.net".length)}`;
+  const translatedPath = `/en${koreanUrl.slice("https://mollulog.net".length)}`;
 
   beforeEach(() => {
     jest.mocked(getAuthenticator).mockReturnValue({ isAuthenticated: async () => null } as never);
@@ -351,11 +351,11 @@ describe("the language of the consent page", () => {
 
   it("follows the first language of a browser that never chose one", async () => {
     const result = await open(koreanUrl, { "Accept-Language": "en-US,en;q=0.9,ko;q=0.8" });
-    expect(location(result)).toBe(englishPath);
+    expect(location(result)).toBe(translatedPath);
     expect((result as Response).headers.get("X-Remix-Reload-Document")).toBe("true");
     expect((result as Response).headers.get("Cache-Control")).toBe("private, no-store");
 
-    for (const requestHeaders of [{}, { "Accept-Language": "ko-KR,en;q=0.9" }, { "Accept-Language": "*" }]) {
+    for (const requestHeaders of [{}, { "Accept-Language": "ko-KR,en;q=0.9" }, { "Accept-Language": "ko ;q=1,en;q=0.9" }, { "Accept-Language": "*" }]) {
       expect(location(await open(koreanUrl, requestHeaders as Record<string, string>))).toBeNull();
     }
   });
@@ -364,14 +364,14 @@ describe("the language of the consent page", () => {
     const chose = async (siteLanguage?: "ko" | "en") => ({
       Cookie: await serializePreference(env, { siteLanguageSettled: true, siteLanguage }),
     });
-    expect(location(await open(koreanUrl, { ...(await chose("en")), "Accept-Language": "ko-KR" }))).toBe(englishPath);
+    expect(location(await open(koreanUrl, { ...(await chose("en")), "Accept-Language": "ko-KR" }))).toBe(translatedPath);
     expect(location(await open(koreanUrl, { ...(await chose("ko")), "Accept-Language": "en-US" }))).toBeNull();
     // A cookie from before the choice was saved names no language.
-    expect(location(await open(koreanUrl, { ...(await chose()), "Accept-Language": "en-US" }))).toBe(englishPath);
+    expect(location(await open(koreanUrl, { ...(await chose()), "Accept-Language": "en-US" }))).toBe(translatedPath);
   });
 
   it("stays at the English address once there", async () => {
-    const result = await open(`https://mollulog.net${englishPath}`, { "Accept-Language": "ko-KR" });
+    const result = await open(`https://mollulog.net${translatedPath}`, { "Accept-Language": "ko-KR" });
     expect(dataValue(result)).toMatchObject({ kind: "signed_out" });
   });
 });

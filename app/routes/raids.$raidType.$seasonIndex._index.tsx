@@ -32,7 +32,7 @@ import {
 import type { ClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats } from "~/lib/ranks/range-stats";
-import { parseSiteAddress } from "~/lib/site-language";
+import { NUMBER_LOCALES, parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { gameTerms } from "~/locales";
 import { messages } from "~/messages/raid-season/overview";
@@ -502,7 +502,7 @@ function CutlineTable({
                     </span>
                   </th>
                   <td className="py-1.5 pr-3 text-right text-v2-fg tabular-nums">
-                    {row.score.toLocaleString(language === "en" ? "en-US" : undefined)}
+                    {row.score.toLocaleString(language === "ko" ? undefined : NUMBER_LOCALES[language])}
                   </td>
                   <td className="py-1.5 pr-2 text-right text-v2-fg-secondary tabular-nums">
                     {time ? formatClearTimeMillisec(time.clearTimeMillisec) : "—"}

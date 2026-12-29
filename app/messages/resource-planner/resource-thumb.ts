@@ -16,4 +16,11 @@ export const messages = defineMessages({
     showName: ({ name }: { name: string | number }) => `Show the name of ${name}`,
     showNameWithCount: ({ count, name }: { count: string | number; name: string | number }) => `Show the name of ${name} ×${count}`,
   },
+  ja: {
+    item: "アイテム",
+    noImage: "画像なし",
+    noImageOf: ({ name }: { name: string | number }) => `${name}の画像なし`,
+    showName: ({ name }: { name: string | number }) => `${name}の名前を表示`,
+    showNameWithCount: ({ count, name }: { count: string | number; name: string | number }) => `${name}（${count}個）の名前を表示`,
+  },
 });

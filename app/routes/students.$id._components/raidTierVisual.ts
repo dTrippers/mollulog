@@ -19,6 +19,7 @@ export function formatTierKey(tier: number) {
 export function formatTierLabel(tierOrKey: number | string, language: SiteLanguage = "ko") {
   const tier = typeof tierOrKey === "number" ? tierOrKey : Number(tierOrKey.replace("tier", ""));
   if (tier > 5) {
+    if (language === "ja") return `固有${tier - 5}`;
     return language === "en" ? `Exclusive Weapon ${tier - 5}` : `고유 ${tier - 5}`;
   }
   return `★${tier}`;

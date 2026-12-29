@@ -12,4 +12,9 @@ export const messages = defineMessages({
     recruitment: "Recruitment",
     recruitmentSummary: "How recruiting works, Recruitment Charge and the Pyroxenes you need",
   },
+  ja: {
+    heading: "ゲームシステムを知る",
+    recruitment: "募集",
+    recruitmentSummary: "生徒の募集方法と呼び出しチャージ、必要な青輝石",
+  },
 });

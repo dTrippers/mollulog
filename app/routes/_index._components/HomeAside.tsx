@@ -13,10 +13,10 @@ import { gameTerms } from "~/locales";
 import { messages } from "~/messages/home/home-aside";
 import { type StudentGradingTagValue, sortStudentGradingTags } from "~/models/student-grading-tag";
 import type { HomeYoutubeChannelSection, YoutubeChannelKey } from "~/models/youtube";
-import type { EnglishHomeFeedPost } from "~/views/home-english";
+import type { TranslatedHomeFeedPost } from "~/views/home-translation";
 import { HomeEmpty, HomeFailureBlock, HomeSection } from "./HomePrimitives";
 
-export type HomeFeedState = { status: "success"; posts: EnglishHomeFeedPost[] } | { status: "error" };
+export type HomeFeedState = { status: "success"; posts: TranslatedHomeFeedPost[] } | { status: "error" };
 
 export type HomeYoutubeState = { status: "success"; sections: HomeYoutubeChannelSection[] } | { status: "error" };
 
@@ -24,7 +24,7 @@ export type HomeYoutubeChannelLink = { key: YoutubeChannelKey; url: string };
 
 // The item's target follows the existing community feed: an event opinion opens its event, a student review opens its
 // student, and a walkthrough opens its timeline. The item has no link when the post has no such target.
-function feedItemHref(post: EnglishHomeFeedPost): string | null {
+function feedItemHref(post: TranslatedHomeFeedPost): string | null {
   if (post.postType === "event_opinion" && post.subjectContentUid) {
     return post.subjectContentType === "live"
       ? `/lives/${post.subjectContentUid}`
@@ -67,7 +67,7 @@ function FeedStudentImage({
 }
 
 // The subject follows the existing feed: a student portrait and name, or an event line followed by pickup portraits.
-function feedContext(post: EnglishHomeFeedPost, language: SiteLanguage): ReactNode {
+function feedContext(post: TranslatedHomeFeedPost, language: SiteLanguage): ReactNode {
   const t = messages[language];
   if (post.postType === "student_review") {
     return post.subjectStudentUid && post.subjectStudentName ? (
@@ -150,7 +150,7 @@ export function markdownToPlainText(markdown: string): string {
 }
 
 // The body is the first text block: plaintext as written, markdown as plain text. Other blocks are not previewed.
-function feedBody(post: EnglishHomeFeedPost): string | null {
+function feedBody(post: TranslatedHomeFeedPost): string | null {
   for (const block of post.blocks) {
     if (block.type === "plaintext" && block.text.trim().length > 0) {
       return block.text.trim();
@@ -180,11 +180,11 @@ function FeedGradingTags({ tags }: { tags: StudentGradingTagValue[] }) {
 }
 
 // As in the existing feed preview, the author avatar stays beside the author, subject, and body column.
-function FeedItem({ post, timeZone }: { post: EnglishHomeFeedPost; timeZone: string }) {
+function FeedItem({ post, timeZone }: { post: TranslatedHomeFeedPost; timeZone: string }) {
   const language = useSiteLanguage();
   const t = messages[language];
   // What users write stays as written, which on this site is Korean.
-  const writtenLang = language === "en" ? "ko" : undefined;
+  const writtenLang = language === "ko" ? undefined : "ko";
   const href = feedItemHref(post);
   const context = feedContext(post, language);
   const body = feedBody(post);
@@ -338,7 +338,7 @@ export function HomeYoutubeBlock({
                 />
                 <div className="flex min-w-0 flex-col gap-1">
                   <p
-                    lang={language === "en" ? (video.channelKey === "jp" ? "ja" : "ko") : undefined}
+                    lang={language === "ko" ? undefined : video.channelKey === "jp" ? "ja" : "ko"}
                     className="text-sm leading-5 font-semibold text-v2-fg line-clamp-2"
                   >
                     {video.title}

@@ -16,4 +16,11 @@ export const messages = defineMessages({
     pickup: "Pick-Up Recruitment",
     other: "Recruitment",
   },
+  ja: {
+    recollect: "リコレクト募集",
+    encore: "アンコール募集",
+    pickupRerun: "復刻ピックアップ募集",
+    pickup: "ピックアップ募集",
+    other: "募集",
+  },
 });

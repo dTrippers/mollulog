@@ -1,6 +1,6 @@
 import { Link } from "react-router";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
-import type { StudentHeaderTextLanguages } from "~/domain/student-english-texts";
+import type { StudentHeaderTextLanguages } from "~/domain/student-translation";
 import { ResourceTypeEnum, type StudentHeaderQuery } from "~/graphql/graphql";
 import { cn } from "~/lib/utils";
 import { messages } from "~/messages/students/student-profile-facts";

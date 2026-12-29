@@ -17,7 +17,7 @@ import type { ContentFilterState } from "./content-filter-state";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 import { messages } from "~/messages/futures/futures-view-model";
 
-// Favorite counts from this value on are shown in 만 units, such as 1.2만, and as 12K in English.
+// Favorite counts from this value on are shown in 만 units, such as 1.2만, as 1.2万 in Japanese and as 12K in English.
 const FAVORITE_COUNT_MAN_THRESHOLD = 10000;
 const MS_PER_DAY = 24 * 60 * 60 * 1000;
 // In the order of `dayjs().day()`.
@@ -29,7 +29,8 @@ export function formatThousands(value: number): string {
 
 export function formatFavoriteCount(count: number, language: SiteLanguage = DEFAULT_SITE_LANGUAGE): string {
   if (count < FAVORITE_COUNT_MAN_THRESHOLD) return formatThousands(count);
-  return language === "en" ? `${(count / 1000).toFixed(1)}K` : `${(count / FAVORITE_COUNT_MAN_THRESHOLD).toFixed(1)}만`;
+  if (language === "en") return `${(count / 1000).toFixed(1)}K`;
+  return `${(count / FAVORITE_COUNT_MAN_THRESHOLD).toFixed(1)}${language === "ja" ? "万" : "만"}`;
 }
 
 export type FavoriteLabelState = {

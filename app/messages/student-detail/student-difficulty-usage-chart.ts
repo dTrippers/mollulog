@@ -10,4 +10,8 @@ export const messages = defineMessages({
     title: "Usage by Difficulty",
     empty: "Not enough entries yet.",
   },
+  ja: {
+    title: "難易度別の編成比率",
+    empty: "編成の記録が足りません",
+  },
 });

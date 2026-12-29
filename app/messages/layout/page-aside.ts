@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     label: "Page tools",
   },
+  ja: {
+    label: "補助ツール",
+  },
 });

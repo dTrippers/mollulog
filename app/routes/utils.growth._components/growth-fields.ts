@@ -1,5 +1,5 @@
 import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "~/domain/student-skill-configuration";
-import type { SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import {
   ABILITY_RELEASE_MAX_LEVEL,
@@ -135,60 +135,94 @@ export const GROWTH_TABS: GrowthTab[] = [
   { key: "ability", label: "능력 개방", groups: ["ability"] },
 ];
 
-// The English texts of the fields, groups and tabs above, which hold the Korean ones. Column names are short, because
+// The translated texts of the fields, groups and tabs above, which hold the Korean ones. Column names are short, because
 // a column is as wide as its number; `name` is the full one.
-const ENGLISH_FIELDS: Record<CurrentFieldKey, { label: string; name: string }> = {
-  level: { label: "Lv", name: "Level" },
-  weaponLevel: { label: "Wpn", name: "Exclusive Weapon Level" },
-  skillEx: { label: "EX", name: "EX Skill" },
-  skillNormal: { label: "Basic", name: "Basic Skill" },
-  skillEnhanced: { label: "Enh.", name: "Enhanced Skill" },
-  skillSub: { label: "Sub", name: "Sub Skill" },
-  equip1: { label: "1", name: "Equipment Slot 1 Tier" },
-  equip2: { label: "2", name: "Equipment Slot 2 Tier" },
-  equip3: { label: "3", name: "Equipment Slot 3 Tier" },
-  equipSpecial: { label: "Unique Item", name: "Unique Item" },
-  abilityHp: { label: "HP", name: "Talent Unlock Max HP" },
-  abilityAtk: { label: "ATK", name: "Talent Unlock ATK" },
-  abilityHeal: { label: "Heal", name: "Talent Unlock Healing" },
+const TRANSLATED_FIELDS: Record<TranslatedLanguage, Record<CurrentFieldKey, { label: string; name: string }>> = {
+  en: {
+    level: { label: "Lv", name: "Level" },
+    weaponLevel: { label: "Wpn", name: "Exclusive Weapon Level" },
+    skillEx: { label: "EX", name: "EX Skill" },
+    skillNormal: { label: "Basic", name: "Basic Skill" },
+    skillEnhanced: { label: "Enh.", name: "Enhanced Skill" },
+    skillSub: { label: "Sub", name: "Sub Skill" },
+    equip1: { label: "1", name: "Equipment Slot 1 Tier" },
+    equip2: { label: "2", name: "Equipment Slot 2 Tier" },
+    equip3: { label: "3", name: "Equipment Slot 3 Tier" },
+    equipSpecial: { label: "Unique Item", name: "Unique Item" },
+    abilityHp: { label: "HP", name: "Talent Unlock Max HP" },
+    abilityAtk: { label: "ATK", name: "Talent Unlock ATK" },
+    abilityHeal: { label: "Heal", name: "Talent Unlock Healing" },
+  },
+  ja: {
+    level: { label: "Lv", name: "レベル" },
+    weaponLevel: { label: "固有", name: "固有武器レベル" },
+    skillEx: { label: "EX", name: "EXスキル" },
+    skillNormal: { label: "NS", name: "ノーマルスキル" },
+    skillEnhanced: { label: "PS", name: "パッシブスキル" },
+    skillSub: { label: "SS", name: "サブスキル" },
+    equip1: { label: "1", name: "装備1 Tier" },
+    equip2: { label: "2", name: "装備2 Tier" },
+    equip3: { label: "3", name: "装備3 Tier" },
+    equipSpecial: { label: "愛用品", name: "愛用品" },
+    abilityHp: { label: "HP", name: "能力解放 最大HP" },
+    abilityAtk: { label: "攻撃力", name: "能力解放 攻撃力" },
+    abilityHeal: { label: "治癒力", name: "能力解放 治癒力" },
+  },
 };
 
-const ENGLISH_GROUP_LABELS: Record<GrowthGroupKey, string> = {
-  basic: "Basics",
-  skill: "Skills",
-  equipment: "Equipment Tier",
-  gear: "Unique Item",
-  ability: "Talent Unlock",
+const TRANSLATED_GROUP_LABELS: Record<TranslatedLanguage, Record<GrowthGroupKey, string>> = {
+  en: {
+    basic: "Basics",
+    skill: "Skills",
+    equipment: "Equipment Tier",
+    gear: "Unique Item",
+    ability: "Talent Unlock",
+  },
+  ja: {
+    basic: "基本情報",
+    skill: "スキル",
+    equipment: "装備Tier",
+    gear: "愛用品",
+    ability: "能力解放",
+  },
 };
 
-const ENGLISH_TAB_LABELS: Record<GrowthTab["key"], string> = {
-  basic: "Basics",
-  skill: "Skills",
-  equipment: "Equipment",
-  ability: "Talents",
+const TRANSLATED_TAB_LABELS: Record<TranslatedLanguage, Record<GrowthTab["key"], string>> = {
+  en: {
+    basic: "Basics",
+    skill: "Skills",
+    equipment: "Equipment",
+    ability: "Talents",
+  },
+  ja: {
+    basic: "基本情報",
+    skill: "スキル",
+    equipment: "装備",
+    ability: "能力解放",
+  },
 };
 
 export function groupLabel(group: GrowthGroup, language: SiteLanguage = "ko"): string {
-  return language === "en" ? ENGLISH_GROUP_LABELS[group.key] : group.label;
+  return isTranslatedLanguage(language) ? TRANSLATED_GROUP_LABELS[language][group.key] : group.label;
 }
 
 export function tabLabel(tab: GrowthTab, language: SiteLanguage = "ko"): string {
-  return language === "en" ? ENGLISH_TAB_LABELS[tab.key] : tab.label;
+  return isTranslatedLanguage(language) ? TRANSLATED_TAB_LABELS[language][tab.key] : tab.label;
 }
 
 export function fieldName(definition: FieldDefinition, language: SiteLanguage = "ko"): string {
-  return language === "en" ? ENGLISH_FIELDS[definition.key].name : definition.name;
+  return isTranslatedLanguage(language) ? TRANSLATED_FIELDS[language][definition.key].name : definition.name;
 }
 
 export function cellLabel(cell: GrowthCell, language: SiteLanguage = "ko"): string {
-  if (cell.kind === "tier") return language === "en" ? "Star" : "성급";
-  if (cell.kind === "relationship") return language === "en" ? "Rank" : "인연";
-  return language === "en" ? ENGLISH_FIELDS[cell.field.key].label : cell.field.label;
+  if (cell.kind === "tier") return { ko: "성급", en: "Star", ja: "★" }[language];
+  if (cell.kind === "relationship") return { ko: "인연", en: "Rank", ja: "絆" }[language];
+  return isTranslatedLanguage(language) ? TRANSLATED_FIELDS[language][cell.field.key].label : cell.field.label;
 }
 
 export function cellName(cell: GrowthCell, language: SiteLanguage = "ko"): string {
-  if (cell.kind === "tier") return language === "en" ? "Star Level" : "성급";
-  if (cell.kind === "relationship") return language === "en" ? "Relationship Rank" : "인연 랭크";
+  if (cell.kind === "tier") return { ko: "성급", en: "Star Level", ja: "レアリティ" }[language];
+  if (cell.kind === "relationship") return { ko: "인연 랭크", en: "Relationship Rank", ja: "絆ランク" }[language];
   return fieldName(cell.field, language);
 }
 

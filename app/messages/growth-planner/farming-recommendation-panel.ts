@@ -26,4 +26,16 @@ export const messages = defineMessages({
     hard: "Hard",
     otherDifficulty: ({ difficulty }: { difficulty: string | number }) => `Difficulty ${difficulty}`,
   },
+  ja: {
+    noStudents: "管理中の生徒がいません",
+    noStudentsDescription: "育成目標タブで生徒を追加すると、必要な装備設計図をもとに周回ステージを計算できます。",
+    nothingToFarm: "周回が必要な装備設計図はありません",
+    nothingToFarmDescription: "管理中の生徒の装備設計図は、必要数がすでに所持数で足りています。",
+    recommended: "おすすめの周回任務",
+    recommendedDescription: "必要な装備を集めるための掃討の優先順位を提案します。優先順位は判断基準によって異なるため、参考としてお使いください。",
+    noRecommendation: "「生徒育成プランナー」で目標を入力するか、難易度を選択してください",
+    normal: "NORMAL",
+    hard: "HARD",
+    otherDifficulty: ({ difficulty }: { difficulty: string | number }) => `難易度${difficulty}`,
+  },
 });

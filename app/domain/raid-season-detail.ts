@@ -367,7 +367,7 @@ export function formatScoreRangeLabel(
 
 /** A change between two shares in percentage points with its sign, such as "+3.2%p" or "−1.0%p". */
 export function formatPercentPointDelta(delta: number, language: SiteLanguage = "ko"): string {
-  const unit = language === "ko" ? "%p" : "pp";
+  const unit = { ko: "%p", en: "pp", ja: "pt" }[language];
   const points = delta * 100;
   if (!Number.isFinite(points) || Math.abs(points) < 0.05) return `0${unit}`;
   const sign = points > 0 ? "+" : "−";

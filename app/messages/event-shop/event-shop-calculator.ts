@@ -10,4 +10,8 @@ export const messages = defineMessages({
     result: "Results",
     selectEvent: "Select Event",
   },
+  ja: {
+    result: "計算結果",
+    selectEvent: "イベント選択",
+  },
 });

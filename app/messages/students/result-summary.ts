@@ -13,4 +13,9 @@ export const messages = defineMessages({
     remove: ({ filter }: { filter: string | number }) => `Remove ${filter}`,
     reset: "Reset",
   },
+  ja: {
+    countUnit: (_: { count: number }) => `人`,
+    remove: ({ filter }: { filter: string | number }) => `${filter}を解除`,
+    reset: "リセット",
+  },
 });

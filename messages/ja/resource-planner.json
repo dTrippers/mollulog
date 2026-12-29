@@ -1,0 +1,135 @@
+{
+  "resourceInventoryFilterPanel": {
+    "findByName": "名前で検索",
+    "namePlaceholder": "素材名",
+    "rarity": "レアリティ",
+    "ownership": "所持状況",
+    "shortageOnly": "不足素材のみ"
+  },
+  "resourceInventoryModel": {
+    "underOneStudent": "1人分未満",
+    "students": "{count}人分",
+    "noMatch": "条件に合う素材がありません",
+    "noMatchingShortage": "条件に合う不足素材がありません",
+    "noShortageInCalculated": "計算できた必要数では、不足している素材はありません",
+    "noShortage": "不足している素材はありません",
+    "noGoals": "生徒の育成目標を選んで、必要な素材数を計算しましょう",
+    "noNeededInCalculated": "計算できた範囲では、ここに必要な素材はありません",
+    "noNeeded": "ここには育成目標に必要な素材はありません",
+    "nothingToShow": "表示する素材がありません",
+    "choiceBoxes": "選択ボックス",
+    "universal": "万能",
+    "sources": {
+      "level": "生徒レベル",
+      "tier": "レアリティ",
+      "skill": "スキル",
+      "equipment": "装備Tier",
+      "gear": "愛用品",
+      "ability": "能力解放",
+      "relationship": "絆"
+    }
+  },
+  "resourcePageLinks": {
+    "resourcePlannerDescription": "素材ごとの所持数・必要数を管理",
+    "farmingCalculator": "周回計算機",
+    "farmingCalculatorShort": "周回計算機",
+    "farmingCalculatorDescription": "必要な装備を入手できるステージを計算",
+    "scanner": "ゲーム画面スキャン",
+    "scannerShort": "スキャン",
+    "scannerDescription": "アイテムのスクリーンショットから所持素材を認識",
+    "studentGrowthShort": "生徒育成プランナー",
+    "studentGrowthDescription": "育成目標に必要な素材を計算"
+  },
+  "resourceThumb": {
+    "item": "アイテム",
+    "noImage": "画像なし",
+    "noImageOf": "{name}の画像なし",
+    "showName": "{name}の名前を表示",
+    "showNameWithCount": "{name}（{count}個）の名前を表示"
+  },
+  "farming": {
+    "title": "周回計算機",
+    "description": "必要な装備を入手するためのステージを確認します",
+    "settings": "計算設定",
+    "difficulty": "ステージ難易度",
+    "normal": "NORMAL",
+    "hard": "HARD",
+    "highTierFirst": "上位Tier優先",
+    "highTierFirstDescription": "設計図の単価を反映して計算します",
+    "apply": "適用"
+  },
+  "needCompositionBar": {
+    "own": "所持",
+    "choiceBox": "選択ボックス使用",
+    "universal": "万能設計図で代用",
+    "shortage": "不足"
+  },
+  "expBalanceSummary": {
+    "required": "必要経験値",
+    "owned": "所持経験値",
+    "surplus": "余り経験値",
+    "shortage": "不足経験値"
+  },
+  "inventoryTile": {
+    "shortageSuffix": "個不足",
+    "surplusSuffix": "個余り",
+    "required": "必要",
+    "owned": "所持",
+    "quantityLabel": "{name}の所持数"
+  },
+  "inventoryTileDetail": {
+    "requiredOf": "必要{count}個のうち",
+    "owned": "所持",
+    "count": "{count}個",
+    "universalRate": "{total, plural, other {T{tier}設計図1個の代用には、万能設計図が{cost}個必要です。}}",
+    "universalUsed": "{total, plural, other {万能設計図を{count}個使用}}"
+  },
+  "needBreakdownContent": {
+    "expSummary": "必要経験値{total} · 生徒{students}人",
+    "itemSummary": "必要{total}個 · 生徒{students}人",
+    "count": "{count}個",
+    "gap": "（必要数の一部を計算できていません）",
+    "gapNote": "表示中の生徒は必要数の一部を計算できていないため、実際より少ない可能性があります。"
+  },
+  "resourceInventoryEditor": {
+    "modes": {
+      "all": "すべて",
+      "needed": "必要な素材",
+      "shortage": "不足素材"
+    },
+    "equipmentExpNote": "装備はTierごとに最大レベルまで強化するものとして計算します。",
+    "weaponExpNote": "武器種に合う素材と撃針は経験値1.5倍、それ以外の素材は基本経験値で計算します。",
+    "keyboardHint": "{key}+↓で必要数の内訳を表示",
+    "requirementGap": "一部の生徒の必要数を計算できていないため、必要数が実際より少ない可能性があります。",
+    "expBreakdown": "{title}の必要経験値の内訳",
+    "itemBreakdown": "{title}の必要数の内訳",
+    "unsavedSummary": "未保存の変更があります",
+    "unsavedNote": "{total, plural, other {変更した素材{count}件を保存します。}}",
+    "reset": "元に戻す",
+    "saving": "保存中...",
+    "saveAgain": "再保存",
+    "save": "保存",
+    "leaveConfirm": "保存していない変更があります。ページを離れますか？",
+    "credit": "クレジット",
+    "creditNeeded": "必要クレジット",
+    "shortageCount": "{count}種不足",
+    "sectionGap": "必要数に漏れがある可能性があります",
+    "relationshipCalculator": "絆ランク計算機",
+    "viewLabel": "{title}の表示",
+    "fromLevelOne": "レベル1→90基準で{equivalent}"
+  },
+  "inventory": {
+    "title": "素材プランナー",
+    "description": "各素材の所持数・必要数を管理します",
+    "filter": "検索・絞り込み",
+    "filterApplied": "（適用中）",
+    "signInRequired": "ログインが必要です",
+    "unsupportedMethod": "対応していないリクエスト方式です",
+    "invalidRequest": "リクエストの形式が正しくありません",
+    "itemsRequired": "保存する素材が必要です",
+    "invalidItems": "保存する素材を確認してください",
+    "nothingChanged": "変更された所持素材はありません",
+    "saveFailed": "所持素材を保存できませんでした。しばらくしてから、もう一度お試しください。",
+    "catalogFailed": "万能設計図の情報を読み込めませんでした。"
+  }
+}

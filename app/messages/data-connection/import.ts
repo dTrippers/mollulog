@@ -29,4 +29,17 @@ export const messages = defineMessages({
     tooMany: ({ max }: { max: number }) => `You can import up to ${formatNumber(max)} students at a time.`,
     unknownStudents: ({ count }: { count: number }) => `Couldn't import the data. It contains ${formatNumber(count)} ${pluralForm("en", count) === "one" ? `student` : `students`} not found in MolluLog.`,
   },
+  ja: {
+    title: "データのインポート",
+    description: "現在はSchaleDBとJustin163のプランナーに対応しています",
+    pending: "確認待ちのデータ一覧",
+    input: "インポートするデータ",
+    placeholder: "SchaleDBまたはJustin163のプランナーからエクスポートしたデータをここに入力してください",
+    importing: "処理中…",
+    submit: "インポート",
+    signInRequired: "ログインが必要です",
+    failed: "データをインポートできませんでした。しばらくしてからもう一度お試しください。",
+    tooMany: ({ max }: { max: number }) => `一度にインポートできる生徒データは最大${formatNumber(max)}人分です。`,
+    unknownStudents: ({ count }: { count: number }) => `データをインポートできませんでした。MolluLogで見つからない生徒が${formatNumber(count)}人含まれています。`,
+  },
 });

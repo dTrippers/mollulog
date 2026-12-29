@@ -7,16 +7,16 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { hasAccountLabel } from "~/domain/account-label";
 import { getLogger } from "~/lib/observability.server";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { messages as profileMessages } from "~/messages/profile/profile";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { isCommunityEngagementActionResult } from "~/models/community-engagement";
-import { createEnglishNameReader } from "~/models/english-content-namer";
+import { createNameReader } from "~/models/content-namer";
 import { getRecruitedStudents } from "~/models/recruited-student";
 import { getAllStudents } from "~/models/student";
 import { COMMUNITY_FEED_PAGE_SIZE, COMMUNITY_VISIBLE_POST_TYPES } from "~/views/community";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
-import { toEnglishHomeFeedPosts } from "~/views/home-english";
+import { toTranslatedHomeFeedPosts } from "~/views/home-translation";
 import { getRecruitmentRecordSummary } from "~/views/recruitment-record-summary.server";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { useUserLayout } from "./$username._components/user-layout";
@@ -52,11 +52,12 @@ async function loadFeed(
       ctx,
     });
     const enriched = await enrichCommunityFeedPosts(env, feedPage.items, { ctx, currentUserId: options.currentUserId });
-    // An English page shows the names of the game in English. The posts themselves stay as written.
+    // A translated page shows the names of the game in its language. The posts themselves stay as written.
     let namesUnavailable = false;
-    const english =
-      options.language === "en"
-        ? await toEnglishHomeFeedPosts(env, enriched.posts, createEnglishNameReader(env), ctx, (error) => {
+    const { language } = options;
+    const translation =
+      isTranslatedLanguage(language)
+        ? await toTranslatedHomeFeedPosts(env, language, enriched.posts, createNameReader(env, language), ctx, (error) => {
             namesUnavailable = true;
             logger.error("Profile feed names failed to load", error);
           })
@@ -65,8 +66,8 @@ async function loadFeed(
       page: feedPage.page,
       totalPages: feedPage.totalPages,
       signedIn,
-      studentsByUid: english ? {} : enriched.studentsByUid,
-      posts: english ?? enriched.posts,
+      studentsByUid: translation ? {} : enriched.studentsByUid,
+      posts: translation ?? enriched.posts,
       failed: false,
       ...(namesUnavailable ? { namesUnavailable } : {}),
     };

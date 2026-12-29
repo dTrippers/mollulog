@@ -14,4 +14,10 @@ export const messages = defineMessages({
     uidMissing: "Couldn't find the recruitment record to delete.",
     loadFailed: "Couldn't load the recruitment history.",
   },
+  ja: {
+    pageTitle: "募集履歴",
+    description: ({ username }: { username: string | number }) => `${username}先生の所持生徒の一覧を確認できます`,
+    uidMissing: "削除する募集記録を確認できません",
+    loadFailed: "募集記録を読み込めませんでした",
+  },
 });

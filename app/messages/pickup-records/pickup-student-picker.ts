@@ -26,4 +26,16 @@ export const messages = defineMessages({
     selected: "Selected",
     noResults: "No students found.",
   },
+  ja: {
+    pickup: "PU",
+    offPickup: "PU外",
+    remove: ({ name }: { name: string | number }) => `${name}を削除`,
+    addTo: ({ label }: { label: string | number }) => `${label}に追加`,
+    add: "追加",
+    findIn: ({ label }: { label: string | number }) => `${label}を探す`,
+    placeholder: "生徒名で検索",
+    pickupTarget: "PU対象",
+    selected: "選択中",
+    noResults: "検索結果がありません",
+  },
 });

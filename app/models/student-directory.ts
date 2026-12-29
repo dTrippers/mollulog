@@ -5,8 +5,8 @@ import type { StudentDirectoryQuery, StudentTerrainAdaptationRank } from "~/grap
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
 import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
-import { type GameText, gameTextValue, toGameText } from "~/lib/game-text";
-import type { SiteLanguage } from "~/lib/site-language";
+import { type GameText, gameTextValue, localizedFieldVariables, toGameText } from "~/lib/game-text";
+import type { SiteLanguage, TranslatedLanguage } from "~/lib/site-language";
 import { getForecastReleaseDates, koreanReleaseAt } from "~/models/forecast-release-dates.server";
 import { getEnglishStudentNames } from "~/models/student-name-translations.server";
 import type { Student } from "./student";
@@ -43,29 +43,30 @@ type DirectoryStudent<Text extends GameText, Name extends Text | null> = Omit<St
   } | null;
 };
 
-/** A student in the texts of either site language. */
+/** A student in the texts of any site language. */
 export type StudentDirectoryStudent = DirectoryStudent<GameText, GameText | null>;
 
 /** A student in Korean texts, which are plain strings with a name that is always there. */
 export type KoreanDirectoryStudent = DirectoryStudent<string, string>;
 
 /**
- * What each language's directory holds. The English one has BAQL's official English texts. Where one is missing, a name
- * is MolluLog's own English name; any other text, and a name MolluLog has none of, is Japanese, and null without that.
+ * What each language's directory holds. A translated one has BAQL's official texts in its language. Where an English one
+ * is missing, a name is MolluLog's own English name; any other text, and a name MolluLog has none of, is Japanese, and
+ * null without that.
  */
-type DirectoryStudents = { ko: KoreanDirectoryStudent; en: StudentDirectoryStudent };
+type DirectoryStudents = { ko: KoreanDirectoryStudent; en: StudentDirectoryStudent; ja: StudentDirectoryStudent };
 
 const studentDirectoryQuery = graphql(`
-  query StudentDirectory($english: Boolean!) {
+  query StudentDirectory($translated: Boolean!, $languages: [Language!]!) {
     students {
       uid
-      name @skip(if: $english)
-      familyName @skip(if: $english)
-      altNames @skip(if: $english)
-      localizedName(languages: [en, ja]) @include(if: $english) { language value }
-      localizedFamilyName(languages: [en, ja]) @include(if: $english) { language value }
-      japaneseName: localizedName(languages: [ja]) @include(if: $english) { language value }
-      japaneseFamilyName: localizedFamilyName(languages: [ja]) @include(if: $english) { language value }
+      name @skip(if: $translated)
+      familyName @skip(if: $translated)
+      altNames @skip(if: $translated)
+      localizedName(languages: $languages) @include(if: $translated) { language value }
+      localizedFamilyName(languages: $languages) @include(if: $translated) { language value }
+      japaneseName: localizedName(languages: [ja]) @include(if: $translated) { language value }
+      japaneseFamilyName: localizedFamilyName(languages: [ja]) @include(if: $translated) { language value }
       school
       initialTier
       order
@@ -78,8 +79,8 @@ const studentDirectoryQuery = graphql(`
       skillEffectTags
       club {
         uid
-        name @skip(if: $english)
-        localizedName(languages: [en, ja]) @include(if: $english) { language value }
+        name @skip(if: $translated)
+        localizedName(languages: $languages) @include(if: $translated) { language value }
       }
       studentVariant { primaryStudent { uid } }
       position
@@ -88,12 +89,12 @@ const studentDirectoryQuery = graphql(`
       role
       equipments
       catalog {
-        profile @skip(if: $english) {
+        profile @skip(if: $translated) {
           age
           schoolYear
           height
         }
-        localizedProfile(languages: [en, ja]) @include(if: $english) {
+        localizedProfile(languages: $languages) @include(if: $translated) {
           age { language value }
           schoolYear { language value }
           height { language value }
@@ -141,24 +142,27 @@ function koreanTexts(student: BaqlDirectoryStudent): DirectoryTexts<string, stri
   };
 }
 
-function englishTexts(student: BaqlDirectoryStudent): DirectoryTexts<GameText, GameText | null> {
-  const name = toGameText(student.localizedName, "en");
-  const familyName = gameTextValue(toGameText(student.localizedFamilyName, "en"));
+function translatedTexts(
+  student: BaqlDirectoryStudent,
+  language: TranslatedLanguage,
+): DirectoryTexts<GameText, GameText | null> {
+  const name = toGameText(student.localizedName, language);
+  const familyName = gameTextValue(toGameText(student.localizedFamilyName, language));
   const profile = student.catalog?.localizedProfile;
   // The family name and the other names are not shown; search reads them, so a Japanese name finds the student too.
   const otherNames = [student.japaneseName, student.japaneseFamilyName].flatMap((text) => {
-    const value = gameTextValue(toGameText(text, "en"));
+    const value = gameTextValue(toGameText(text, language));
     return value && value !== familyName && value !== gameTextValue(name) ? [value] : [];
   });
   return {
     name,
     familyName,
     altNames: otherNames,
-    clubName: toGameText(student.club?.localizedName, "en"),
+    clubName: toGameText(student.club?.localizedName, language),
     profile: {
-      age: toGameText(profile?.age, "en"),
-      schoolYear: toGameText(profile?.schoolYear, "en"),
-      height: toGameText(profile?.height, "en"),
+      age: toGameText(profile?.age, language),
+      schoolYear: toGameText(profile?.schoolYear, language),
+      height: toGameText(profile?.height, language),
     },
   };
 }
@@ -216,14 +220,18 @@ const DIRECTORY_SOURCES: {
   },
   en: {
     cacheKey: cacheKey("source", "student-directory", 3, "all:en"),
-    normalize: (student) => normalizeStudentDirectoryStudent(student, englishTexts(student)),
+    normalize: (student) => normalizeStudentDirectoryStudent(student, translatedTexts(student, "en")),
+  },
+  ja: {
+    cacheKey: cacheKey("source", "student-directory", 3, "all:ja"),
+    normalize: (student) => normalizeStudentDirectoryStudent(student, translatedTexts(student, "ja")),
   },
 };
 
 async function fetchStudentDirectoryFromBaql<Language extends SiteLanguage>(
   language: Language,
 ): Promise<CachedDirectoryStudent<DirectoryStudents[Language]>[]> {
-  const result = await runQuery(studentDirectoryQuery, { english: language === "en" });
+  const result = await runQuery(studentDirectoryQuery, localizedFieldVariables(language));
   if (result.error) {
     throw result.error;
   }
@@ -314,22 +322,26 @@ export async function syncStudentDirectory<Language extends SiteLanguage = "ko">
 }
 
 /**
- * The name of every student on the English site, by uid, for screens that name students without showing the directory:
- * BAQL's official English name, else MolluLog's own, else the Japanese one.
+ * The name of every student on a translated site, by uid, for screens that name students without showing the directory:
+ * BAQL's official name, else MolluLog's own English one, else the Japanese one.
  */
-export async function getEnglishStudentNamesByUid(env: Env): Promise<Map<string, GameText | null>> {
-  const students = await getStudentDirectoryStudents(env, true, "en");
+export async function getTranslatedStudentNamesByUid(
+  env: Env,
+  language: TranslatedLanguage,
+): Promise<Map<string, GameText | null>> {
+  const students = await getStudentDirectoryStudents(env, true, language);
   return new Map(students.map(({ uid, name }) => [uid, name]));
 }
 
 /**
- * Every student's name on the English site and the other texts the directory searches a student by, by uid, for screens
+ * Every student's name on a translated site and the other texts the directory searches a student by, by uid, for screens
  * that name and search students without showing the directory. The release state is not read.
  */
-export async function getEnglishStudentSearchNames(
+export async function getTranslatedStudentSearchNames(
   env: Env,
+  language: TranslatedLanguage,
 ): Promise<Map<string, { name: GameText | null; searchNames: string[] }>> {
-  const students = await readNamedStudents(env, "en", false);
+  const students = await readNamedStudents(env, language, false);
   return new Map(
     students.map(({ uid, name, familyName, altNames }) => [
       uid,

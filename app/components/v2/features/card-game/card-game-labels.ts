@@ -77,6 +77,15 @@ const missionText = {
     counts: (from: number, to: number) => `${from}–${to} perks`,
     range: (low: string, high: string) => `${low}–${high}`,
   },
+  ja: {
+    quantity: (quantity: number) =>
+      quantity >= 10000 && quantity % 10000 === 0
+        ? `${(quantity / 10000).toLocaleString("ja-JP")}万`
+        : quantity.toLocaleString("ja-JP"),
+    count: (count: number) => `${count}回`,
+    counts: (from: number, to: number) => `${from}〜${to}回`,
+    range: (low: string, high: string) => `${low}〜${high}`,
+  },
 } satisfies Record<SiteLanguage, unknown>;
 
 export function buildPerkMissionSummary(

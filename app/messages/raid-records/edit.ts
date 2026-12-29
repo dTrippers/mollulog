@@ -26,4 +26,16 @@ export const messages = defineMessages({
     deleting: "Deleting…",
     delete: "Delete",
   },
+  ja: {
+    documentTitle: "総力戦・大決戦の記録を編集",
+    list: "総力戦・大決戦の記録",
+    title: "記録を編集",
+    deleteRecord: "記録を削除",
+    score: ({ score }: { score: string | number }) => `${score}点`,
+    confirmation: "の記録を削除しますか？スコア・順位・メモ・編成はすべて消え、元に戻せません。",
+    confirmationStart: "",
+    cancel: "キャンセル",
+    deleting: "削除中…",
+    delete: "削除",
+  },
 });

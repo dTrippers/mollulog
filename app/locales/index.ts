@@ -1,5 +1,6 @@
 import type { SiteLanguage } from "~/lib/site-language";
 import * as en from "./en";
+import * as ja from "./ja";
 import * as ko from "./ko";
 
 type SameKeys<Table> = { [Key in keyof Table]: string };
@@ -66,5 +67,25 @@ export const gameTerms: Record<SiteLanguage, GameTerms> = {
     pickupGroupType: en.pickupGroupTypeLocale,
     minigameType: en.minigameTypeLabels,
     recruitmentLabel: en.recruitmentLabelLocale,
+  },
+  ja: {
+    attackType: ja.attackTypeLocale,
+    defenseType: ja.defenseTypeLocale,
+    defenseTypeShort: ja.defenseTypeShortLocale,
+    role: ja.roleLocale,
+    terrain: ja.terrainLocale,
+    contentType: { ...ja.eventTypeLocale, ...ja.raidTypeLocale },
+    difficulty: ja.difficultyLocale,
+    raidType: ja.raidTypeLocale,
+    timelineContentType: ja.timelineContentTypeLocale,
+    schoolShort: ja.schoolShortLocale,
+    tacticRole: ja.tacticRoleLocale,
+    position: ja.positionLocale,
+    equipmentType: ja.equipmentTypeLocale,
+    campaignCategory: ja.campaignCategoryLocale,
+    drillType: ja.drillTypeLocale,
+    pickupGroupType: ja.pickupGroupTypeLocale,
+    minigameType: ja.minigameTypeLabels,
+    recruitmentLabel: ja.recruitmentLabelLocale,
   },
 };

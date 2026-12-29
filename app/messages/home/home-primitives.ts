@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     retry: "Try again",
   },
+  ja: {
+    retry: "もう一度試す",
+  },
 });

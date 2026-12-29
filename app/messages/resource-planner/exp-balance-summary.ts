@@ -14,4 +14,10 @@ export const messages = defineMessages({
     surplus: "EXP Spare",
     shortage: "EXP Short",
   },
+  ja: {
+    required: "必要経験値",
+    owned: "所持経験値",
+    surplus: "余り経験値",
+    shortage: "不足経験値",
+  },
 });

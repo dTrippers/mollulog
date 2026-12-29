@@ -14,4 +14,10 @@ export const messages = defineMessages({
     invalidValue: "The setting value isn't valid.",
     saveFailed: "Couldn't save the setting.",
   },
+  ja: {
+    signinRequired: "ログインが必要です。",
+    badRequest: "不正なリクエストです。",
+    invalidValue: "設定値が正しくありません。",
+    saveFailed: "設定を保存できませんでした。",
+  },
 });

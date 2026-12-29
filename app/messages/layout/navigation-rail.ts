@@ -18,4 +18,12 @@ export const messages = defineMessages({
     mainMenu: "Main menu",
     favorites: "Favorites",
   },
+  ja: {
+    goHome: "MolluLogのホームへ移動",
+    logo: "MolluLog",
+    openSearch: "検索を開く",
+    openBanner: "サイトバナーを開く",
+    mainMenu: "メインメニュー",
+    favorites: "お気に入り",
+  },
 });

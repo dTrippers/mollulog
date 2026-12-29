@@ -16,6 +16,7 @@ import {
   CalculatorTextInput,
   type RaidScoreBossOption,
 } from "./CalculatorParts";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 
 export const STORAGE_KEY_TIME_TO_SCORE = "raid-score-util-timeToScore";
 
@@ -142,7 +143,7 @@ export function TimeToScoreCalculator({ bossOptions }: { bossOptions: RaidScoreB
         <CalculationResult
           Icon={CalculatorIcon}
           label={t.calculatedScore}
-          value={calculatedScore.toLocaleString(language === "en" ? "en-US" : undefined)}
+          value={calculatedScore.toLocaleString(language === "ko" ? undefined : NUMBER_LOCALES[language])}
         />
       )}
       {error && <CalculationError message={error} />}

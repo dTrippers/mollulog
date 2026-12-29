@@ -10,4 +10,8 @@ export const messages = defineMessages({
     editFavorites: "Edit favorite students",
     addPlan: "Add recruitment plan",
   },
+  ja: {
+    editFavorites: "お気に入り生徒を編集",
+    addPlan: "募集計画を追加",
+  },
 });

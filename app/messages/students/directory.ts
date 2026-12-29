@@ -10,4 +10,8 @@ export const messages = defineMessages({
     empty: "No students match these filters",
     list: "Student list",
   },
+  ja: {
+    empty: "条件に合う生徒がいません",
+    list: "生徒一覧",
+  },
 });

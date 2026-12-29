@@ -23,4 +23,14 @@ export const messages = defineMessages({
     viewRanks: "See ranks →",
     noTeams: "No team details.",
   },
+  ja: {
+    preparing: "攻略動画は準備中です",
+    finalRank: ({ rank }: { rank: number }) => `総合${formatNumber(rank)}位`,
+    noRank: "順位情報なし",
+    bestRank: ({ rank }: { rank: number }) => `編成最高${formatNumber(rank)}位`,
+    watch: ({ title }: { title: string | number }) => `${title}の動画を見る`,
+    party: ({ number }: { number: string | number }) => `部隊${number}`,
+    viewRanks: "この編成の順位を見る →",
+    noTeams: "編成情報がありません",
+  },
 });

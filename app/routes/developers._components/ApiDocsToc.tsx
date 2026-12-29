@@ -38,6 +38,7 @@ function createTocEntries(text: ApiDocsText): TocEntry[] {
 const tocEntries: Record<SiteLanguage, TocEntry[]> = {
   ko: createTocEntries(getApiDocsText("ko")),
   en: createTocEntries(getApiDocsText("en")),
+  ja: createTocEntries(getApiDocsText("ja")),
 };
 
 const TOC_CHANGE_EVENT = "mollulog:api-docs-toc";

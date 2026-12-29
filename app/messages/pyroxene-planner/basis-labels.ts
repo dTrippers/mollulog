@@ -12,4 +12,9 @@ export const messages = defineMessages({
     average_pity: "Average",
     ceil: "Pity",
   },
+  ja: {
+    average: "平均（天井未考慮）",
+    average_pity: "平均",
+    ceil: "天井",
+  },
 });

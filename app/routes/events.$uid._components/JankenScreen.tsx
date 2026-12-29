@@ -46,6 +46,7 @@ const emptyResourceRoles: JankenResourceRoles = { entryUid: null, shopUid: null,
 const expectedFormats = {
   ko: new Intl.NumberFormat(NUMBER_LOCALES.ko, { maximumFractionDigits: 1 }),
   en: new Intl.NumberFormat(NUMBER_LOCALES.en, { maximumFractionDigits: 1 }),
+  ja: new Intl.NumberFormat(NUMBER_LOCALES.ja, { maximumFractionDigits: 1 }),
 };
 const STUDENT_TIERS = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 const STUDENT_TARGET_TIERS = [3, 4, 6, 7, 8, 9];

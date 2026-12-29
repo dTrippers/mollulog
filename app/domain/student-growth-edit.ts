@@ -1,4 +1,4 @@
-import type { SiteLanguage } from "../lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { ABILITY_RELEASE_MAX_LEVEL, EQUIPMENT_LEVEL_MAX_LEVEL, getWeaponLevelMaxByTier } from "./student-growth-state";
 import { EX_SKILL_MAX_LEVEL, getExSkillLevelError } from "./student-skill-configuration";
 import { messages as validationMessages } from "~/messages/student-detail/validation";
@@ -62,8 +62,9 @@ export const STUDENT_GROWTH_EQUIPMENT_SLOTS = [
   levelField: StudentGrowthEditField;
 }[];
 
-// The same names for the English site. The Korean label stays on the range, which other screens read directly.
-const ENGLISH_FIELD_LABELS: Record<StudentGrowthEditField, string> = {
+// The same names for the translated sites. The Korean label stays on the range, which other screens read directly.
+const TRANSLATED_FIELD_LABELS: Record<TranslatedLanguage, Record<StudentGrowthEditField, string>> = {
+  en: {
   tier: "Star Level",
   level: "Student Level",
   weaponLevel: "Exclusive Weapon Level",
@@ -82,10 +83,31 @@ const ENGLISH_FIELD_LABELS: Record<StudentGrowthEditField, string> = {
   abilityHp: "Max HP Talent Unlock",
   abilityAtk: "ATK Talent Unlock",
   abilityHeal: "Healing Talent Unlock",
+  },
+  ja: {
+  tier: "レアリティ",
+  level: "生徒レベル",
+  weaponLevel: "固有武器レベル",
+  bond: "絆ランク",
+  skillEx: "EXスキル",
+  skillNormal: "ノーマルスキル",
+  skillEnhanced: "パッシブスキル",
+  skillSub: "サブスキル",
+  equip1: "装備1 Tier",
+  equip2: "装備2 Tier",
+  equip3: "装備3 Tier",
+  equip1Level: "装備1 レベル",
+  equip2Level: "装備2 レベル",
+  equip3Level: "装備3 レベル",
+  equipSpecial: "愛用品",
+  abilityHp: "能力解放 最大HP",
+  abilityAtk: "能力解放 攻撃力",
+  abilityHeal: "能力解放 治癒力",
+  },
 };
 
 export function studentGrowthFieldLabel(field: StudentGrowthEditField, language: SiteLanguage = "ko"): string {
-  return language === "en" ? ENGLISH_FIELD_LABELS[field] : STUDENT_GROWTH_EDIT_RANGES[field].label;
+  return isTranslatedLanguage(language) ? TRANSLATED_FIELD_LABELS[language][field] : STUDENT_GROWTH_EDIT_RANGES[field].label;
 }
 
 // What the student's catalog entry allows. The screen and the server read the same shape.

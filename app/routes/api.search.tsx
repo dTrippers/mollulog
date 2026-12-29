@@ -1,6 +1,7 @@
 import type { LoaderFunctionArgs } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import { getSearchableMenuItems } from "~/components/v2/layout/navigation/navigation-menu";
+import { type ContentNameSegments, contentNameText, isNameUnavailable } from "~/domain/content-name";
 import {
   type GlobalSearchEntry,
   type PreparedGlobalSearchEntry,
@@ -10,7 +11,8 @@ import {
 } from "~/domain/global-search";
 import { type GameText, gameTextValue } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
-import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, isSiteLanguage, isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
+import { createNameReader } from "~/models/content-namer";
 import { getSenseiChatAccess } from "~/models/sensei";
 import { getAllStudents } from "~/models/student";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
@@ -24,6 +26,7 @@ const SEARCH_RESULT_LIMIT = 5;
 const SEARCH_INDEX_TTL_MS = 10 * 60 * 1000;
 
 type SearchableTimelineContentType = (typeof SEARCHABLE_TIMELINE_CONTENT_TYPES)[number];
+type SearchableTimelineContent = TimelineContent & { contentType: SearchableTimelineContentType };
 
 type MenuSearchResult = {
   type: "menu";
@@ -41,7 +44,8 @@ type StudentSearchResult = {
 
 type EventSearchResult = {
   type: "event";
-  name: GameText;
+  /** On a translated site it can hold words in Japanese or Korean, which the screen marks. */
+  name: string;
   uid: string;
   to: string;
   contentType: SearchableTimelineContentType;
@@ -64,11 +68,12 @@ type SearchIndexCache = {
 const searchIndexCaches: Record<SiteLanguage, WeakMap<object, SearchIndexCache>> = {
   ko: new WeakMap(),
   en: new WeakMap(),
+  ja: new WeakMap(),
 };
 
 function isSearchableTimelineContent(
   content: TimelineContent,
-): content is TimelineContent & { contentType: SearchableTimelineContentType } {
+): content is SearchableTimelineContent {
   return SEARCHABLE_TIMELINE_CONTENT_TYPES.includes(content.contentType as SearchableTimelineContentType);
 }
 
@@ -119,7 +124,7 @@ async function getSearchIndex(env: Env, language: SiteLanguage, ctx?: ExecutionC
 
   const nextCache: SearchIndexCache = {
     expiresAt: Number.POSITIVE_INFINITY,
-    promise: language === "en" ? buildEnglishSearchIndex(env, ctx) : buildSearchIndex(env, ctx),
+    promise: isTranslatedLanguage(language) ? buildTranslatedSearchIndex(env, language, ctx) : buildSearchIndex(env, ctx),
   };
 
   caches.set(cacheKey, nextCache);
@@ -140,15 +145,20 @@ async function getSearchIndex(env: Env, language: SiteLanguage, ctx?: ExecutionC
   return nextCache.promise;
 }
 
+/** The latest row of every searchable content, the latest content first. */
+async function readSearchableContents(env: Env, ctx?: ExecutionContext) {
+  // The latest row of a content and the shown start follow the rows' dates by the rule, read for the searchable
+  // types only: the rule keeps a row's type, and no `content_uid` is shared with a type the index leaves out.
+  const contents = await getAllTimelineContentsMeta(env, { ctx }).then((rows) =>
+    applyTimelineDateRule(env, rows.filter(isSearchableTimelineContent), { ctx }),
+  );
+  return deduplicateTimelineContentsByContentUid(contents)
+    .filter(isSearchableTimelineContent)
+    .sort((a, b) => (a.startAt === b.startAt ? 0 : a.startAt < b.startAt ? 1 : -1));
+}
+
 async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
-  const [students, timelineContents] = await Promise.all([
-    getAllStudents(env, true),
-    // The latest row of a content and the shown start follow the rows' dates by the rule, read for the searchable
-    // types only: the rule keeps a row's type, and no `content_uid` is shared with a type the index leaves out.
-    getAllTimelineContentsMeta(env, { ctx }).then((contents) =>
-      applyTimelineDateRule(env, contents.filter(isSearchableTimelineContent), { ctx }),
-    ),
-  ]);
+  const [students, contents] = await Promise.all([getAllStudents(env, true), readSearchableContents(env, ctx)]);
 
   // Within a match tier, an original comes before its variants (a name with a label), then the earlier student by the
   // BAQL `order` the student lists sort by release with.
@@ -168,49 +178,61 @@ async function buildSearchIndex(env: Env, ctx?: ExecutionContext): Promise<Searc
     };
   });
 
-  // Within a match tier, the latest content comes first.
-  const eventEntries: GlobalSearchEntry<SearchResult>[] = deduplicateTimelineContentsByContentUid(timelineContents)
-    .filter(isSearchableTimelineContent)
-    .sort((a, b) => (a.startAt === b.startAt ? 0 : a.startAt < b.startAt ? 1 : -1))
-    .map((content) => ({
+  const eventEntries = contents.map(
+    (content): GlobalSearchEntry<SearchResult> => ({
       terms: { names: [content.name], longNames: [] },
-      result: {
-        type: "event",
-        name: content.name,
-        uid: content.uid,
-        to: `/events/${content.uid}`,
-        contentType: content.contentType,
-        startAt: content.startAt,
-      },
-    }));
+      result: contentSearchResult(content, content.name),
+    }),
+  );
 
   return prepareGlobalSearchEntries([...studentEntries, ...eventEntries]);
+}
+
+function contentSearchResult(content: SearchableTimelineContent, name: string): EventSearchResult {
+  return {
+    type: "event",
+    name,
+    uid: content.uid,
+    to: `/events/${content.uid}`,
+    contentType: content.contentType,
+    startAt: content.startAt,
+  };
+}
+
+/** A content's title in the language of the page, or the Korean one where the game data has none. */
+function translatedContentName(content: SearchableTimelineContent, segments: ContentNameSegments): string {
+  const name = contentNameText(segments);
+  return isNameUnavailable(name) ? content.name : name;
 }
 
 /**
  * Letter case and the full-width forms of Japanese text do not matter in an English search. The single Korean letters
  * that the index is made of stay as they are, because NFKC would turn them into other characters.
  */
-function foldEnglishSearchText(text: string): string {
+function foldTranslatedSearchText(text: string): string {
   return text.replace(/[^\u3131-\u318e]+/g, (part) => part.normalize("NFKC")).toLowerCase();
 }
 
-function foldEnglishSearchEntry(entry: SearchIndexEntry): SearchIndexEntry {
+function foldTranslatedSearchEntry(entry: SearchIndexEntry): SearchIndexEntry {
   return {
     ...entry,
-    names: entry.names.map(foldEnglishSearchText),
-    longNames: entry.longNames.map(foldEnglishSearchText),
+    names: entry.names.map(foldTranslatedSearchText),
+    longNames: entry.longNames.map(foldTranslatedSearchText),
   };
 }
 
 /**
- * The index of the English pages. Students are named as in the English directory and are also found by their Korean
- * names. Contents only have Korean names, so they come from the Korean index.
+ * The index of the pages of a translated site. Students are named as in the directory of its language and are also found by their Korean
+ * names, and contents by both of theirs. Without the game data's names, contents keep the Korean ones.
  */
-async function buildEnglishSearchIndex(env: Env, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
-  const [students, koreanIndex] = await Promise.all([
-    getStudentDirectoryStudents(env, true, "en"),
+async function buildTranslatedSearchIndex(env: Env, language: TranslatedLanguage, ctx?: ExecutionContext): Promise<SearchIndexEntry[]> {
+  const [students, koreanIndex, contents, nameContent] = await Promise.all([
+    getStudentDirectoryStudents(env, true, language),
     getSearchIndex(env, "ko", ctx),
+    readSearchableContents(env, ctx),
+    createNameReader(env, language).everyNamer((error) => {
+      getLogger(env, ctx, { route: "api.search.loader" }).error("Failed to read content names", error);
+    }),
   ]);
   const koreanStudentEntries = new Map(
     koreanIndex.flatMap((entry) => (entry.result.type === "student" ? [[entry.result.uid, entry] as const] : [])),
@@ -220,10 +242,10 @@ async function buildEnglishSearchIndex(env: Env, ctx?: ExecutionContext): Promis
   const studentEntries = [...students]
     .sort((a, b) => Number(isVariant(a.name)) - Number(isVariant(b.name)) || a.order - b.order)
     .map((student): SearchIndexEntry => {
-      const name = foldEnglishSearchText(gameTextValue(student.name) ?? "");
-      const familyName = foldEnglishSearchText(student.familyName ?? "");
-      const altNames = student.altNames.map(foldEnglishSearchText);
-      const [english] = prepareGlobalSearchEntries([
+      const name = foldTranslatedSearchText(gameTextValue(student.name) ?? "");
+      const familyName = foldTranslatedSearchText(student.familyName ?? "");
+      const altNames = student.altNames.map(foldTranslatedSearchText);
+      const [translation] = prepareGlobalSearchEntries([
         {
           terms: studentSearchTerms({
             name,
@@ -241,26 +263,31 @@ async function buildEnglishSearchIndex(env: Env, ctx?: ExecutionContext): Promis
       const [japaneseName = name, japaneseFamilyName = familyName] = altNames;
       return {
         // A student without a name has empty terms, which every search would find.
-        names: [...english.names, ...(korean?.names ?? [])].filter(Boolean),
-        longNames: [...english.longNames, ...altNames, `${japaneseFamilyName}${japaneseName}`, ...(korean?.longNames ?? [])].filter(Boolean),
-        result: english.result,
+        names: [...translation.names, ...(korean?.names ?? [])].filter(Boolean),
+        longNames: [...translation.longNames, ...altNames, `${japaneseFamilyName}${japaneseName}`, ...(korean?.longNames ?? [])].filter(Boolean),
+        result: translation.result,
       };
     });
 
-  const eventEntries = koreanIndex.flatMap((entry): SearchIndexEntry[] => {
-    const { result } = entry;
-    if (result.type !== "event") return [];
-    return [{ ...entry, result: { ...result, name: { value: gameTextValue(result.name), language: "ko" } } }];
-  });
+  const contentEntries = prepareGlobalSearchEntries(
+    contents.map((content): GlobalSearchEntry<SearchResult> => {
+      const name = translatedContentName(content, nameContent(content));
+      return {
+        terms: { names: [...new Set([name, content.name])], longNames: [] },
+        result: contentSearchResult(content, name),
+      };
+    }),
+  );
 
-  return [...studentEntries, ...eventEntries].map(foldEnglishSearchEntry);
+  return [...studentEntries, ...contentEntries].map(foldTranslatedSearchEntry);
 }
 
 export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<SearchResponse> => {
   const { searchParams } = new URL(request.url);
   const q = searchParams.get("q")?.trim() ?? "";
-  // The language of the page that searches. Content names only exist in Korean.
-  const language: SiteLanguage = searchParams.get("language") === "en" ? "en" : DEFAULT_SITE_LANGUAGE;
+  // The language of the page that searches.
+  const requested = searchParams.get("language") ?? "";
+  const language: SiteLanguage = isSiteLanguage(requested) ? requested : DEFAULT_SITE_LANGUAGE;
   if (!q) {
     return { results: [] };
   }
@@ -276,10 +303,10 @@ export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<
       language,
     );
     const preparedMenus = prepareGlobalSearchEntries(menuEntries);
-    return language === "en"
+    return isTranslatedLanguage(language)
       ? searchGlobalIndex(
-          [...preparedMenus.map(foldEnglishSearchEntry), ...index],
-          foldEnglishSearchText(q),
+          [...preparedMenus.map(foldTranslatedSearchEntry), ...index],
+          foldTranslatedSearchText(q),
           SEARCH_RESULT_LIMIT,
         )
       : searchGlobalIndex([...preparedMenus, ...index], q, SEARCH_RESULT_LIMIT);

@@ -10,4 +10,8 @@ export const messages = defineMessages({
     noImageOf: ({ name }: { name: string | number }) => `${name}: no image`,
     noCurrencyImage: "Currency: no image",
   },
+  ja: {
+    noImageOf: ({ name }: { name: string | number }) => `${name}の画像なし`,
+    noCurrencyImage: "財貨の画像なし",
+  },
 });

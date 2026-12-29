@@ -1,9 +1,10 @@
 import type { SiteLanguage } from "~/lib/site-language";
+import { boxGachaJa, cardGameJa, minigameDescriptionJa } from "~/locales/event-shop-ja";
 import { boxGachaLocale, cardGameLocale, minigameDescription } from "~/locales/ko";
 import { messages as cardFlipMessages } from "~/messages/event-minigames/card-flip";
 import { messages as jankenMessages } from "~/messages/event-minigames/janken";
 
-// The minigame screens' text in both site languages. The Korean text stays in `~/locales/ko`.
+// The minigame screens' text in every site language; the Japanese one is in `./event-shop-ja`. The Korean text stays in `~/locales/ko`.
 
 const number = (value: number) => value.toLocaleString("en-US");
 const compact = new Intl.NumberFormat("en-US", { notation: "compact", maximumFractionDigits: 2 });
@@ -25,25 +26,29 @@ export const boxGachaMessages: Record<SiteLanguage, typeof boxGachaLocale> = {
     prizeTag: "Prize",
     compositionInvalid: "Couldn't load the information",
   },
+  ja: boxGachaJa,
 };
 
 export function localizedMinigameDescription(minigameType: string, language: SiteLanguage): string | null {
   if (language === "ko") return minigameDescription(minigameType);
-  if (minigameType === "card_flip") return cardFlipMessages.en.minigameDescription;
+  if (minigameType === "card_flip") return cardFlipMessages[language].minigameDescription;
+  if (language === "ja") return minigameDescriptionJa[minigameType] ?? null;
   if (minigameType === "fortune_gacha") return "Expected rewards are averages and don't include any bonuses";
   if (minigameType === "box_gacha") return "Assumes you collect every reward of each round";
   if (minigameType === "clue_search") return "Calculates the clues and rewards of the selected rounds together";
   return null;
 }
 
-/** A score in each language's short form: 만 units in Korean and compact units in English. */
+/** A score in each language's short form: 만 units in Korean, 万 in Japanese and compact units in English. */
 export function formatJankenScore(score: number, language: SiteLanguage): string {
-  return language === "en" ? compact.format(score) : `${Math.floor(score / 10_000).toLocaleString()}만`;
+  if (language === "en") return compact.format(score);
+  return `${Math.floor(score / 10_000).toLocaleString()}${language === "ja" ? "万" : "만"}`;
 }
 
 /** The short score of a reward tier's option. The Korean one has no thousands separator. */
 export function formatJankenPresetScore(score: number, language: SiteLanguage): string {
-  return language === "en" ? compact.format(score) : `${Math.floor(score / 10_000)}만`;
+  if (language === "en") return compact.format(score);
+  return `${Math.floor(score / 10_000)}${language === "ja" ? "万" : "만"}`;
 }
 
 /** A student's tier goal: stars up to 5, then the level of the exclusive weapon. */
@@ -314,4 +319,4 @@ const cardGameEn: CardGameMessages = {
   },
 };
 
-export const cardGameMessages: Record<SiteLanguage, CardGameMessages> = { ko: cardGameLocale, en: cardGameEn };
+export const cardGameMessages: Record<SiteLanguage, CardGameMessages> = { ko: cardGameLocale, en: cardGameEn, ja: cardGameJa };

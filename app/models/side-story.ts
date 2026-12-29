@@ -2,15 +2,14 @@ import { graphql } from "~/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchLazySourceCached, ROUTE_CACHE_FRESH_TTL } from "~/lib/cache";
 import { toUtcIso, type UtcIsoString } from "~/lib/date-time";
-import { type GameText, toGameText } from "~/lib/game-text";
+import { type GameText, localizedFieldVariables, toGameText } from "~/lib/game-text";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 
 // BAQL's mini and group stories, and the students that open group stories, for the story screens. They are cached for
 // the route cache's fresh time, as the timeline date rule caches BAQL's mini story list, so a new date shows soon.
 
 const MINI_STORIES_CACHE_KEY = cacheKey("source", "story-mini", 1, "all");
 const GROUP_STORIES_CACHE_KEY = cacheKey("source", "story-group", 1, "all");
-const ENGLISH_MINI_STORIES_CACHE_KEY = cacheKey("source", "story-mini", 1, "all:en");
-const ENGLISH_GROUP_STORIES_CACHE_KEY = cacheKey("source", "story-group", 1, "all:en");
 const CLUB_STUDENTS_CACHE_KEY = cacheKey("source", "story-club-student", 1, "all");
 
 export type StorySchedule = { region: string; releasedAt: UtcIsoString };
@@ -19,7 +18,7 @@ export type BaqlMiniStory<Title extends GameText | null = string | null> = {
   uid: string;
   /**
    * On the Korean page the Korean title, else the Japanese one (a story BAQL created from a JP notice has only that); on
-   * the English page the English title, else the Japanese one. Null with neither.
+   * a translated page the title in its language, else the Japanese one. Null with neither.
    */
   title: Title;
   /** Null for a story BAQL created from a notice before the client gives the count. */
@@ -46,12 +45,12 @@ export type ClubStudent = {
 };
 
 const miniStoriesQuery = graphql(`
-  query StoryMiniStories($english: Boolean = false) {
+  query StoryMiniStories($translated: Boolean!, $languages: [Language!]!) {
     miniStories {
       uid
       title
       titleJa: title(language: ja)
-      localizedTitle(languages: [en, ja]) @include(if: $english) {
+      localizedTitle(languages: $languages) @include(if: $translated) {
         language
         value
       }
@@ -65,11 +64,11 @@ const miniStoriesQuery = graphql(`
 `);
 
 const groupStoriesQuery = graphql(`
-  query StoryGroupStories($english: Boolean = false) {
+  query StoryGroupStories($translated: Boolean!, $languages: [Language!]!) {
     groupStories {
       uid
       title
-      localizedTitle(languages: [en, ja]) @include(if: $english) {
+      localizedTitle(languages: $languages) @include(if: $translated) {
         language
         value
       }
@@ -108,14 +107,14 @@ function toSchedules(schedules: readonly { region: string; releasedAt: Date | st
   return schedules.map((schedule) => ({ region: schedule.region, releasedAt: toUtcIso(schedule.releasedAt) }));
 }
 
-async function fetchMiniStories(english: boolean) {
-  const { data, error } = await runQuery(miniStoriesQuery, { english });
+async function fetchMiniStories(language: SiteLanguage) {
+  const { data, error } = await runQuery(miniStoriesQuery, localizedFieldVariables(language));
   if (error || !data) throw error ?? new Error("failed to fetch mini stories");
   return data.miniStories;
 }
 
-async function fetchGroupStories(english: boolean) {
-  const { data, error } = await runQuery(groupStoriesQuery, { english });
+async function fetchGroupStories(language: SiteLanguage) {
+  const { data, error } = await runQuery(groupStoriesQuery, localizedFieldVariables(language));
   if (error || !data) throw error ?? new Error("failed to fetch group stories");
   return data.groupStories;
 }
@@ -126,7 +125,7 @@ export async function getMiniStories(env: Env, forceRefresh = false): Promise<Ba
     env,
     MINI_STORIES_CACHE_KEY,
     async () =>
-      (await fetchMiniStories(false)).map((story) => ({
+      (await fetchMiniStories(DEFAULT_SITE_LANGUAGE)).map((story) => ({
         uid: story.uid,
         title: story.title ?? story.titleJa ?? null,
         episodeCount: story.episodeCount,
@@ -137,15 +136,15 @@ export async function getMiniStories(env: Env, forceRefresh = false): Promise<Ba
   );
 }
 
-/** The mini stories with the titles of the English page, source cached. */
-export async function getEnglishMiniStories(env: Env): Promise<BaqlMiniStory<GameText | null>[]> {
+/** The mini stories with the titles of a translated page, source cached. */
+export async function getTranslatedMiniStories(env: Env, language: TranslatedLanguage): Promise<BaqlMiniStory<GameText | null>[]> {
   return fetchLazySourceCached(
     env,
-    ENGLISH_MINI_STORIES_CACHE_KEY,
+    cacheKey("source", "story-mini", 1, `all:${language}`),
     async () =>
-      (await fetchMiniStories(true)).map((story) => ({
+      (await fetchMiniStories(language)).map((story) => ({
         uid: story.uid,
-        title: toGameText(story.localizedTitle, "en"),
+        title: toGameText(story.localizedTitle, language),
         episodeCount: story.episodeCount,
         schedules: toSchedules(story.schedules),
       })),
@@ -172,19 +171,19 @@ export async function getGroupStories(env: Env, forceRefresh = false): Promise<B
   return fetchLazySourceCached(
     env,
     GROUP_STORIES_CACHE_KEY,
-    async () => (await fetchGroupStories(false)).map((story) => toGroupStory(story, story.title ?? null)),
+    async () => (await fetchGroupStories(DEFAULT_SITE_LANGUAGE)).map((story) => toGroupStory(story, story.title ?? null)),
     ROUTE_CACHE_FRESH_TTL,
     forceRefresh,
   );
 }
 
-/** The group stories with the titles of the English page, source cached. */
-export async function getEnglishGroupStories(env: Env): Promise<BaqlGroupStory<GameText | null>[]> {
+/** The group stories with the titles of a translated page, source cached. */
+export async function getTranslatedGroupStories(env: Env, language: TranslatedLanguage): Promise<BaqlGroupStory<GameText | null>[]> {
   return fetchLazySourceCached(
     env,
-    ENGLISH_GROUP_STORIES_CACHE_KEY,
+    cacheKey("source", "story-group", 1, `all:${language}`),
     async () =>
-      (await fetchGroupStories(true)).map((story) => toGroupStory(story, toGameText(story.localizedTitle, "en"))),
+      (await fetchGroupStories(language)).map((story) => toGroupStory(story, toGameText(story.localizedTitle, language))),
     ROUTE_CACHE_FRESH_TTL,
   );
 }

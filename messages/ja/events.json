@@ -1,0 +1,28 @@
+{
+  "runTypeLabels": {
+    "first": "開催",
+    "rerun": "復刻",
+    "permanent": "常設"
+  },
+  "eventCard": {
+    "current": "開催中",
+    "upcoming": "予定",
+    "noSchedule": "グローバル版の日程情報がありません"
+  },
+  "eventFilterPanel": {
+    "onlyUpcoming": "今後のイベントのみ",
+    "searchHeading": "名前で探す",
+    "searchLabel": "名前で探す",
+    "searchPlaceholder": "イベント名"
+  },
+  "page": {
+    "metaTitle": "ブルーアーカイブのイベント",
+    "title": "イベント",
+    "description": "ブルーアーカイブのイベント開催日程を確認しましょう",
+    "filterTitle": "イベントの絞り込み",
+    "total": "全{total}件",
+    "filtered": "全{total}件中{shown}件を表示",
+    "noMatch": "絞り込み条件に合うイベントはありません。",
+    "empty": "表示できるイベントがありません。"
+  }
+}

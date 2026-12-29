@@ -26,4 +26,16 @@ export const messages = defineMessages({
     memoryLobby: "Recollection Lobby",
     pyroxene: "Pyroxene",
   },
+  ja: {
+    unlock: {
+      neutral: ({ rank }: { rank: string | number }) => `絆ランク${rank}`,
+      met: ({ rank }: { rank: string | number }) => `絆ランク${rank}達成`,
+      unmet: ({ rank }: { rank: string | number }) => `絆ランク${rank}が必要`,
+    },
+    title: "絆ストーリー",
+    failed: "絆ストーリーを読み込めませんでした。",
+    episode: ({ episode }: { episode: string | number }) => `${episode}話`,
+    memoryLobby: "メモリアルロビー",
+    pyroxene: "青輝石",
+  },
 });

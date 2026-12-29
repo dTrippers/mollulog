@@ -104,7 +104,7 @@ const START_MARKER_GAP_PX = 3;
 
 function formatDate(dateKey: string, language: SiteLanguage): string {
   const [year, month, day] = dateKey.split("-").map(Number);
-  return new Intl.DateTimeFormat(language === "en" ? "en-US" : "ko-KR", {
+  return new Intl.DateTimeFormat(NUMBER_LOCALES[language], {
     year: "numeric",
     month: "long",
     day: "numeric",
@@ -460,7 +460,7 @@ export default function PlannerCalendarWeek({
                 <span className="whitespace-nowrap font-semibold max-sm:text-[11px]">
                   {language === "en"
                     ? ENGLISH_SHORT_MONTHS[Number(day.dateKey.slice(5, 7)) - 1]
-                    : `${Number(day.dateKey.slice(5, 7))}월`}
+                    : `${Number(day.dateKey.slice(5, 7))}${language === "ja" ? "月" : "월"}`}
                 </span>
               ) : null}
               <span

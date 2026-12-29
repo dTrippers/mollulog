@@ -21,17 +21,17 @@ describe("recruitment charge guide in English", () => {
       </SiteLanguageProvider>,
     );
 
-    const expectEnglish = () => {
+    const expectTranslated = () => {
       const spoken = Array.from(document.querySelectorAll("[aria-label], [alt], [title], [aria-valuetext]"), (element) =>
         ["aria-label", "alt", "title", "aria-valuetext"].map((name) => element.getAttribute(name) ?? "").join(" "),
       ).join(" ");
       expect(`${document.body.textContent} ${spoken}`).not.toMatch(/[가-힣]/);
     };
     expect(screen.getByRole("button", { name: "Free Pulls and Unique Recruitment Charges" })).toBeTruthy();
-    expectEnglish();
+    expectTranslated();
 
     fireEvent.change(screen.getByRole("slider"), { target: { value: "0" } });
     fireEvent.click(screen.getByRole("switch"));
-    expectEnglish();
+    expectTranslated();
   });
 });

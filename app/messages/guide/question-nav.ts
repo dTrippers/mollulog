@@ -10,4 +10,8 @@ export const messages = defineMessages({
     list: "Question list",
     heading: "Questions",
   },
+  ja: {
+    list: "質問一覧",
+    heading: "質問",
+  },
 });

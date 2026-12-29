@@ -12,4 +12,9 @@ export const messages = defineMessages({
     upcoming: "Upcoming",
     noSchedule: "No Global server schedule yet",
   },
+  ja: {
+    current: "開催中",
+    upcoming: "予定",
+    noSchedule: "グローバル版の日程情報がありません",
+  },
 });

@@ -10,4 +10,8 @@ export const messages = defineMessages({
     settings: "Recruitment opinion display settings",
     opinions: "Opinions",
   },
+  ja: {
+    settings: "募集に関する意見の表示設定",
+    opinions: "意見",
+  },
 });

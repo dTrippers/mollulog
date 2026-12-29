@@ -58,7 +58,7 @@ function uniqueDefenses(season: RaidPortalSeason) {
 // Each season's column is at least 1.875rem wide with a 0.25rem gap before it, so neighbouring "100%" labels keep a gap
 // between them. A section narrower than the label column plus every season at that pitch scrolls the chart sideways.
 // The label column holds the difficulty names, which are longer in English.
-const GRID_LABEL_WIDTH_REM = { ko: 3, en: 4 } as const;
+const GRID_LABEL_WIDTH_REM = { ko: 3, en: 4, ja: 4 } as const;
 const GRID_COLUMN_PITCH_REM = 1.875 + 0.25;
 
 // A cell of the label column: it stays at the left edge while the seasons scroll under it.
@@ -85,7 +85,7 @@ function visibleColumnRange(scroller: HTMLElement): VisibleRange {
 // seasons are in view; `overflow-clip` keeps a long name inside the group without making a scroll container.
 const GROUP_CLASS = "overflow-clip border-l border-v2-divider text-[0.6875rem] leading-4 text-v2-fg-tertiary";
 // Its offset is the label column's width.
-const GROUP_TEXT_CLASS = { ko: "sticky left-12", en: "sticky left-16" } as const;
+const GROUP_TEXT_CLASS = { ko: "sticky left-12", en: "sticky left-16", ja: "sticky left-16" } as const;
 
 // A season that gets keyboard focus under the label column, or past the right edge, scrolls fully into view; the
 // browser counts a column under the sticky label column as already visible.

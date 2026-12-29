@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     picker: "Choose star level",
   },
+  ja: {
+    picker: "★を選択",
+  },
 });

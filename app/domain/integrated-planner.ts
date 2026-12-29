@@ -443,7 +443,7 @@ export function getPlannerUnmatchedEventRewardLabel(
 ): string | null {
   if (!source.label) return null;
   if (!source.eventUid?.startsWith("main-story-reward:")) return source.label;
-  return `${language === "en" ? "Main Story Rewards" : "메인 스토리 보상"} · ${source.label}`;
+  return `${{ ko: "메인 스토리 보상", en: "Main Story Rewards", ja: "メインストーリー報酬" }[language]} · ${source.label}`;
 }
 
 function toInstantKey(value: string | Date): string {

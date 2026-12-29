@@ -13,4 +13,9 @@ export const messages = defineMessages({
     favorite: "Favorite",
     favoriteCount: ({ count }: { count: number }) => `${pluralForm("en", count) === "one" ? `Favorited by 1 Sensei` : `Favorited by ${count} Senseis`}`,
   },
+  ja: {
+    profile: "評価・統計",
+    favorite: "お気に入り",
+    favoriteCount: ({ count }: { count: number }) => `お気に入り${count}人`,
+  },
 });

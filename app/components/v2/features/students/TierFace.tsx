@@ -5,6 +5,7 @@ import { cn } from "~/lib/utils";
 /** The accessible meaning of a tier: "3성" for a star tier, "고유무기 2" for an exclusive weapon level. */
 export function tierMeaning(tier: number, language: SiteLanguage = "ko"): string {
   if (language === "en") return tier <= 5 ? `${tier}-star` : `Exclusive Weapon ${tier - 5}`;
+  if (language === "ja") return tier <= 5 ? `★${tier}` : `固有武器${tier - 5}`;
   return tier <= 5 ? `${tier}성` : `고유무기 ${tier - 5}`;
 }
 

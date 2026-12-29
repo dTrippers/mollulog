@@ -18,4 +18,12 @@ export const messages = defineMessages({
     noResults: "No results.",
     startBySearching: "Search for a student to start calculating.",
   },
+  ja: {
+    search: "生徒名で探す",
+    placeholder: "名前で探す...",
+    rank: "絆ランク",
+    noRank: "ランク未入力",
+    noResults: "検索結果がありません",
+    startBySearching: "生徒名を検索して、計算を始めましょう。",
+  },
 });

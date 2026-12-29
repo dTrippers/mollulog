@@ -33,7 +33,7 @@ import { Button, v2ButtonClassName } from "../../primitives/Button";
 import { NumberInput } from "../../primitives/NumberInput";
 import { Popover } from "../../primitives/Popover";
 import { StudentThumb } from "../students/StudentThumb";
-import { splitVisibleStudentName } from "../students/split-student-name";
+import { splitVisibleStudentName, joinStudentName } from "../students/split-student-name";
 import { TierFace, tierMeaning } from "../students/TierFace";
 import { TierStarPicker } from "../students/TierStarPicker";
 import { OwnedResourcesDialog, type OwnedResourceValues } from "./OwnedResources";
@@ -314,9 +314,7 @@ export const EventCard = forwardRef<HTMLDivElement, EventCardProps>(function Eve
   const tierStudentNames = tierStudent ? splitVisibleStudentName(tierStudent.name) : null;
   // The name with its variant, so a student is never mistaken for another variant of the same name.
   const tierStudentLabel = tierStudentNames
-    ? tierStudentNames.variant
-      ? `${tierStudentNames.name}${language === "en" ? " " : ""}(${tierStudentNames.variant})`
-      : tierStudentNames.name
+    ? joinStudentName(tierStudentNames.name, tierStudentNames.variant, language)
     : null;
   const closeTierPopover = () => setTierPopover((current) => (current ? { ...current, open: false } : null));
   const until = dayjs(event.until);

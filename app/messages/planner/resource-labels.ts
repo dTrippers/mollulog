@@ -12,4 +12,9 @@ export const messages = defineMessages({
     oneTimeTicket: "1-Recruitment Ticket",
     tenTimeTicket: "10-Recruitment Ticket",
   },
+  ja: {
+    pyroxene: "青輝石",
+    oneTimeTicket: "1回募集チケット",
+    tenTimeTicket: "10回募集チケット",
+  },
 });

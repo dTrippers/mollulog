@@ -20,4 +20,13 @@ export const messages = defineMessages({
     writeLabel: ({ resource }: { resource: string | number }) => `Write ${resource}`,
     noWrite: "No write permission",
   },
+  ja: {
+    legend: "権限",
+    data: "データ",
+    read: "読取",
+    write: "書込",
+    readLabel: ({ resource }: { resource: string | number }) => `${resource}の読み取り`,
+    writeLabel: ({ resource }: { resource: string | number }) => `${resource}の書き込み`,
+    noWrite: "書き込み権限なし",
+  },
 });

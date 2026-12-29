@@ -147,7 +147,7 @@ export function formatAuxiliaryContentPeriodLabel({
   }
 
   const since = formatInstant(contentStartAt, { timeZone, format: "MM/DD HH:mm" });
-  const undecided = language === "en" ? "TBD" : "미정";
+  const undecided = { ko: "미정", en: "TBD", ja: "未定" }[language];
   const until = contentEndAt ? formatInstant(contentEndAt, { timeZone, format: "MM/DD HH:mm" }) : undecided;
   return `${since} ~ ${until}`;
 }

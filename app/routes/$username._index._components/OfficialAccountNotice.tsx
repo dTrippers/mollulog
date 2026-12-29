@@ -12,7 +12,8 @@ export function OfficialAccountNotice() {
     <StatusNotice tone="neutral" boxed Icon={CheckBadgeIcon}>
       <p className="font-semibold text-v2-fg">{t.officialAccount}</p>
       <p className="text-v2-fg-secondary">
-        {t.contactBefore}{" "}
+        {t.contactBefore}
+        {language === "ja" ? null : " "}
         <Link to="/contact" className="font-medium text-v2-link underline underline-offset-2 hover:decoration-2 v2-interaction-transition">
           {t.contactLink}
         </Link>

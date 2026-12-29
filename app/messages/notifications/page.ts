@@ -20,4 +20,13 @@ export const messages = defineMessages({
     unlinkFailed: "Couldn't disconnect Discord notifications.",
     badRequest: "That request wasn't valid.",
   },
+  ja: {
+    title: "通知設定",
+    description: "コンテンツの日程を忘れないように、通知を受け取りましょう",
+    methodRequired: "通知方法の登録が必要です",
+    nothingEnabled: "オンになっている通知はありません",
+    saveFailed: "通知設定を保存できませんでした。",
+    unlinkFailed: "Discord通知の連携を解除できませんでした。",
+    badRequest: "不正なリクエストです。",
+  },
 });

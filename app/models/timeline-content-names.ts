@@ -1,30 +1,29 @@
 import {
   type ContentNameSegments,
-  composeEnglishContentName,
-  type EnglishContentNameRow,
-  type EnglishContentNameSources,
-} from "~/domain/english-content-name";
+  composeContentName,
+  type ContentNameRow,
+  type ContentNameSources,
+} from "~/domain/content-name";
 import { graphql } from "~/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
-import { toGameText } from "~/lib/game-text";
+import { GAME_TEXT_LANGUAGES, toGameText } from "~/lib/game-text";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
-const ENGLISH_CONTENT_NAMES_CACHE_KEY = cacheKey("source", "timeline-content-name", 2, "all:en");
-
-const englishTimelineContentNamesQuery = graphql(`
-  query EnglishTimelineContentNames($region: String!) {
+const translatedTimelineContentNamesQuery = graphql(`
+  query TranslatedTimelineContentNames($region: String!, $languages: [Language!]!) {
     eventContents {
       uid
-      localizedName(languages: [en, ja]) { language value }
+      localizedName(languages: $languages) { language value }
       japaneseName: localizedName(languages: [ja]) { language value }
     }
     miniStories {
       uid
-      localizedTitle(languages: [en, ja]) { language value }
+      localizedTitle(languages: $languages) { language value }
     }
     miniEventContents {
       uid
-      localizedName(languages: [en, ja]) { language value }
+      localizedName(languages: $languages) { language value }
     }
     campaigns(region: $region) {
       uid
@@ -39,39 +38,46 @@ const englishTimelineContentNamesQuery = graphql(`
   }
 `);
 
-async function fetchEnglishTimelineContentNames() {
+async function fetchTranslatedTimelineContentNames(language: TranslatedLanguage) {
   // Campaigns of the Korean server, as the schedule rows point to them.
-  const { data, error } = await runQuery(englishTimelineContentNamesQuery, { region: "gl" });
+  const { data, error } = await runQuery(translatedTimelineContentNamesQuery, {
+    region: "gl",
+    languages: GAME_TEXT_LANGUAGES[language],
+  });
   if (error || !data) {
     throw error ?? new Error("failed to fetch timeline content names");
   }
   return {
-    // The event list is searched by the Japanese title too, also for an event shown by its English one.
+    // The event list is searched by the Japanese title too, also for an event shown by another one.
     events: data.eventContents.map(({ uid, localizedName, japaneseName }) => ({
       uid,
-      name: toGameText(localizedName, "en"),
+      name: toGameText(localizedName, language),
       japaneseName: japaneseName?.value.trim() || null,
     })),
-    miniStories: data.miniStories.map(({ uid, localizedTitle }) => ({ uid, name: toGameText(localizedTitle, "en") })),
+    miniStories: data.miniStories.map(({ uid, localizedTitle }) => ({ uid, name: toGameText(localizedTitle, language) })),
     miniEvents: data.miniEventContents.map(({ uid, localizedName }) => ({
       uid,
-      name: toGameText(localizedName, "en"),
+      name: toGameText(localizedName, language),
     })),
     campaigns: data.campaigns,
     drills: data.jointFiringDrills,
   };
 }
 
-export function getEnglishTimelineContentNames(env: Env, forceRefresh = false) {
-  return fetchSourceCached(env, ENGLISH_CONTENT_NAMES_CACHE_KEY, fetchEnglishTimelineContentNames, forceRefresh, {
-    rejectOnForcedRefresh: true,
-  });
+export function getTranslatedTimelineContentNames(env: Env, language: TranslatedLanguage, forceRefresh = false) {
+  return fetchSourceCached(
+    env,
+    cacheKey("source", "timeline-content-name", 2, `all:${language}`),
+    () => fetchTranslatedTimelineContentNames(language),
+    forceRefresh,
+    { rejectOnForcedRefresh: true },
+  );
 }
 
 /** Names event and mini event rows only, from one cached read: for the navigation, which every page renders. */
-export async function getEnglishEventNamer(env: Env): Promise<(row: EnglishContentNameRow) => ContentNameSegments> {
-  const names = await getEnglishTimelineContentNames(env);
-  const sources: EnglishContentNameSources = {
+export async function getEventNamer(env: Env, language: TranslatedLanguage): Promise<(row: ContentNameRow) => ContentNameSegments> {
+  const names = await getTranslatedTimelineContentNames(env, language);
+  const sources: ContentNameSources = {
     events: new Map(names.events.map(({ uid, name }) => [uid, name])),
     miniEvents: new Map(names.miniEvents.map(({ uid, name }) => [uid, name])),
     miniStories: new Map(names.miniStories.map(({ uid, name }) => [uid, name])),
@@ -81,5 +87,5 @@ export async function getEnglishEventNamer(env: Env): Promise<(row: EnglishConte
     raidBosses: new Map(),
     raidScheduleBosses: new Map(),
   };
-  return (row) => composeEnglishContentName(row, sources);
+  return (row) => composeContentName(row, sources, language);
 }

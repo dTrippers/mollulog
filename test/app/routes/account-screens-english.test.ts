@@ -40,18 +40,18 @@ const SCREENS: [string, (args: never) => unknown, string, string][] = [
 ];
 
 describe("the account screens", () => {
-  it.each(SCREENS)("titles %s in each language", (pathname, meta, korean, english) => {
+  it.each(SCREENS)("titles %s in each language", (pathname, meta, korean, translation) => {
     expect(meta(metaArgs(pathname, "ko"))).toEqual([{ title: `${korean} | 몰루로그` }]);
-    expect(meta(metaArgs(pathname, "en"))).toEqual([{ title: `${english} | MolluLog` }]);
+    expect(meta(metaArgs(pathname, "en"))).toEqual([{ title: `${translation} | MolluLog` }]);
   });
 
   it("describes the contact screen in each language", () => {
     const korean = contactMeta(metaArgs("/contact", "ko")) as MetaDescriptor[];
-    const english = contactMeta(metaArgs("/contact", "en")) as MetaDescriptor[];
+    const translation = contactMeta(metaArgs("/contact", "en")) as MetaDescriptor[];
 
     expect(korean).toContainEqual({ title: "제안/문의 | 몰루로그" });
-    expect(english).toContainEqual({ title: "Feedback & Contact | MolluLog" });
-    expect(JSON.stringify(english)).not.toMatch(HANGUL);
+    expect(translation).toContainEqual({ title: "Feedback & Contact | MolluLog" });
+    expect(JSON.stringify(translation)).not.toMatch(HANGUL);
   });
 
   it("keeps a ticket title in another language out of the English document title", () => {

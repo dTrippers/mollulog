@@ -26,7 +26,7 @@ import {
   type OAuthApplication,
 } from "~/models/mollulog-oauth";
 import { ApplicationPermissionMatrix } from "./developers._components/ApplicationPermissionMatrix";
-import { applicationInputErrorsInEnglish, 
+import { applicationInputErrors, 
 } from "./developers._components/developer-messages";
 import { OAUTH_GUIDE_ANCHOR } from "./developers._components/OAuthGuide";
 import { requireOAuthAppManager } from "./developers._components/requireOAuthAppManager";
@@ -118,7 +118,7 @@ export async function action({ context, request, params }: ActionFunctionArgs) {
             intent,
             field: error.field,
             index: error.index,
-            message: language === "ko" ? error.message : applicationInputErrorsInEnglish[error.reason],
+            message: language === "ko" ? error.message : applicationInputErrors[language][error.reason],
           },
           { status: 400, headers: privateHeaders },
         );

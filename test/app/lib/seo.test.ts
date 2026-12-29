@@ -55,10 +55,11 @@ describe("page addresses by language", () => {
     const alternates = [
       { hrefLang: "ko", href: "https://mollulog.net/students" },
       { hrefLang: "en", href: "https://mollulog.net/en/students" },
+      { hrefLang: "ja", href: "https://mollulog.net/ja/students" },
       { hrefLang: "x-default", href: "https://mollulog.net/en/students" },
     ];
     expect(languageAlternates("/students")).toEqual(alternates);
-    for (const language of ["ko", "en"] as const) {
+    for (const language of ["ko", "en", "ja"] as const) {
       expect(localizedPageLinks("/students", language).slice(1)).toEqual(
         alternates.map((alternate) => ({ tagName: "link", rel: "alternate", ...alternate })),
       );

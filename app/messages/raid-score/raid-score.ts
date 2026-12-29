@@ -12,4 +12,9 @@ export const messages = defineMessages({
     difficultyNotHeld: "This difficulty hasn't been released for this boss yet.",
     invalidScore: "That isn't a valid score.",
   },
+  ja: {
+    clearTimeOutOfRange: "クリアタイムは0〜60分の範囲で入力してください",
+    difficultyNotHeld: "選択したボスは、この難易度がまだ開催されていません",
+    invalidScore: "無効なスコアです",
+  },
 });

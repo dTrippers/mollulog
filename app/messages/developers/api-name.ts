@@ -12,4 +12,9 @@ export const messages = defineMessages({
     center: "MolluLog Developer Center",
     beta: "Beta",
   },
+  ja: {
+    api: "MolluLog API",
+    center: "MolluLog開発者センター",
+    beta: "ベータ",
+  },
 });

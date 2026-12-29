@@ -30,4 +30,18 @@ export const messages = defineMessages({
     teams: "Teams",
     teamTitle: ({ number }: { number: string | number }) => `Team ${number}`,
   },
+  ja: {
+    title: "総力戦・大決戦の記録",
+    seasonTitle: ({ season }: { season: string | number }) => `${season}の記録`,
+    back: ({ username }: { username: string | number }) => `@${username}の総力戦・大決戦の記録`,
+    result: "結果",
+    score: "スコア",
+    notEntered: "未入力",
+    total: "合計",
+    rank: "順位",
+    noRank: "順位なし",
+    memo: "メモ",
+    teams: "編成",
+    teamTitle: ({ number }: { number: string | number }) => `部隊${number}`,
+  },
 });

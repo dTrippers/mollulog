@@ -62,6 +62,32 @@ const statusMessages: Record<SiteLanguage, Record<ErrorStatus, HttpStatusMessage
       message: "Please try again in a moment.",
     },
   },
+  ja: {
+    400: {
+      title: "リクエストを処理できません",
+      message: "入力内容を確認してから、もう一度お試しください。",
+    },
+    401: {
+      title: "ログインが必要です",
+      message: "続けるには、先にログインしてください。",
+    },
+    403: {
+      title: "アクセス権限がありません",
+      message: "このページを表示する権限がありません。",
+    },
+    404: {
+      title: "ページが見つかりません",
+      message: "URLが正しいか確認してください。",
+    },
+    405: {
+      title: "対応していないリクエストです",
+      message: "この方法ではリクエストを処理できません。",
+    },
+    500: {
+      title: "エラーが発生しました",
+      message: "しばらくしてからもう一度お試しください。",
+    },
+  },
 };
 
 export function normalizeHttpErrorStatus(status: unknown) {

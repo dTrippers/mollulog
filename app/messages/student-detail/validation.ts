@@ -25,4 +25,15 @@ export const messages = defineMessages({
     equipmentRange: ({ max, min, slot }: { max: string | number; min: string | number; slot: string | number }) => `Enter Equipment Slot ${slot} Level from ${min} to ${max}.`,
     range: ({ label, max, min }: { label: string | number; max: string | number; min: string | number }) => `Enter ${label} from ${min} to ${max}.`,
   },
+  ja: {
+    integer: ({ label }: { label: string | number }) => `${label}は整数で入力してください。`,
+    tierRange: ({ initialTier, maxWeaponTier }: { initialTier: string | number; maxWeaponTier: string | number }) => `★は★${initialTier}から固有武器★${maxWeaponTier}までの範囲で選んでください。`,
+    weaponBeforeEquip: "固有武器Lvは、固有武器を装備してから入力できます。",
+    weaponMax: ({ max, weaponTier }: { max: string | number; weaponTier: string | number }) => `固有武器★${weaponTier}では、固有武器Lvは${max}まで入力できます。`,
+    abilityBeforeEquip: "能力解放は固有武器を装備してから入力できます。",
+    notApplicable: ({ label }: { label: string | number }) => `${label}はこの生徒には入力できません。`,
+    equipmentUnknown: ({ slot }: { slot: string | number }) => `装備${slot}の情報を確認できませんでした。`,
+    equipmentRange: ({ max, min, slot }: { max: string | number; min: string | number; slot: string | number }) => `装備${slot}のLvは${min}から${max}の範囲で入力してください。`,
+    range: ({ label, max, min }: { label: string | number; max: string | number; min: string | number }) => `${label}は${min}〜${max}の範囲で入力してください。`,
+  },
 });

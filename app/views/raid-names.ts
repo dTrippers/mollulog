@@ -1,12 +1,12 @@
 // The English names of the bosses and students on the raid screens. A Korean page reads its names with the data itself,
 // so it reads nothing here.
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
 import type { RaidPartyStudentMap } from "~/domain/raid-party";
 import { gameTextLang, gameTextValue } from "~/lib/game-text";
 import type { GameTextLanguage } from "~/lib/game-text";
 import type { SiteLanguage } from "~/lib/site-language";
-import { getEnglishRaidBossNames } from "~/models/raid";
-import { getEnglishStudentSearchNames } from "~/models/student-directory";
+import { getTranslatedRaidBossNames } from "~/models/raid";
+import { getTranslatedStudentSearchNames } from "~/models/student-directory";
 
 type NamedRaid = { raidBoss: { uid: string; name: string | null | undefined } };
 
@@ -21,7 +21,7 @@ export async function loadRaidBossNaming(
   language: SiteLanguage,
 ): Promise<<Raid extends NamedRaid>(raid: Raid) => NamedRaidBoss<Raid>> {
   if (language === "ko") return (raid) => raid;
-  const names = new Map((await getEnglishRaidBossNames(env)).map(({ uid, name }) => [uid, name]));
+  const names = new Map((await getTranslatedRaidBossNames(env, language)).map(({ uid, name }) => [uid, name]));
   return (raid) => {
     const name = names.get(raid.raidBoss.uid) ?? null;
     return {
@@ -43,7 +43,7 @@ export async function loadRaidBossNamingOrUnavailable(
     return await loadRaidBossNaming(env, language);
   } catch (error) {
     onError(error);
-    return (raid) => ({ ...raid, raidBoss: { ...raid.raidBoss, name: NAME_UNAVAILABLE } });
+    return (raid) => ({ ...raid, raidBoss: { ...raid.raidBoss, name: NAME_UNAVAILABLE[language] } });
   }
 }
 
@@ -57,19 +57,19 @@ export async function loadRaidStudentNaming(
   language: SiteLanguage,
 ): Promise<(students: RaidPartyStudentMap) => RaidPartyStudentMap> {
   if (language === "ko") return (students) => students;
-  const names = await getEnglishStudentSearchNames(env);
+  const names = await getTranslatedStudentSearchNames(env, language);
   return (students) =>
     Object.fromEntries(
       Object.entries(students).map(([uid, student]) => {
-        const english = names.get(uid) ?? (student.primaryUid ? names.get(student.primaryUid) : undefined);
-        const name = english?.name ?? null;
+        const translation = names.get(uid) ?? (student.primaryUid ? names.get(student.primaryUid) : undefined);
+        const name = translation?.name ?? null;
         return [
           uid,
           {
             ...student,
             name: gameTextValue(name) ?? "",
             nameLanguage: gameTextLang(name),
-            altNames: [...new Set([...(student.altNames ?? []), ...(english?.searchNames ?? [])])],
+            altNames: [...new Set([...(student.altNames ?? []), ...(translation?.searchNames ?? [])])],
           },
         ];
       }),

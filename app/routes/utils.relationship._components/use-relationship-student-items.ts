@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { StudentFavoriteGift } from "~/domain/relationship-gifts";
+import { isTranslatedLanguage } from "~/lib/site-language";
 
 type StudentItemsResponse = { uid: string; name: string; favoriteItems: StudentFavoriteGift[] };
 type LoadState =
@@ -23,7 +24,7 @@ export function useRelationshipStudentItems(uid: string) {
   useEffect(() => {
     const controller = new AbortController();
     setState({ uid, status: "loading" });
-    const query = language === "en" ? "?language=en" : "";
+    const query = isTranslatedLanguage(language) ? `?language=${language}` : "";
     void fetch(`/api/students/${encodeURIComponent(uid)}/items${query}`, { signal: controller.signal })
       .then((response) => {
         if (!response.ok) throw new Error("Student gift request failed");

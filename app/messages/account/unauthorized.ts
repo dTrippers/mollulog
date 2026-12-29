@@ -10,4 +10,8 @@ export const messages = defineMessages({
     title: "Please sign in to continue",
     signIn: "Sign in",
   },
+  ja: {
+    title: "ログインしてご利用ください。",
+    signIn: "ログイン",
+  },
 });

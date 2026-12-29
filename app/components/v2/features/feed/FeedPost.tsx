@@ -15,7 +15,7 @@ import type { CommunityEngagementActionResult } from "~/models/community-engagem
 import type { NestedComment } from "~/models/content";
 import { sortStudentGradingTags } from "~/models/student-grading-tag";
 import type { EnrichedCommunityFeedPost, EnrichedCommunityPostBlock } from "~/views/community";
-import type { EnglishHomeFeedPost } from "~/views/home-english";
+import type { TranslatedHomeFeedPost } from "~/views/home-translation";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
 import { ForeignText } from "../../primitives/ForeignText";
@@ -42,8 +42,8 @@ import {
 
 // A post of an English page carries the language of each name that has no English one.
 export type FeedPostItem = EnrichedCommunityFeedPost &
-  Partial<Pick<EnglishHomeFeedPost, "subjectContentNameSegments" | "subjectStudentNameLanguage">> & {
-    pickupStudents: EnglishHomeFeedPost["pickupStudents"];
+  Partial<Pick<TranslatedHomeFeedPost, "subjectContentNameSegments" | "subjectStudentNameLanguage">> & {
+    pickupStudents: TranslatedHomeFeedPost["pickupStudents"];
   };
 export type FeedStudentsByUid = Record<string, { name: string }>;
 export type { FeedPostVariant } from "./FeedAttachments";

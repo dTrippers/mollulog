@@ -1,0 +1,74 @@
+{
+  "furniture": {
+    "pageTitle": "家具図鑑",
+    "pageDescription": "テーマごとの家具構成と所持状況を確認しましょう。",
+    "themeList": "テーマ一覧",
+    "themeNotFound": "テーマが見つかりません。",
+    "byTheme": "テーマ別",
+    "allFurniture": "すべての家具",
+    "signInToRecord": "ログインして所持数を記録",
+    "search": "検索",
+    "searchAndFilter": "検索と絞り込み",
+    "searchByName": "名前で検索",
+    "themePlaceholder": "家具またはテーマの名前",
+    "furniturePlaceholder": "家具名",
+    "clearFilters": "絞り込み解除",
+    "categoryFilter": "分類",
+    "rarityFilter": "レア度",
+    "interactionFilter": "家具モーションあり",
+    "resultSummary": "全{total, number}種中{shown, number}種を表示中",
+    "loading": "読み込み中...",
+    "retry": "もう一度試す",
+    "dataUnavailable": "家具図鑑のデータを確認できません。",
+    "noData": "家具情報はまだありません。",
+    "noThemes": "表示できるテーマはまだありません。",
+    "noResults": "検索結果がありません。",
+    "emptyTheme": "このテーマに登録された家具はありません。",
+    "noMatchingFurniture": "検索条件に合う家具はありません。",
+    "noFurniture": "登録された家具はまだありません。",
+    "viewTheme": "{name}テーマの詳細を見る",
+    "themeImage": "{name}の代表画像",
+    "noThemeImage": "代表画像なし",
+    "furnitureCount": "家具{value, number}種",
+    "categoryCount": "{value, number}種",
+    "ownedCount": "所持{owned}/{total}種",
+    "collectionProgress": "テーマの収集状況",
+    "enlargeImage": "{title}の画像を拡大表示",
+    "imageFailed": "{name}：画像を読み込めません",
+    "imageFailedText": "画像を読み込めません。",
+    "nameUnavailable": "名前不明",
+    "furnitureLabel": "{name}・レア度{rarity}",
+    "owned": "所持",
+    "quantityLabel": "{name}の所持数",
+    "unregistered": "未登録です。数を確認して0以上の値を入力してください。",
+    "confirmedNotOwned": "未所持として登録されています。",
+    "confirmedOwned": "所持しています。",
+    "categories": {
+      "furnitures": "家具",
+      "decorations": "装飾",
+      "interiors": "内装"
+    }
+  },
+  "furnitureInputErrors": {
+    "emptyRecorded": "記録した数は空欄にできません。",
+    "notNonNegativeInteger": "0以上の整数のみ入力できます。",
+    "exceedsMax": "最大数（2,147,483,647）を超えています。",
+    "saveFailed": "保存できませんでした。"
+  },
+  "furnitureInteractionStudentsPopover": {
+    "heading": "家具モーションのある生徒",
+    "show": "{furnitureName}の家具モーションがある生徒{count}人を表示",
+    "nameUnavailable": "名前不明"
+  },
+  "page": {
+    "documentTitle": "家具図鑑 | MolluLog"
+  },
+  "server": {
+    "loadError": "家具図鑑を読み込めませんでした。",
+    "invalidRequest": "リクエストを確認できません。",
+    "signInToSave": "所持数を保存するにはログインしてください。",
+    "invalidSaveRequest": "保存リクエストを確認できません。",
+    "furnitureNotFound": "図鑑に該当する家具がありません。",
+    "saveFailed": "家具の所持数を保存できませんでした。しばらくしてからもう一度お試しください。"
+  }
+}

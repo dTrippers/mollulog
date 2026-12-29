@@ -18,4 +18,12 @@ export const messages = defineMessages({
     deleting: "Deleting...",
     confirm: "Delete",
   },
+  ja: {
+    trigger: "このパスキーを削除",
+    legend: "パスキー削除の確認",
+    notice: "本当に削除しますか？削除したパスキーは復元できません。",
+    cancel: "キャンセル",
+    deleting: "削除中…",
+    confirm: "削除",
+  },
 });

@@ -17,7 +17,7 @@ export type PickupStudent = {
 };
 
 export function getPickupTypeLabel(type: string, language: SiteLanguage = "ko"): string {
-  return gameTerms[language].pickupGroupType[type] ?? (language === "ko" ? "픽업 모집" : "Pick-Up Recruitment");
+  return gameTerms[language].pickupGroupType[type] ?? { ko: "픽업 모집", en: "Pick-Up Recruitment", ja: "ピックアップ募集" }[language];
 }
 
 export function formatCount(value: number): string {

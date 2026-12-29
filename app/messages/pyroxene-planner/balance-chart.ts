@@ -14,4 +14,10 @@ export const messages = defineMessages({
     empty: "There is no schedule to chart yet",
     label: "Chart of expected Pyroxenes by date. The exact values are in the schedule below.",
   },
+  ja: {
+    pyroxene: ({ amount }: { amount: string | number }) => `青輝石${amount}`,
+    range: ({ high, low }: { high: string | number; low: string | number }) => `予想範囲（80%）${low}〜${high}`,
+    empty: "グラフに表示する予定がまだありません",
+    label: "日付ごとの青輝石の予想グラフ。詳しい値は下の予定にあります。",
+  },
 });

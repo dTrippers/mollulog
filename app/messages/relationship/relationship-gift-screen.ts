@@ -30,4 +30,18 @@ export const messages = defineMessages({
     failed: "Couldn't load gift data.",
     retry: "Try again",
   },
+  ja: {
+    resourcePlannerShort: "素材プランナー",
+    giftList: "贈り物一覧",
+    giftShort: "贈り物",
+    saveFailed: "保存できませんでした",
+    anotherGift: "別の贈り物",
+    intro: "贈り物を好む生徒を確認して、必要な数を計算できます",
+    chooseGift: "贈り物を選んでください",
+    chooseGiftDescription: "好む生徒と入力した数をここで確認できます。",
+    loadingGifts: "贈り物一覧を読み込み中",
+    loadingGiftData: "贈り物の情報を読み込み中",
+    failed: "贈り物の情報を読み込めませんでした。",
+    retry: "もう一度試す",
+  },
 });

@@ -28,4 +28,17 @@ export const messages = defineMessages({
     name: "Student Name",
     manual: "Manual Order",
   },
+  ja: {
+    trigger: "並び替えと表示設定",
+    sort: "並び替え",
+    needsTwo: "生徒が2人以上いると並び順を選択できます。",
+    view: "表示設定",
+    shortcuts: "− / + / 最大ボタンを表示",
+    plannerNewest: "プランナー登録が新しい順",
+    plannerOldest: "プランナー登録が古い順",
+    studentNewest: "生徒が新しい順",
+    studentOldest: "生徒が古い順",
+    name: "生徒名順",
+    manual: "手動",
+  },
 });

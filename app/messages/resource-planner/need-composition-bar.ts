@@ -14,4 +14,10 @@ export const messages = defineMessages({
     universal: "General Blueprints",
     shortage: "Short",
   },
+  ja: {
+    own: "所持",
+    choiceBox: "選択ボックス使用",
+    universal: "万能設計図で代用",
+    shortage: "不足",
+  },
 });

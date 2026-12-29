@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     screens: "Screens",
   },
+  ja: {
+    screens: "画面の切り替え",
+  },
 });

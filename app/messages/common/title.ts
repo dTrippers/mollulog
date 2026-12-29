@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     back: "Go back",
   },
+  ja: {
+    back: "上の階層へ戻る",
+  },
 });

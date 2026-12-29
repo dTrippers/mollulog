@@ -10,4 +10,8 @@ export const messages = defineMessages({
     switcher: "Forms",
     form: ({ name, number }: { name: string | number; number: string | number }) => `${name}, form ${number}`,
   },
+  ja: {
+    switcher: "フォームチェンジ",
+    form: ({ name, number }: { name: string | number; number: string | number }) => `${name}のフォーム${number}`,
+  },
 });

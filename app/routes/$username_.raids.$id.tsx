@@ -21,7 +21,7 @@ import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { isNameUnavailable } from "~/domain/content-name";
 import { nowUtcIso } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
@@ -43,7 +43,7 @@ export const meta: MetaFunction<typeof loader> = ({ data, params, location, matc
   if (data) {
     const { season } = data.row;
     // A title can't mark another language, so only a boss name in the page's language goes in it.
-    const boss = season.boss.nameLanguage || season.boss.name === NAME_UNAVAILABLE ? null : season.boss.name;
+    const boss = !season.boss.name || season.boss.nameLanguage || isNameUnavailable(season.boss.name) ? null : season.boss.name;
     const name = [raidRecordTypeLabel(season.raidType, language), `#${season.seasonIndex}`, boss]
       .filter(Boolean)
       .join(" ");

@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     signInRequired: "Sign-in required",
   },
+  ja: {
+    signInRequired: "ログインが必要",
+  },
 });

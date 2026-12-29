@@ -9,9 +9,9 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { DEFAULT_TIME_ZONE, normalizeTimeZone, nowUtcIso } from "~/lib/date-time";
 import { getLogger } from "~/lib/observability.server";
 import { DEFAULT_OPEN_GRAPH_IMAGE_URL, localizedPageLinks, metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { parseSiteAddress } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress } from "~/lib/site-language";
 import { messages } from "~/messages/home/page";
-import { createEnglishNameReader } from "~/models/english-content-namer";
+import { createNameReader } from "~/models/content-namer";
 import { getCommunityFeedPage } from "~/models/community.server";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
@@ -20,7 +20,7 @@ import { getHomeYoutubeChannelLinks, getHomeYoutubeSections } from "~/models/you
 import { settleViewerPair, settleViewerState } from "~/routes/futures._components/viewer-state";
 import { enrichCommunityFeedPosts } from "~/views/community.server";
 import { getHomeBirthdaySource, getHomeFavoritedCounts, getIndexContents, type HomeIndexContents } from "~/views/home";
-import { toEnglishHomeBirthdays, toEnglishHomeContents, toEnglishHomeFeedPosts } from "~/views/home-english";
+import { toTranslatedHomeBirthdays, toTranslatedHomeContents, toTranslatedHomeFeedPosts } from "~/views/home-translation";
 import {
   HomeChannelLinks,
   HomeFeedBlock,
@@ -74,14 +74,14 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
     const timeZone = normalizeTimeZone(preference.timeZone ?? DEFAULT_TIME_ZONE);
     const now = nowUtcIso();
 
-    // The English page reads each name source once, however many sections, birthdays and posts use it.
-    const englishNames = language === "en" ? createEnglishNameReader(env) : null;
+    // A translated page reads each name source once, however many sections, birthdays and posts use it.
+    const translation = isTranslatedLanguage(language) ? { language, names: createNameReader(env, language) } : null;
 
     // Public sources stream in. A rejected load becomes the explicit failure state of every section.
     const koreanContents = getIndexContents(env, false, ctx);
     const contents = (
-      englishNames
-        ? koreanContents.then((loaded) => toEnglishHomeContents(env, loaded, englishNames, ctx))
+      translation
+        ? koreanContents.then((loaded) => toTranslatedHomeContents(env, translation.language, loaded, translation.names, ctx))
         : koreanContents
     ).catch((error: unknown) => {
       logger.error("Failed to load home contents", error);
@@ -136,7 +136,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
       .then(
         async (enriched): Promise<HomeFeedState> => ({
           status: "success",
-          posts: englishNames ? await toEnglishHomeFeedPosts(env, enriched.posts, englishNames, ctx) : enriched.posts,
+          posts: translation ? await toTranslatedHomeFeedPosts(env, translation.language, enriched.posts, translation.names, ctx) : enriched.posts,
         }),
       )
       .catch((error: unknown): HomeFeedState => {
@@ -153,11 +153,11 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
       });
 
     const koreanBirthdays = getHomeBirthdaySource(env, { now, timeZone, ctx });
-    const birthdays = englishNames
+    const birthdays = translation
       ? koreanBirthdays
-          .then((source) => toEnglishHomeBirthdays(source, englishNames))
+          .then((source) => toTranslatedHomeBirthdays(translation.language, source, translation.names))
           .catch((error: unknown) => {
-            logger.error("Failed to load English birthday names", error);
+            logger.error("Failed to load translated birthday names", error);
             return { status: "error" as const };
           })
       : koreanBirthdays;

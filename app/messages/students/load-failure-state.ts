@@ -10,4 +10,8 @@ export const messages = defineMessages({
     studentListFailed: "Couldn't load the student list",
     retry: "Try again",
   },
+  ja: {
+    studentListFailed: "生徒一覧を読み込めませんでした",
+    retry: "もう一度試す",
+  },
 });

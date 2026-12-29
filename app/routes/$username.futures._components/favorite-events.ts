@@ -1,4 +1,4 @@
-import type { ContentNameSegments, EnglishContentNameRow } from "~/domain/english-content-name";
+import type { ContentNameSegments, ContentNameRow } from "~/domain/content-name";
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import { formatInstantDateKey, parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
 import type { GameTextLanguage } from "~/lib/game-text";
@@ -9,7 +9,7 @@ import type { ContentCommentWithSensei } from "~/models/content";
 import type { Role } from "~/models/content.d";
 import type { StudentSkillItems } from "~/models/student";
 
-export type NamedContent = EnglishContentNameRow & { uid: string; name: string };
+export type NamedContent = ContentNameRow & { uid: string; name: string };
 
 // How the events and students are named. The names as stored are the Korean ones; the English ones are read on the
 // server.
@@ -65,7 +65,7 @@ export type FavoriteEvent = {
   opinion: FavoriteEventOpinion;
 };
 
-type SourceContent = EnglishContentNameRow & {
+type SourceContent = ContentNameRow & {
   uid: string;
   name: string;
   contentType: string;
@@ -138,7 +138,7 @@ export function buildFavoriteEvent({
     const student = recruitment.student ? studentsByUid[recruitment.student.uid] : undefined;
     const skillItems = student ? (skillItemsByUid.get(student.uid)?.skillItems ?? []) : [];
     const schoolNames: Partial<Record<string, string>> =
-      language === "en" ? gameTerms.en.schoolShort : schoolNameLocale;
+      language === "ko" ? schoolNameLocale : gameTerms[language].schoolShort;
     return [
       {
         key: recruitment.favoriteKey,

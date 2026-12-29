@@ -10,4 +10,8 @@ export const messages = defineMessages({
     title: "This page is temporarily unavailable",
     description: "Please try again in a moment.",
   },
+  ja: {
+    title: "一時的にページを読み込めません",
+    description: "しばらくしてからもう一度お試しください。",
+  },
 });

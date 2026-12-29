@@ -8,4 +8,7 @@ export const messages = defineMessages({
   en: {
     required: "Required",
   },
+  ja: {
+    required: "必須",
+  },
 });

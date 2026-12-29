@@ -1,13 +1,13 @@
 import { type ActionFunctionArgs, data } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
-import { NAME_UNAVAILABLE } from "~/domain/english-content-name";
+import { NAME_UNAVAILABLE } from "~/domain/content-name";
 import type { MinigameConfig } from "~/domain/event-shop";
 import { createDefaultEventShopState, type EventShopState } from "~/domain/event-shop-state";
 import { buildEventShopStateIdentity } from "~/domain/event-shop-state-key";
 import { getLogger } from "~/lib/observability.server";
-import type { SiteLanguage } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, isSiteLanguage, isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { messages } from "~/messages/event-shop/stage-names";
-import { getEnglishEventShopResourceNames } from "~/models/english-event-shop-names";
+import { getTranslatedEventShopResourceNames } from "~/models/event-shop-names";
 import { getEventMetadata, getEventShopContent } from "~/models/event-content";
 import { getEventShopStates } from "~/models/event-shop-state";
 import { getRecruitedStudents } from "~/models/recruited-student";
@@ -181,8 +181,8 @@ function getEventShopPlanDisplayCatalog(
   };
 }
 
-async function englishEventName(
-  env: Env,
+async function translatedEventName(
+  env: Env, language: TranslatedLanguage,
   timelineUid: string,
   namer: PlannerNamer,
   ctx: ExecutionContext,
@@ -190,10 +190,10 @@ async function englishEventName(
 ): Promise<string> {
   try {
     const content = await getTimelineContent(env, timelineUid, { ctx });
-    return content ? namer.content(content) : NAME_UNAVAILABLE;
+    return content ? namer.content(content) : NAME_UNAVAILABLE[language];
   } catch (error) {
     onError(error);
-    return NAME_UNAVAILABLE;
+    return NAME_UNAVAILABLE[language];
   }
 }
 
@@ -209,7 +209,8 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
     );
   }
   // The page asks in its own language; the address of this API has none.
-  const language: SiteLanguage = isRecord(body) && body.language === "en" ? "en" : "ko";
+  const requestedLanguage = isRecord(body) && typeof body.language === "string" ? body.language : "";
+  const language: SiteLanguage = isSiteLanguage(requestedLanguage) ? requestedLanguage : DEFAULT_SITE_LANGUAGE;
   const t = messages[language];
   const requestId =
     isRecord(body) && typeof body.requestId === "string" && body.requestId.length <= 128 ? body.requestId : undefined;
@@ -258,8 +259,8 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
           if (shopContent) {
             let resource: CatalogNaming["resource"] = (_, koreanName) => koreanName;
             let namesUnavailable = plannerNamesUnavailable;
-            if (language === "en") {
-              const names = await getEnglishEventShopResourceNames(env, event.timelineUid, ctx).catch((error) => {
+            if (isTranslatedLanguage(language)) {
+              const names = await getTranslatedEventShopResourceNames(env, language, event.timelineUid, ctx).catch((error) => {
                 onNameError(error);
                 namesUnavailable = true;
                 return new Map<string, string>();
@@ -282,7 +283,7 @@ export const action = async ({ context, request }: ActionFunctionArgs) => {
           event,
           status: "available" as const,
           eventName:
-            language === "ko" ? metadata.name : await englishEventName(env, event.timelineUid, namer, ctx, onNameError),
+            language === "ko" ? metadata.name : await translatedEventName(env, language, event.timelineUid, namer, ctx, onNameError),
           identity,
           displayCatalog,
           defaultState,

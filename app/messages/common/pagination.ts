@@ -18,4 +18,12 @@ export const messages = defineMessages({
     jumpLabel: ({ total }: { total: string | number }) => `Page to go to (1–${total})`,
     jump: "Go",
   },
+  ja: {
+    nav: "ページ",
+    previous: "前のページ",
+    next: "次のページ",
+    page: ({ page }: { page: string | number }) => `${page}ページ`,
+    jumpLabel: ({ total }: { total: string | number }) => `移動先のページ（1〜${total}）`,
+    jump: "移動",
+  },
 });

@@ -40,4 +40,23 @@ export const messages = defineMessages({
     addRank: "Add rank and teams",
     saved: "Score saved to your records.",
   },
+  ja: {
+    recordServer: "記録のサーバー",
+    serverShort: {
+      kr: "グローバル",
+      jp: "日本",
+    },
+    server: {
+      kr: "グローバル版",
+      jp: "日本版",
+    },
+    saveFailed: (_: { message: string }) => `保存できませんでした`,
+    scoreRejected: (_: { message: string }) => `このスコアは保存できませんでした。数値を確認してください`,
+    retry: "もう一度試す",
+    myRecord: "自分の記録",
+    total: ({ score }: { score: string | number }) => `合計${score}`,
+    viewRecord: "記録を見る",
+    addRank: "順位・編成を入力",
+    saved: "自分の記録にスコアを保存しました",
+  },
 });

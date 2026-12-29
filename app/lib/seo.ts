@@ -8,8 +8,8 @@ import {
 } from "./site-language";
 
 export const SITE_NAME = "몰루로그";
-export const SITE_NAMES: Record<SiteLanguage, string> = { ko: SITE_NAME, en: "MolluLog" };
-const OPEN_GRAPH_LOCALES: Record<SiteLanguage, string> = { ko: "ko_KR", en: "en_US" };
+export const SITE_NAMES: Record<SiteLanguage, string> = { ko: SITE_NAME, en: "MolluLog", ja: "MolluLog" };
+const OPEN_GRAPH_LOCALES: Record<SiteLanguage, string> = { ko: "ko_KR", en: "en_US", ja: "ja_JP" };
 export const SITE_TAGLINE = "블루 아카이브의 미래시, 컨텐츠, 통계 정보 및 유틸리티 모음.";
 export const HOME_TITLE = "몰루로그 - 블루 아카이브 미래시/컨텐츠 및 유틸 모음";
 export const HOME_DESCRIPTION =
@@ -35,7 +35,7 @@ export type LanguageAlternate = { hrefLang: string; href: string };
 
 /**
  * The same screen in every language it exists in, itself included, for search engines. A screen in one language has
- * none. `x-default` is the page for a reader of neither language, which is the English one.
+ * none. `x-default` is the page for a reader of no site language, which is the English one.
  */
 export function languageAlternates(pathname: string): LanguageAlternate[] {
   const languages = siteLanguagesOf(pathname);

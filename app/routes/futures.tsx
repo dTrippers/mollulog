@@ -51,7 +51,7 @@ import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { useSignIn } from "~/contexts/SignInProvider";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { type ContentNameSegments, contentNameText } from "~/domain/english-content-name";
+import { type ContentNameSegments, contentNameText } from "~/domain/content-name";
 import { type EventImage, timelineContentEventImage } from "~/domain/event-image";
 import { type ContentFilterState, defaultContentFilterState } from "~/domain/futures/content-filter-state";
 import { groupFutureContents } from "~/domain/futures/content-timeline-grouping";
@@ -80,7 +80,7 @@ import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client"
 import { captureClientError } from "~/lib/observability.client";
 import { captureServerError, getLogger } from "~/lib/observability.server";
 import { localizedPageLinks, metaSiteLanguage, SITE_NAMES, socialMeta } from "~/lib/seo";
-import { parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { messages as futuresMessages } from "~/messages/futures/futures";
 import { messages } from "~/messages/futures/page";
@@ -88,13 +88,13 @@ import type { ContentCommentSummary, NestedComment } from "~/models/content";
 import type { EventType, RaidType } from "~/models/content.d";
 import { getContentsCommentSummaries } from "~/models/content.server";
 import { COMMENT_ENABLED_WITHOUT_RECRUITMENT_CONTENT_TYPES } from "~/models/content-rules";
-import { englishStudentName } from "~/models/english-recruitment-name";
+import { translatedStudentName } from "~/models/recruitment-name";
 import { getFavoritedCounts, getUserFavoritedStudents } from "~/models/favorite-students";
 import type { RecruitmentCompletionMeta } from "~/models/recruitment-result";
 import { getRecruitmentResultsByRecruitmentGroupUids } from "~/models/recruitment-result.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
-import { getEnglishContentNamer } from "~/models/english-content-namer";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
+import { getContentNamer } from "~/models/content-namer";
 import { type FutureContent, getFutureContents } from "~/views/futures";
 import type { ActionData as ContentsActionData } from "./api.contents";
 import type { ActionData as CommentActionData, CommentResponse } from "./api.contents.$uid.comments";
@@ -139,15 +139,16 @@ export const meta: MetaFunction = ({ location, matches }) => {
   ];
 };
 
-/** The names the English page writes over the Korean schedule: its content titles and recruited students. */
-async function readEnglishNames(env: Env) {
-  const [nameContent, students] = await Promise.all([getEnglishContentNamer(env), getEnglishStudentNamesByUid(env)]);
+/** The names a translated page writes over the Korean schedule: its content titles and recruited students. */
+async function readTranslatedNames(env: Env, language: TranslatedLanguage) {
+  const [nameContent, students] = await Promise.all([getContentNamer(env, language), getTranslatedStudentNamesByUid(env, language)]);
   return { nameContent, students };
 }
 
-function toEnglishContent(
+function toTranslatedContent(
   content: FutureContent,
-  { nameContent, students }: Awaited<ReturnType<typeof readEnglishNames>>,
+  { nameContent, students }: Awaited<ReturnType<typeof readTranslatedNames>>,
+  language: TranslatedLanguage,
 ): Pick<FutureContentsLoaderContent, "name" | "nameSegments" | "recruitments" | "raidInfo"> {
   const nameSegments = nameContent({ ...content, raidBossUid: content.raidInfo?.boss });
   const name = contentNameText(nameSegments);
@@ -156,7 +157,7 @@ function toEnglishContent(
     nameSegments,
     recruitments: content.recruitments.map((recruitment) => ({
       ...recruitment,
-      ...englishStudentName(recruitment.student?.uid, recruitment.studentName, students),
+      ...translatedStudentName(recruitment.student?.uid, recruitment.studentName, students, language),
     })),
     raidInfo: content.raidInfo ? { ...content.raidInfo, name } : undefined,
   };
@@ -181,16 +182,16 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
     // A contents failure is an explicit state. The page keeps its header and shows a failure message, never an empty list.
     const rawContentsPromise = ctx.tracing
       .enterSpan("future_contents", () =>
-        // The English page is not shown with Korean names, so a failed read of its names fails the contents.
-        Promise.all([getFutureContents(env, false, ctx), language === "en" ? readEnglishNames(env) : null]),
+        // A translated page is not shown with Korean names, so a failed read of its names fails the contents.
+        Promise.all([getFutureContents(env, false, ctx), isTranslatedLanguage(language) ? readTranslatedNames(env, language) : null]),
       )
       .then(
-        ([rawContents, englishNames]) => ({ status: "available" as const, rawContents, englishNames }),
+        ([rawContents, translatedNames]) => ({ status: "available" as const, rawContents, translatedNames }),
         (error: unknown) => {
           const errorContext = { route: "futures.loader", operation: "future_contents" };
           logger.error("Failed to load futures contents", error, errorContext);
           captureServerError(error, errorContext);
-          return { status: "unavailable" as const, rawContents: [] as FutureContent[], englishNames: null };
+          return { status: "unavailable" as const, rawContents: [] as FutureContent[], translatedNames: null };
         },
       );
     // The page's own reads (auth, favorite counts) fail as the contents do: an explicit failed page state, with the header
@@ -209,7 +210,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
           return { status: "unavailable" as const, user: null };
         },
       );
-    const [{ status: contentsReadStatus, rawContents, englishNames }, currentUserResult] = await Promise.all([
+    const [{ status: contentsReadStatus, rawContents, translatedNames }, currentUserResult] = await Promise.all([
       rawContentsPromise,
       currentUserPromise,
     ]);
@@ -248,7 +249,7 @@ export const loader = async ({ request, context }: LoaderFunctionArgs) => {
       raidInfo: content.raidInfo,
       raidSeasonUid: content.raidSeasonUid ?? null,
       eventImage: content.contentType !== "raid" ? timelineContentEventImage(content, now, language) : null,
-      ...(englishNames ? toEnglishContent(content, englishNames) : {}),
+      ...(translatedNames && isTranslatedLanguage(language) ? toTranslatedContent(content, translatedNames, language) : {}),
     }));
 
     const allStudentUids = contents

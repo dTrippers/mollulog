@@ -1,30 +1,34 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getLogger } from "~/lib/observability.server";
-import { createEnglishNameReader } from "~/models/english-content-namer";
-import { getEnglishMainStories } from "~/models/main-story";
-import { getEnglishRaidBossNames } from "~/models/raid";
-import { getEnglishStudentNamesByUid } from "~/models/student-directory";
+import { createNameReader } from "~/models/content-namer";
+import { getTranslatedMainStories } from "~/models/main-story";
+import { getTranslatedRaidBossNames } from "~/models/raid";
+import { getTranslatedStudentNamesByUid } from "~/models/student-directory";
 import { getTimelineContentsByUids } from "~/models/timeline-content.server";
-import { getEnglishTimelineContentNames } from "~/models/timeline-content-names";
+import { getTranslatedTimelineContentNames } from "~/models/timeline-content-names";
 import type { EnrichedCommunityFeedPost } from "~/views/community";
 import type { HomeIndexContents } from "~/views/home";
-import { toEnglishHomeBirthdays, toEnglishHomeContents, toEnglishHomeFeedPosts } from "~/views/home-english";
+import {
+  toTranslatedHomeBirthdays,
+  toTranslatedHomeContents,
+  toTranslatedHomeFeedPosts,
+} from "~/views/home-translation";
 
 jest.mock("~/lib/observability.server", () => ({ captureServerError: jest.fn(), getLogger: jest.fn() }));
 jest.mock("~/models/main-story", () => ({
   ...jest.requireActual<typeof import("~/models/main-story")>("~/models/main-story"),
-  getEnglishMainStories: jest.fn(),
+  getTranslatedMainStories: jest.fn(),
 }));
-jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn(), getEnglishRaidBossNames: jest.fn() }));
-jest.mock("~/models/student-directory", () => ({ getEnglishStudentNamesByUid: jest.fn() }));
+jest.mock("~/models/raid", () => ({ getAllRaidSchedules: jest.fn(), getTranslatedRaidBossNames: jest.fn() }));
+jest.mock("~/models/student-directory", () => ({ getTranslatedStudentNamesByUid: jest.fn() }));
 jest.mock("~/models/timeline-content.server", () => ({ getTimelineContentsByUids: jest.fn() }));
-jest.mock("~/models/timeline-content-names", () => ({ getEnglishTimelineContentNames: jest.fn() }));
+jest.mock("~/models/timeline-content-names", () => ({ getTranslatedTimelineContentNames: jest.fn() }));
 
-const mockedStudents = getEnglishStudentNamesByUid as jest.MockedFunction<typeof getEnglishStudentNamesByUid>;
-const mockedTimelineNames = getEnglishTimelineContentNames as jest.MockedFunction<
-  typeof getEnglishTimelineContentNames
+const mockedStudents = getTranslatedStudentNamesByUid as jest.MockedFunction<typeof getTranslatedStudentNamesByUid>;
+const mockedTimelineNames = getTranslatedTimelineContentNames as jest.MockedFunction<
+  typeof getTranslatedTimelineContentNames
 >;
-const mockedBosses = getEnglishRaidBossNames as jest.MockedFunction<typeof getEnglishRaidBossNames>;
+const mockedBosses = getTranslatedRaidBossNames as jest.MockedFunction<typeof getTranslatedRaidBossNames>;
 const logger = { debug: jest.fn(), info: jest.fn(), warn: jest.fn(), error: jest.fn() };
 const env = {} as Env;
 
@@ -74,14 +78,14 @@ describe("English home names", () => {
   it("fails only the recruitment when the student names cannot be read", async () => {
     mockedStudents.mockRejectedValue(new Error("students unavailable"));
 
-    const english = await toEnglishHomeContents(env, contents(), createEnglishNameReader(env));
+    const translation = await toTranslatedHomeContents(env, "en", contents(), createNameReader(env, "en"));
 
-    expect(english.recruitmentGroups).toEqual({ status: "error" });
-    expect(english.upcomingRecruitmentGroups).toEqual([]);
-    expect(english.events).toMatchObject({ status: "success", data: { main: { name: "Summer Sky's Promise" } } });
-    expect(english.raids.status).toBe("success");
-    expect(english.news).toEqual({ status: "success", data: news });
-    expect(logger.error).toHaveBeenCalledWith("Failed to load English names", expect.any(Error), {
+    expect(translation.recruitmentGroups).toEqual({ status: "error" });
+    expect(translation.upcomingRecruitmentGroups).toEqual([]);
+    expect(translation.events).toMatchObject({ status: "success", data: { main: { name: "Summer Sky's Promise" } } });
+    expect(translation.raids.status).toBe("success");
+    expect(translation.news).toEqual({ status: "success", data: news });
+    expect(logger.error).toHaveBeenCalledWith("Failed to load translated names", expect.any(Error), {
       section: "recruitment",
     });
   });
@@ -89,32 +93,33 @@ describe("English home names", () => {
   it("fails only the events when the event names cannot be read", async () => {
     mockedTimelineNames.mockRejectedValue(new Error("names unavailable"));
 
-    const english = await toEnglishHomeContents(env, contents(), createEnglishNameReader(env));
+    const translation = await toTranslatedHomeContents(env, "en", contents(), createNameReader(env, "en"));
 
-    expect(english.events).toEqual({ status: "error" });
-    expect(english.recruitmentGroups).toMatchObject({
+    expect(translation.events).toEqual({ status: "error" });
+    expect(translation.recruitmentGroups).toMatchObject({
       status: "success",
       data: [{ recruitments: [{ studentName: "Aru" }] }],
     });
-    expect(english.raids.status).toBe("success");
-    expect(english.overview.mainStoryContent).toEqual({ status: "success", data: null });
-    expect(english.news).toEqual({ status: "success", data: news });
+    expect(translation.raids.status).toBe("success");
+    expect(translation.overview.mainStoryContent).toEqual({ status: "success", data: null });
+    expect(translation.news).toEqual({ status: "success", data: news });
   });
 
   it("reads only the sources the shown rows need", async () => {
-    await toEnglishHomeContents(env, contents(), createEnglishNameReader(env));
+    await toTranslatedHomeContents(env, "en", contents(), createNameReader(env, "en"));
 
-    expect(getEnglishMainStories).not.toHaveBeenCalled();
+    expect(getTranslatedMainStories).not.toHaveBeenCalled();
   });
 
   it("reads the student names once for the sections, the birthdays and the feed", async () => {
-    const reader = createEnglishNameReader(env);
+    const reader = createNameReader(env, "en");
 
     await Promise.all([
-      toEnglishHomeContents(env, contents(), reader),
-      toEnglishHomeBirthdays({ status: "success", data: [{ uid: "10000", name: "아루" }] as never }, reader),
-      toEnglishHomeFeedPosts(
+      toTranslatedHomeContents(env, "en", contents(), reader),
+      toTranslatedHomeBirthdays("en", { status: "success", data: [{ uid: "10000", name: "아루" }] as never }, reader),
+      toTranslatedHomeFeedPosts(
         env,
+        "en",
         [{ pickupStudents: [{ uid: "10000", name: "아루" }] }] as unknown as EnrichedCommunityFeedPost[],
         reader,
       ),
@@ -130,10 +135,17 @@ describe("English home names", () => {
     ] as unknown as EnrichedCommunityFeedPost[];
     const onNameError = jest.fn();
 
-    const [post] = await toEnglishHomeFeedPosts(env, posts, createEnglishNameReader(env), undefined, onNameError);
+    const [post] = await toTranslatedHomeFeedPosts(
+      env,
+      "en",
+      posts,
+      createNameReader(env, "en"),
+      undefined,
+      onNameError,
+    );
 
     expect(post).toMatchObject({ body: "글", pickupStudents: [{ uid: "10000", name: "Name unavailable" }] });
     expect(onNameError).toHaveBeenCalledTimes(1);
-    await expect(toEnglishHomeFeedPosts(env, posts, createEnglishNameReader(env))).rejects.toThrow("failed");
+    await expect(toTranslatedHomeFeedPosts(env, "en", posts, createNameReader(env, "en"))).rejects.toThrow("failed");
   });
 });

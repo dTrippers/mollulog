@@ -33,4 +33,19 @@ export const messages = defineMessages({
       pending: "Pending",
     },
   },
+  ja: {
+    type: {
+      student_state: "生徒の現在の育成状況・育成目標",
+      student_tier: "生徒のレアリティ",
+      item_inventory: "アイテムの所持数",
+    },
+    itemCount: ({ count }: { count: number }) => `アイテム${formatNumber(count)}個`,
+    studentCount: ({ count }: { count: number }) => `生徒${formatNumber(count)}人`,
+    status: {
+      applied: "反映済み",
+      discarded: "削除済み",
+      expired: "期限切れ",
+      pending: "確認待ち",
+    },
+  },
 });

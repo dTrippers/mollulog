@@ -4,11 +4,12 @@ import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
 import { messages as unauthorizedMessages } from "~/messages/account/unauthorized";
 import { UnauthorizedState } from "./unauthorized._components/UnauthorizedState";
+import { isTranslatedLanguage } from "~/lib/site-language";
 
 // The Korean page has no title of its own.
 export const meta: MetaFunction = ({ matches }) => {
   const language = metaSiteLanguage(matches);
-  return language === "en" ? [{ title: `${unauthorizedMessages.en.title} | ${SITE_NAMES.en}` }] : [];
+  return isTranslatedLanguage(language) ? [{ title: `${unauthorizedMessages[language].title} | ${SITE_NAMES[language]}` }] : [];
 };
 
 export default function Unauthorized() {

@@ -12,4 +12,9 @@ export const messages = defineMessages({
     dialogTitle: ({ name }: { name: string | number }) => `${name} illustration`,
     imageAlt: ({ name }: { name: string | number }) => `${name} standing illustration`,
   },
+  ja: {
+    expand: "イラストを拡大",
+    dialogTitle: ({ name }: { name: string | number }) => `${name}のイラスト`,
+    imageAlt: ({ name }: { name: string | number }) => `${name}の立ち絵`,
+  },
 });

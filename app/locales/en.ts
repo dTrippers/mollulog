@@ -4,7 +4,7 @@ import type { TimelineContentType } from "~/models/timeline-content";
 import type { minigameTypeLabels as koreanMinigameTypeLabels } from "./ko";
 
 // English game terms follow the text of the Global client. The Korean counterparts are in `ko.ts`; colors and orders,
-// which no language changes, stay there too. `index.ts` pairs the two for screens that exist in both languages.
+// which no language changes, stay there too. `index.ts` pairs the languages for screens that exist in all of them.
 
 export const attackTypeLocale: Record<Attack, string> = {
   explosive: "Explosive",

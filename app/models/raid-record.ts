@@ -275,6 +275,7 @@ export async function applyRaidRecordChartScore(
     throw new InvalidRaidRecordError(
       "이 시즌에 없는 방어 타입의 점수예요.",
       "There is a score for a defense type this season doesn't have.",
+      "このシーズンにない防御タイプのスコアがあります。",
     );
   }
   const key = { server: season.server, raidType: season.raidType, seasonIndex: season.seasonIndex };

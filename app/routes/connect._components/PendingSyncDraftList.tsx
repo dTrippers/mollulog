@@ -8,6 +8,7 @@ import { messages } from "~/messages/data-connection/pending-sync-draft-list";
 import type { SyncDraftSummary } from "~/models/sync-draft";
 import { ConnectStateMessage } from "./ConnectStateMessage";
 import { formatDraftTimestamp, syncDraftCountLabel, syncDraftToolName, syncDraftTypeLabel } from "./sync-draft-labels";
+import { isTranslatedLanguage } from "~/lib/site-language";
 
 export type PendingSyncDraft = SyncDraftSummary & { entryCount: number };
 
@@ -41,7 +42,7 @@ export default function PendingSyncDraftList({ drafts }: { drafts: PendingSyncDr
               </p>
               <p className="mt-0.5 text-xs text-v2-fg-tertiary tabular-nums">
                 {[
-                  formatDraftTimestamp(draft.createdAt, language === "en" ? timeZone : undefined),
+                  formatDraftTimestamp(draft.createdAt, isTranslatedLanguage(language) ? timeZone : undefined),
                   syncDraftTypeLabel(draft.type, language),
                   syncDraftCountLabel(draft.type, draft.entryCount, language),
                 ]

@@ -7,7 +7,7 @@ import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
-import { localizedPath, SITE_LANGUAGES, type SiteLanguage } from "~/lib/site-language";
+import { localizedPath, openSiteLanguages, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { messages } from "~/messages/layout/navigation-settings-popover";
 import { v2FocusRing } from "../styles";
@@ -15,7 +15,7 @@ import { NavigationPopoverSurface } from "./NavigationPopoverSurface";
 import { type NavigationPopoverPlacement, useNavigationPopover } from "./use-navigation-popover";
 
 // Each language carries its own name, so a visitor finds it on a page they cannot read.
-const LANGUAGE_NAMES: Record<SiteLanguage, string> = { ko: "한국어", en: "English" };
+const LANGUAGE_NAMES: Record<SiteLanguage, string> = { ko: "한국어", en: "English", ja: "日本語" };
 
 type NavigationSettingsPopoverProps = {
   placement: NavigationPopoverPlacement;
@@ -118,11 +118,13 @@ export function NavigationSettingsPopover({
               />
             </div>
           </div>
-          <div className="flex min-h-10 items-center gap-3 rounded-md px-2 py-2">
-            <LanguageIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-            <span className="min-w-0 flex-1 text-sm text-v2-fg" aria-hidden="true">
-              {t.language}
-            </span>
+          <div className="space-y-2 p-2">
+            <div className="flex items-center gap-3">
+              <LanguageIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
+              <span className="min-w-0 flex-1 text-sm text-v2-fg" aria-hidden="true">
+                {t.language}
+              </span>
+            </div>
             <LanguageLinks label={t.language} switchingTo={switchingTo} onLinkClick={onLanguageLinkClick} />
           </div>
         </NavigationPopoverSurface>
@@ -144,8 +146,8 @@ function LanguageLinks({
   const currentLanguage = useSiteLanguage();
   const { pathname, search } = useLocation();
   return (
-    <nav aria-label={label} className="inline-flex shrink-0 gap-0.5 rounded-md bg-v2-inset p-0.5">
-      {SITE_LANGUAGES.map((language) => {
+    <nav aria-label={label} className="flex gap-0.5 rounded-md bg-v2-inset p-0.5">
+      {openSiteLanguages().map((language) => {
         const isMarked = language === (switchingTo ?? currentLanguage);
         return (
           <a
@@ -155,7 +157,7 @@ function LanguageLinks({
             hrefLang={language}
             aria-current={language === currentLanguage ? "page" : undefined}
             className={cn(
-              "inline-flex min-h-6 items-center rounded-md px-2 text-xs whitespace-nowrap v2-interaction-transition",
+              "inline-flex min-h-7 flex-1 basis-0 items-center justify-center rounded-md px-2 text-xs whitespace-nowrap v2-interaction-transition",
               isMarked
                 ? "bg-v2-elevated font-semibold text-v2-fg shadow-sm"
                 : "font-medium text-v2-fg-secondary hover:text-v2-fg",

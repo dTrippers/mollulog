@@ -7,6 +7,7 @@ export const SCHEDULE_OTHERS_SECTION_TITLE = "픽업 대상 외 모집 가능 �
 const sectionTitles: Record<SiteLanguage, { pickup: string; others: string }> = {
   ko: { pickup: SCHEDULE_PICKUP_SECTION_TITLE, others: SCHEDULE_OTHERS_SECTION_TITLE },
   en: { pickup: "Pick-Up Students", others: "Other Available Students" },
+  ja: { pickup: "ピックアップ対象の生徒", others: "その他の募集可能な生徒" },
 };
 
 export type ScheduleRecruitment = {

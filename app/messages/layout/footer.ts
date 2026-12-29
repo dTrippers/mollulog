@@ -22,4 +22,14 @@ export const messages = defineMessages({
     terms: "Terms of Service",
     privacy: "Privacy Policy",
   },
+  ja: {
+    logo: {
+      bold: "Mollu",
+      rest: "Log",
+    },
+    rights: "ゲーム『ブルーアーカイブ』のアセットおよびコンテンツの権利は、ネクソン、NEXON Games、Yostarに帰属します。",
+    unofficial: "MolluLogは『ブルーアーカイブ』の非公式ファンサイトであり、コンテンツを商業目的で利用していません。",
+    terms: "利用規約",
+    privacy: "プライバシーポリシー",
+  },
 });

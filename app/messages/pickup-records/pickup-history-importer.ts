@@ -16,4 +16,11 @@ export const messages = defineMessages({
     placeholder: "1/2/7\n1 3 6\n...\nStudent names are read only in Korean.",
     apply: "Fill in values",
   },
+  ja: {
+    failed: "貼り付けたデータを読み取れませんでした。1行に10回募集の結果が1件ずつ、★ごとの生徒数（例：1/2/7）と一緒に入っているか確認してください。",
+    label: "外部データ",
+    close: "閉じる",
+    placeholder: "1/2/7\n1 3 6\n...\n生徒名は韓国語のみ読み取れます",
+    apply: "入力欄に反映",
+  },
 });

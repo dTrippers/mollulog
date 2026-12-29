@@ -26,4 +26,16 @@ export const messages = defineMessages({
     note1: "Crafting a cabinet takes trophies as materials.",
     note2: "A higher-grade trophy shows only the seasons where you reached that grade or better. A Bronze trophy shows every season.",
   },
+  ja: {
+    open: "過去の記録の探し方",
+    title: "ゲームで過去の記録を探す",
+    intro: "過去の総力戦・大決戦の記録は、カフェのトロフィースタンドで確認できます。",
+    step1: "製造 › テイラーメイドでフィルターを家具に変え、一覧の下の方にあるトロフィースタンドを作ります。スタンドのグレードは問いません。",
+    step2: "カフェにトロフィースタンドを配置します。",
+    step3: "配置したスタンドを選び、虫眼鏡アイコンを押してトロフィーリストを開きます。",
+    step4: "確認したいボスのトロフィーを選んで虫眼鏡アイコンを押すと、参加情報が開きます。",
+    contents: "参加情報には、選んだトロフィーのシーズンごとの番号、日付、順位、スコアが表示されます。",
+    note1: "スタンドを作るには、素材としてトロフィーが必要です。",
+    note2: "グレードの高いトロフィーでは、そのグレード以上を達成したシーズンだけが表示されます。ブロンズトロフィーではすべてのシーズンを確認できます。",
+  },
 });

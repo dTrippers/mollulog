@@ -14,4 +14,10 @@ export const messages = defineMessages({
     list: "Bosses",
     noResults: "No results",
   },
+  ja: {
+    choose: "ボスを選択",
+    search: "ボス名で検索",
+    list: "ボス一覧",
+    noResults: "検索結果がありません",
+  },
 });

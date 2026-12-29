@@ -1,6 +1,6 @@
 import type { PyroxenePickupChance } from "~/domain/pyroxene-planner";
 import type { PyroxeneScheduleItem } from "~/domain/pyroxene-schedule";
-import { PYROXENE_PICKUP_CHANCE_ENGLISH } from "~/domain/pyroxene-text";
+import { PYROXENE_PICKUP_CHANCE_TEXT } from "~/domain/pyroxene-text";
 import { getFreeRecruitmentPulls } from "~/domain/pyroxene-timeline";
 import { getRecruitmentChargeScope, RECRUITMENT_PERK_TEN_PULL_THRESHOLDS } from "~/domain/recruitment-cost";
 import dayjs from "~/lib/dayjs";
@@ -39,7 +39,7 @@ export function getOfferedPickupChanceOptions(
     ({ value }) => !DEPRECATED_PYROXENE_PICKUP_CHANCES.includes(value) || inUse.includes(value),
   );
   if (language === "ko") return offered;
-  return offered.map(({ value }) => ({ value, ...PYROXENE_PICKUP_CHANCE_ENGLISH[value] }));
+  return offered.map(({ value }) => ({ value, ...PYROXENE_PICKUP_CHANCE_TEXT[language][value] }));
 }
 
 export type PyroxeneRecruitmentRule =
@@ -112,6 +112,7 @@ export function buildPyroxeneCalculationAssumptions(
 export function getPyroxeneRuleLabel(rule: PyroxeneRecruitmentRule, language: SiteLanguage = "ko"): string | null {
   if (rule.kind === "none") return null;
   if (language === "en") return rule.kind === "legacy" ? "Before Recruitment Rework" : "After Recruitment Rework";
+  if (language === "ja") return rule.kind === "legacy" ? "募集改定前のルール" : "募集改定を反映";
   return rule.kind === "legacy" ? "모집 개편 전 규칙" : "모집 개편 반영";
 }
 

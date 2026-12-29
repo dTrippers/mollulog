@@ -14,4 +14,10 @@ export const messages = defineMessages({
     notFound: "This student doesn't exist.",
     failed: "Couldn't load the student info.",
   },
+  ja: {
+    list: "生徒一覧",
+    heading: "生徒情報",
+    notFound: "該当する生徒の情報がありません",
+    failed: "生徒情報を読み込めませんでした",
+  },
 });

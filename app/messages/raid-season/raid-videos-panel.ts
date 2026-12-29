@@ -20,4 +20,13 @@ export const messages = defineMessages({
     onlyWithTeams: "Only videos with team details",
     showUnrecruited: "Mark students I haven't recruited",
   },
+  ja: {
+    difficulty: "難易度",
+    all: "すべて",
+    sort: "並び替え",
+    byScore: "スコア順",
+    byDate: "新しい順",
+    onlyWithTeams: "編成情報のある動画のみ表示",
+    showUnrecruited: "未所持の生徒をマーク",
+  },
 });

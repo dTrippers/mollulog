@@ -110,4 +110,58 @@ export const messages = defineMessages({
     carryOverNote: "The counts are example pulls without getting the Pick-Up student. The two Charge counts are never combined. Students in the next recruitment come from the Content Forecast, and the Unique Recruitment Charges from Recollection and Encore Recruitment are an expectation based on the Japanese server.",
     nameUnavailable: "Name unavailable",
   },
+  ja: {
+    typesIntro: "募集は、ピックアップ終了後にそのピックアップ生徒をどこで募集できるかによって、大きく恒常・限定・フェスに分かれます。恒常と限定はコミュニティでよく使われる呼び方で、ゲーム内ではピックアップ募集と限定ピックアップ募集といいます。",
+    types: {
+      standard: {
+        term: "恒常",
+        gameTerm: "ピックアップ募集",
+        description: "ピックアップ終了後も、他の募集で低確率で出ます。",
+      },
+      limited: {
+        term: "限定",
+        gameTerm: "限定ピックアップ募集",
+        description: "その生徒のピックアップ期間中にだけ出ます。期間が終わると、復刻を待つ必要があります。",
+      },
+      fest: {
+        term: "フェス",
+        gameTerm: "フェス募集",
+        description: "フェス募集でのみ出ます。",
+      },
+    },
+    choiceHeading: "生徒を選んで募集する場合",
+    choiceIntro: "一覧から希望の生徒を1人選び、ピックアップに指定します。",
+    choices: {
+      archive: {
+        term: "アーカイブ",
+        description: "対象の生徒は、以降は他の募集に出ません。呼び出しチャージの代わりにアーカイブポイントが貯まり、ポイントは消えません。",
+      },
+      recollect: {
+        term: "リコレクト",
+        description: "過去のフェス生徒が対象です。以降のフェス募集には出ません。限定・呼び出しチャージが貯まります。",
+      },
+      encore: {
+        term: "アンコール",
+        description: "過去の限定生徒が対象です。以降、単独の限定ピックアップは開催されません。限定・呼び出しチャージが貯まります。",
+      },
+    },
+    specialStackNote: "リコレクトとアンコールの限定・呼び出しチャージは、日本版をもとにした予想です。グローバル版の公式案内はまだありません。",
+    stackMileageIntro: "呼び出しチャージはピックアップ生徒が出ないたびに、募集回数特典は募集するたびに、1ずつ貯まります。使い道と消えるタイミングも異なります。",
+    stack: "呼び出しチャージ",
+    stackRules: ({ pickup, star3 }: { pickup: string | number; star3: string | number }) => `ピックアップ生徒を確定で獲得するための値です。${star3}になると★3生徒が確定し、その生徒がピックアップ生徒である確率は50%です。${pickup}になるとピックアップ生徒が確定します。一般に、${pickup}のチャージは天井と呼ばれます。`,
+    stackReset: "ピックアップ生徒が出ると0に戻ります。募集期間が終わっても消えず、同じ種類の次の募集に引き継がれます。",
+    mileage: "募集回数特典",
+    mileageRewards: "募集した回数に応じて報酬を受け取る値です。10になると最初の報酬を受け取り、その後は20貯まるごとに、神名のカケラ、贈り物ボックス、上級技術ノート選択ボックス、10回募集チケットなどを受け取ります。",
+    mileageTickets: ({ thresholds }: { thresholds: string | number }) => `10回募集チケットは、募集回数特典が${thresholds}になったときに1枚ずつ受け取れます。`,
+    mileageReset: "ピックアップ生徒が出ても貯まり続けます。募集期間が終わると消えます。",
+    stackMileageExample: "たとえば60回目の募集で初めてピックアップ生徒が出た場合、呼び出しチャージは0になりますが、募集回数特典は60のままです。",
+    carryOverIntroBefore: "呼び出しチャージは恒常同士、限定同士でまとめて貯まり、同じチャージを使う次の募集に引き継がれます。",
+    carryOverIntroAfter: "に始まった募集を例にすると、次のとおりです。",
+    currentColumn: "今回の募集",
+    stackColumn: "貯まったチャージ",
+    nextColumn: "引き継ぎ先の募集",
+    pulls: ({ pulls }: { pulls: string | number }) => `${pulls}回`,
+    carryOverNote: "ピックアップ生徒が出なかった募集回数を例にしています。2つのチャージが合算されることはありません。次の募集の生徒は「開催予定」画面の予想日程で、リコレクト・アンコール募集の限定・呼び出しチャージは日本版をもとにした予想です。",
+    nameUnavailable: "名前不明",
+  },
 });

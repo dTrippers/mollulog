@@ -77,6 +77,7 @@ type PlannerCalendarDialogView = "summary" | "actions" | "quick-edit" | "recruit
 const WEEKDAYS_SUNDAY_FIRST: Record<SiteLanguage, string[]> = {
   ko: ["일요일", "월요일", "화요일", "수요일", "목요일", "금요일", "토요일"],
   en: ["Sunday", "Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday"],
+  ja: ["日曜日", "月曜日", "火曜日", "水曜日", "木曜日", "金曜日", "土曜日"],
 };
 const ENGLISH_MONTHS = [
   "January",
@@ -107,6 +108,7 @@ function formatDateKey(dateKey: string, language: SiteLanguage): string {
   const date = parseDateKey(dateKey);
   if (!date) return dateKey;
   if (language === "en") return `${ENGLISH_MONTHS[date.month - 1]} ${date.day}, ${date.year}`;
+  if (language === "ja") return `${date.year}年${date.month}月${date.day}日`;
   return `${date.year}년 ${date.month}월 ${date.day}일`;
 }
 
@@ -115,6 +117,7 @@ function formatDetailHeadingDateKey(dateKey: string, language: SiteLanguage): st
   if (!date) return dateKey;
   const weekday = WEEKDAYS_SUNDAY_FIRST[language][new Date(Date.UTC(date.year, date.month - 1, date.day)).getUTCDay()];
   if (language === "en") return `${weekday}, ${ENGLISH_MONTHS[date.month - 1]} ${date.day}`;
+  if (language === "ja") return `${date.month}月${date.day}日 ${weekday}`;
   return `${date.month}월 ${date.day}일 ${weekday}`;
 }
 

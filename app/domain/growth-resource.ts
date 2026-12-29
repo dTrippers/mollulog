@@ -1360,9 +1360,29 @@ const ENGLISH_GROWTH_RESOURCE_KIND_LABELS: Record<number, string> = {
   [GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth]: "Exclusive Weapon Materials",
 } satisfies Record<GrowthResourceKindOrder, string>;
 
+const JAPANESE_GROWTH_RESOURCE_KIND_LABELS: Record<number, string> = {
+  [GROWTH_RESOURCE_KIND_ORDER.eleph]: "神名文字",
+  [GROWTH_RESOURCE_KIND_ORDER.characterExp]: "レポート",
+  [GROWTH_RESOURCE_KIND_ORDER.bd]: "戦術教育BD",
+  [GROWTH_RESOURCE_KIND_ORDER.techNote]: "技術ノート",
+  [GROWTH_RESOURCE_KIND_ORDER.favor]: "贈り物",
+  [GROWTH_RESOURCE_KIND_ORDER.artifact]: "オーパーツ",
+  [GROWTH_RESOURCE_KIND_ORDER.ability]: "WB",
+  [GROWTH_RESOURCE_KIND_ORDER.equipment]: "設計図",
+  [GROWTH_RESOURCE_KIND_ORDER.other]: "その他",
+  [GROWTH_RESOURCE_KIND_ORDER.equipmentExp]: "強化珠",
+  [GROWTH_RESOURCE_KIND_ORDER.uniqueWeaponGrowth]: "固有武器の強化素材",
+} satisfies Record<GrowthResourceKindOrder, string>;
+
+const RESOURCE_KIND_LABELS: Record<SiteLanguage, Record<number, string>> = {
+  ko: GROWTH_RESOURCE_KIND_LABELS,
+  en: ENGLISH_GROWTH_RESOURCE_KIND_LABELS,
+  ja: JAPANESE_GROWTH_RESOURCE_KIND_LABELS,
+};
+
 /** The name of a resource section in a language. */
 export function getGrowthResourceKindLabel(kindOrder: number, language: SiteLanguage = "ko"): string {
-  const labels = language === "en" ? ENGLISH_GROWTH_RESOURCE_KIND_LABELS : GROWTH_RESOURCE_KIND_LABELS;
+  const labels = RESOURCE_KIND_LABELS[language];
   return labels[kindOrder] ?? labels[GROWTH_RESOURCE_KIND_ORDER.other];
 }
 

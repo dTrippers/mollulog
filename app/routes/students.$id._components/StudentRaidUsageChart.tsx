@@ -50,7 +50,7 @@ export default function StudentRaidUsageChart({ releaseAt, raids, statistics, ti
 
   return (
     <section aria-label={heading ?? t.label}>
-      {heading ? <div className="mb-2 flex min-h-7 items-center"><h3 className="text-base leading-[1.4] font-semibold text-v2-fg" style={{ fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif' }}>{heading}</h3></div> : null}
+      {heading ? <div className="mb-2 flex min-h-7 items-center"><h3 className="text-base leading-[1.4] font-semibold text-v2-fg" style={{ fontFamily: "var(--font-sans)" }}>{heading}</h3></div> : null}
       <div className="rounded-lg bg-v2-surface p-v2-block-p">
         <div ref={chartRootRef} className="relative">
         <div className="mb-[10px] flex items-center justify-end gap-2">

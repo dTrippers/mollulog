@@ -26,4 +26,16 @@ export const messages = defineMessages({
     difficulty: "Difficulty",
     all: "All",
   },
+  ja: {
+    title: "スコア・クリアタイム分布",
+    outOfRange: "範囲外のスコアです",
+    outOfDifficulty: "選択した難易度の範囲外のスコアです",
+    myScore: "自分のスコア",
+    scorePlaceholder: "スコアを入力",
+    touchZoomHint: "バーを横にドラッグして範囲を拡大",
+    zoomHint: "バーをドラッグして範囲を拡大",
+    positionBasis: "日本版の記録を基準にした位置です",
+    difficulty: "難易度",
+    all: "すべて",
+  },
 });

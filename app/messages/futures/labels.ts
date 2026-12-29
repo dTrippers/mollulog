@@ -10,4 +10,8 @@ export const messages = defineMessages({
     permanentEvent: "Event Recap",
     rerun: ({ type }: { type: string | number }) => `${type} Rerun`,
   },
+  ja: {
+    permanentEvent: "イベント常設化",
+    rerun: ({ type }: { type: string | number }) => `復刻${type}`,
+  },
 });

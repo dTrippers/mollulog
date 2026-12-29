@@ -10,4 +10,8 @@ export const messages = defineMessages({
     title: "Manage Passkeys",
     profile: "Edit Profile",
   },
+  ja: {
+    title: "パスキー管理",
+    profile: "プロフィール管理",
+  },
 });

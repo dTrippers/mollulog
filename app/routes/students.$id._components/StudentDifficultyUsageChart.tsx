@@ -30,6 +30,7 @@ export default function StudentDifficultyUsageChart({
         getBarStyle={() => ({ backgroundColor: "var(--v2-accent)" })}
         renderValue={(row) => {
           const share = <strong className="font-medium text-v2-fg">{formatUsagePercent(row.usageRate, language)}</strong>;
+          if (language === "ja") return <>{row.sampleSize.toLocaleString(NUMBER_LOCALES[language])}回中{share}使用</>;
           return language === "en" ? <>{share} of {row.sampleSize.toLocaleString(NUMBER_LOCALES[language])}</> : <>{row.sampleSize.toLocaleString(NUMBER_LOCALES[language])}회 중 {share} 사용</>;
         }}
       />

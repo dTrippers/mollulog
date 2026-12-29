@@ -10,4 +10,8 @@ export const messages = defineMessages({
     title: "Total Assault",
     description: "Top teams and stats from the Japanese server, plus raid videos, for Total Assault and Grand Assault.",
   },
+  ja: {
+    title: "総力戦の情報",
+    description: "日本版で開催された総力戦・大決戦の最上位編成、統計、攻略動画を確認できます",
+  },
 });

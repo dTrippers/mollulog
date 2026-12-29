@@ -15,6 +15,7 @@ import { formatRaidStudentName, type RaidPartyStudent } from "../raid-records/ra
 import { RoundStudentImage } from "../students/RoundStudentImage";
 import { StudentThumb } from "../students/StudentThumb";
 import { splitVisibleStudentName } from "../students/split-student-name";
+import type { SiteLanguage } from "~/lib/site-language";
 
 export type WalkthroughStudent = RaidPartyStudent;
 export type WalkthroughStudentsByUid = ReadonlyMap<string, WalkthroughStudent>;
@@ -30,6 +31,12 @@ export function walkthroughStudentName(studentsByUid: WalkthroughStudentsByUid, 
 // Portrait marks
 // ---------------------------------------------------------------------------------------------------------------------
 
+const STARTING_SKILL_LABEL: Record<SiteLanguage, (order: number) => string> = {
+  ko: (order) => `시작 스킬 ${order}번`,
+  en: (order) => `Starting skill ${order}`,
+  ja: (order) => `開始スキル${order}番目`,
+};
+
 // The starting skill order on a portrait's top-left corner: 1-3 amber, 4 and later blue, as the raid rank screen marks
 // it.
 export function StartingSkillBadge({ order, className }: { order: number; className?: string }) {
@@ -37,7 +44,7 @@ export function StartingSkillBadge({ order, className }: { order: number; classN
   return (
     <span
       role="img"
-      aria-label={language === "ko" ? `시작 스킬 ${order}번` : `Starting skill ${order}`}
+      aria-label={STARTING_SKILL_LABEL[language](order)}
       className={cn(
         "pointer-events-none absolute top-0.5 left-0.5 z-10 inline-flex size-3.5 items-center justify-center rounded text-[0.6875rem] leading-none font-bold tabular-nums shadow-sm",
         order <= 3

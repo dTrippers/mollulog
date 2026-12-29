@@ -10,4 +10,8 @@ export const messages = defineMessages({
     title: "Notification Settings",
     status: ({ status }: { status: string | number }) => `Discord: ${status}`,
   },
+  ja: {
+    title: "通知設定",
+    status: ({ status }: { status: string | number }) => `Discord：${status}`,
+  },
 });

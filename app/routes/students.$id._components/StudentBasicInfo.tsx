@@ -481,7 +481,7 @@ export default function StudentBasicInfo({
                 </span>
               </div>
               <div className="min-w-0">
-                <strong lang={student.catalog?.weapon.nameLang} className={`mb-1 block ${language === "en" ? "break-words hyphens-auto md:max-xl:text-xs" : "truncate"} text-sm leading-[1.43] font-semibold text-v2-fg`}>{student.catalog?.weapon.name}</strong>
+                <strong lang={student.catalog?.weapon.nameLang} className={`mb-1 block ${language === "ko" ? "truncate" : "break-words hyphens-auto md:max-xl:text-xs"} text-sm leading-[1.43] font-semibold text-v2-fg`}>{student.catalog?.weapon.name}</strong>
                 <div className="w-[129px] max-w-full [&>label]:!gap-0 [&_label_span]:!leading-[1.43]">
                   <RangeSlider className="!w-full" layout="stacked" label={t.levelShort} accessibleLabel={t.level} value={resolved.weaponLevel} min={resolved.weaponStar > 0 ? 1 : 0} max={getWeaponLevelMaxByTier(resolved.tier)} disabled={resolved.weaponStar === 0} disabledAppearance="track" onChange={(value) => updateState("weaponLevel", value)} />
                 </div>
@@ -499,7 +499,7 @@ export default function StudentBasicInfo({
               const availableEquipmentTiers = catalog.equipment.filter((equipment) => equipment.category === category);
               const maxTier = availableEquipmentTiers.length > 0 ? Math.max(...availableEquipmentTiers.map((equipment) => equipment.tier)) : null;
               const selectedEquipment = availableEquipmentTiers.find((equipment) => equipment.tier === resolved[key]);
-              const equipmentLabel = (language === "en" ? gameTerms.en.equipmentType : EQUIPMENT_TYPE_LABELS)[category] ?? t.equipment;
+              const equipmentLabel = (language === "ko" ? EQUIPMENT_TYPE_LABELS : gameTerms[language].equipmentType)[category] ?? t.equipment;
               const unlockLevel = getEquipmentSlotUnlockLevel(index);
               const locked = resolved.level < unlockLevel;
               return (
@@ -571,7 +571,7 @@ export default function StudentBasicInfo({
 function SectionHeading({ title, children }: { title: string; children?: ReactNode }) {
   return (
     <div className="mb-2 flex min-h-7 items-center justify-between gap-2">
-      <h2 className="text-base leading-[1.4] font-semibold text-v2-fg" style={{ fontFamily: 'Pretendard, -apple-system, BlinkMacSystemFont, system-ui, Roboto, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif' }}>{title}</h2>
+      <h2 className="text-base leading-[1.4] font-semibold text-v2-fg" style={{ fontFamily: "var(--font-sans)" }}>{title}</h2>
       {children}
     </div>
   );

@@ -10,4 +10,8 @@ export const messages = defineMessages({
     loading: "Loading AP plans by event",
     monthEvents: ({ month }: { month: string | number }) => `Event AP, ${month}`,
   },
+  ja: {
+    loading: "イベント別のAP計画を読み込んでいます",
+    monthEvents: ({ month }: { month: string | number }) => `${month}のイベントAP`,
+  },
 });

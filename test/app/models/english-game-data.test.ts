@@ -1,10 +1,10 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { print } from "graphql";
 import { runQuery } from "~/lib/baql";
-import { getEnglishFurnitureCatalogSource } from "~/models/furniture-catalog";
-import { getEnglishMainStories, getMainStories } from "~/models/main-story";
-import { getEnglishRaidBossNames } from "~/models/raid";
-import { getEnglishGroupStories, getEnglishMiniStories } from "~/models/side-story";
+import { getTranslatedFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getMainStories, getTranslatedMainStories } from "~/models/main-story";
+import { getTranslatedRaidBossNames } from "~/models/raid";
+import { getTranslatedGroupStories, getTranslatedMiniStories } from "~/models/side-story";
 
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
 jest.mock("~/lib/baql", () => ({ runQuery: jest.fn() }));
@@ -21,7 +21,7 @@ jest.mock("~/lib/cache", () => ({
 }));
 
 const env = {} as Env;
-const english = (value: string) => ({ language: "en", value });
+const translation = (value: string) => ({ language: "en", value });
 const japanese = (value: string) => ({ language: "ja", value });
 
 function answer(data: Record<string, unknown>) {
@@ -43,7 +43,7 @@ describe("English game data", () => {
       furnitures: [
         {
           uid: "1",
-          localizedName: english("White Coffee Table"),
+          localizedName: translation("White Coffee Table"),
           imageUrl: "https://assets.example/1",
           rarity: 1,
           category: "furnitures",
@@ -55,14 +55,15 @@ describe("English game data", () => {
       furnitureThemes: [{ uid: "100", localizedName: null, previews: [], furnitures: [{ uid: "1" }] }],
     });
 
-    const source = await getEnglishFurnitureCatalogSource(env);
+    const source = await getTranslatedFurnitureCatalogSource(env, "en");
 
     expect(source.furnitures[0].name).toBe("White Coffee Table");
     expect(source.furnitures[0].interactionStudents).toEqual([
       { uid: "10000", name: { value: "アル", language: "ja" } },
     ]);
     expect(source.themes[0]).toMatchObject({ name: null, description: null, furnitureUids: ["1"] });
-    expect(sentQuery()).toContain("localizedName(languages: [en, ja])");
+    expect(sentQuery()).toContain("localizedName(languages: $languages)");
+    expect(mockedRunQuery.mock.calls[0][1]).toEqual({ languages: ["en", "ja"] });
     expect(mockCacheKeys).toEqual([expect.stringContaining("all:en")]);
   });
 
@@ -75,7 +76,7 @@ describe("English game data", () => {
           label: "Vol.1",
           season: 1,
           sortOrder: 1,
-          localizedName: english("Foreclosure Task Force"),
+          localizedName: translation("Foreclosure Task Force"),
           chapters: [
             {
               uid: "c1",
@@ -89,13 +90,16 @@ describe("English game data", () => {
       ],
     });
 
-    const [volume] = await getEnglishMainStories(env);
+    const [volume] = await getTranslatedMainStories(env, "en");
     await getMainStories(env);
 
     expect(volume.name).toBe("Foreclosure Task Force");
     expect(volume.chapters[0].name).toBeNull();
     expect(volume.chapters[0].parts[0].name).toEqual({ value: "前編", language: "ja" });
-    expect(mockedRunQuery.mock.calls.map((call) => call[1])).toEqual([{ english: true }, { english: false }]);
+    expect(mockedRunQuery.mock.calls.map((call) => call[1])).toEqual([
+      { translated: true, languages: ["en", "ja"] },
+      { translated: false, languages: [] },
+    ]);
     expect(mockCacheKeys[0]).toBe(`${mockCacheKeys[1]}:en`);
   });
 
@@ -103,7 +107,7 @@ describe("English game data", () => {
     answer({
       miniStories: [{ uid: "m1", localizedTitle: japanese("竜宮への道"), episodeCount: 2, schedules: [] }],
     });
-    await expect(getEnglishMiniStories(env)).resolves.toMatchObject([
+    await expect(getTranslatedMiniStories(env, "en")).resolves.toMatchObject([
       { title: { value: "竜宮への道", language: "ja" } },
     ]);
 
@@ -119,20 +123,21 @@ describe("English game data", () => {
         },
       ],
     });
-    await expect(getEnglishGroupStories(env)).resolves.toMatchObject([{ title: null }]);
+    await expect(getTranslatedGroupStories(env, "en")).resolves.toMatchObject([{ title: null }]);
     expect(mockCacheKeys).toEqual([expect.stringContaining("all:en"), expect.stringContaining("all:en")]);
   });
 
   it("names every raid boss of both servers once", async () => {
     answer({
-      raidBosses: { nodes: [{ uid: "binah", localizedName: english("Binah"), japaneseName: japanese("ビナー") }] },
+      raidBosses: { nodes: [{ uid: "binah", localizedName: translation("Binah"), japaneseName: japanese("ビナー") }] },
     });
 
-    await expect(getEnglishRaidBossNames(env)).resolves.toEqual([
+    await expect(getTranslatedRaidBossNames(env, "en")).resolves.toEqual([
       { uid: "binah", name: "Binah", japaneseName: "ビナー" },
     ]);
     expect(mockedRunQuery).toHaveBeenCalledTimes(1);
-    expect(sentQuery()).toContain("localizedName(languages: [en, ja])");
+    expect(sentQuery()).toContain("localizedName(languages: $languages)");
+    expect(mockedRunQuery.mock.calls[0][1]).toEqual({ languages: ["en", "ja"] });
     expect(mockCacheKeys).toEqual([expect.stringContaining("all:en")]);
   });
 
@@ -144,7 +149,7 @@ describe("English game data", () => {
     });
     const name = { value: "悪夢急行", language: "ja" };
 
-    await expect(getEnglishRaidBossNames(env)).resolves.toEqual([
+    await expect(getTranslatedRaidBossNames(env, "en")).resolves.toEqual([
       { uid: "nightmare_train", name, japaneseName: null },
       { uid: "nightmare", name, japaneseName: null },
     ]);

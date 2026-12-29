@@ -14,4 +14,10 @@ export const messages = defineMessages({
     addMenuFavorite: ({ menu }: { menu: string | number }) => `Add ${menu} to favorites`,
     removeMenuFavorite: ({ menu }: { menu: string | number }) => `Remove ${menu} from favorites`,
   },
+  ja: {
+    addFavorite: "お気に入りに追加",
+    removeFavorite: "お気に入りから削除",
+    addMenuFavorite: ({ menu }: { menu: string | number }) => `${menu}をお気に入りに追加`,
+    removeMenuFavorite: ({ menu }: { menu: string | number }) => `${menu}をお気に入りから削除`,
+  },
 });

@@ -71,10 +71,10 @@ export function RaidChartRecordLine({
   }
   if (mode !== "record") return null;
   if (status.kind === "failed") {
-    // In English, a session that ended is not a wrong number.
+    // On a translated page, a session that ended is not a wrong number.
     const failure =
-      language === "en" && status.signedOut
-        ? getHttpStatusMessage(401, "en").message
+      language !== "ko" && status.signedOut
+        ? getHttpStatusMessage(401, language).message
         : status.retryable
           ? text.saveFailed({ message: status.message })
           : text.scoreRejected({ message: status.message });

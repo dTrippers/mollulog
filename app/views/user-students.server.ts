@@ -1,6 +1,6 @@
 import type { StudentGrowthEquipmentLimit } from "~/domain/student-growth-edit";
 import type { GameTextLanguage } from "~/lib/game-text";
-import type { SiteLanguage } from "~/lib/site-language";
+import { isTranslatedLanguage, type SiteLanguage } from "~/lib/site-language";
 import { getRecruitedStudents, type RecruitedStudent } from "~/models/recruited-student";
 import { getRelationshipLevels } from "~/models/relationship-level";
 import type { Sensei } from "~/models/sensei";
@@ -11,7 +11,7 @@ import {
   getStudentWeaponAvailability,
   type StudentGrowthEquipment,
 } from "~/models/student";
-import { loadEnglishStudentNaming } from "~/views/planner-names";
+import { loadTranslatedStudentNaming } from "~/views/planner-names";
 
 export type UserStudentsViewMode = "summary" | "growth";
 
@@ -150,11 +150,11 @@ export async function getUserStudentsView(
   const canViewGrowth = canViewUserStudentGrowth(sensei, viewerUserId);
   const view = requestedView === "growth" && canViewGrowth ? "growth" : "summary";
   let namesUnavailable = false;
-  const [recruitedStudents, allStudents, englishNaming] = await Promise.all([
+  const [recruitedStudents, allStudents, translatedNaming] = await Promise.all([
     getRecruitedStudents(env, sensei.id),
     getAllStudents(env),
-    language === "en"
-      ? loadEnglishStudentNaming(env, (error) => {
+    isTranslatedLanguage(language)
+      ? loadTranslatedStudentNaming(env, language, (error) => {
           namesUnavailable = true;
           onNameError?.(error);
         })
@@ -208,7 +208,7 @@ export async function getUserStudentsView(
       const recruitedStudent = recruitedByStudentUid.get(student.uid);
       const baseStudent: UserStudent = {
         uid: student.uid,
-        ...(englishNaming ? englishNaming(student.uid, [student.name, ...student.altNames]) : { name: student.name }),
+        ...(translatedNaming ? translatedNaming(student.uid, [student.name, ...student.altNames]) : { name: student.name }),
         attackType: student.attackType,
         defenseType: student.defenseType,
         role: student.role,
