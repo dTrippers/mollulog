@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { afterEach, describe, expect, it, jest } from "@jest/globals";
 import { createOptimisticBuyTimelineItems, createOptimisticOtherTimelineItems } from "~/domain/pyroxene-sources";
 import { buildTimeline, getPyroxenePlanEndDate, type PickupResources } from "~/domain/pyroxene-timeline";
 import type { PyroxenePlannerOptions } from "../../../../../app/domain/pyroxene-planner";
@@ -52,6 +52,10 @@ function favoritedPickupRecruitmentWithUid(uid: string) {
 }
 
 describe("pyroxene-timeline", () => {
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
   describe("purchases and direct gains recorded on their own game day", () => {
     const recordedAt = "2026-11-21T12:15:00.000Z"; // 21:15 KST on 11/21
     const endDate = new Date("2026-12-31T00:00:00+09:00");
@@ -816,6 +820,8 @@ describe("pyroxene-timeline", () => {
   });
 
   it("subtracts the first 100 trials from pyroxene spending for free 100 recruitment events", () => {
+    // The free recruitment counts only while its recruitment has not ended.
+    jest.useFakeTimers({ now: new Date("2026-05-01T00:00:00.000Z") });
     const timeline = buildTimeline(
       { pyroxene: 24000, oneTimeTicket: 0, tenTimeTicket: 0 },
       new Date("2026-05-01T00:00:00.000Z"),

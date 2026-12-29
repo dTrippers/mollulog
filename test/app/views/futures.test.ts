@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getPostgresRecruitmentGroupRows } from "~/db/postgres/timeline-content-recruitment-groups";
 import { fetchRouteCached } from "~/lib/cache";
 import { getEventMinigameType } from "~/models/event-content";
@@ -94,6 +94,8 @@ const recruitmentGroup = {
 };
 
 beforeEach(() => {
+  // Before the contents below, which the list leaves out once they have ended.
+  jest.useFakeTimers({ now: new Date("2030-01-01T00:00:00.000Z"), doNotFake: ["setImmediate"] });
   jest.clearAllMocks();
   mockedGetTimelineContents.mockResolvedValue([timelineContent] as never);
   mockedGetUpcomingRaidContents.mockResolvedValue([] as never);
@@ -117,6 +119,10 @@ beforeEach(() => {
     raids: { resolve: () => ({ kind: "unlinked" }) },
   } as never);
   mockedFetchRouteCached.mockImplementation(async (_env, _ctx, _key, fn) => fn());
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe("getFutureContents recruitment periods", () => {
