@@ -66,6 +66,7 @@ import {
   type ResolvedMenuBadgeOverride,
   summarizeNavigationDots,
 } from "~/domain/navigation-menu-badges";
+import { TIMELINE_EXTRACTOR_ENTRIES_OPEN } from "~/domain/timeline-extractor-entries";
 import type { UtcIsoString } from "~/lib/date-time";
 import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
 import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
@@ -779,7 +780,8 @@ export function getNavigationCatalog({
     },
   ];
 
-  return items.map((item) => {
+  const shown = TIMELINE_EXTRACTOR_ENTRIES_OPEN ? items : items.filter(({ menuId }) => menuId !== "timeline-extractor");
+  return shown.map((item) => {
     if (!item.menuId) return item;
     const badge = applyMenuBadgeOverride(
       item.menuId,
