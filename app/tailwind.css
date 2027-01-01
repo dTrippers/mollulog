@@ -2046,6 +2046,107 @@ body:has([role="dialog"], [role="menu"], [role="listbox"]) .v2-site-language-hin
   scroll-margin-top: 1rem;
 }
 
+/* The video while it is read: a gradient ring that turns round the frame over a soft glow, a light that sweeps across
+   the frame, and the portraits that appear as they are read. Only transform and opacity move; under reduced motion the
+   ring and the glow stand still, the sweep is left out and nothing pops in. */
+.v2-scan-halo {
+  position: absolute;
+  inset: -0.875rem;
+  z-index: -1;
+  border-radius: 2rem;
+  background: linear-gradient(90deg, var(--v2-ai-hue-sky), var(--v2-ai-hue-violet));
+  filter: blur(26px);
+  opacity: 0.28;
+  pointer-events: none;
+}
+
+.v2-scan-ringbox {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  border-radius: 0.625rem;
+}
+
+.v2-scan-ring {
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 120%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(
+    var(--v2-ai-hue-sky),
+    var(--v2-ai-hue-violet),
+    var(--v2-ai-hue-pink),
+    var(--v2-ai-hue-sky)
+  );
+}
+
+.v2-scan-sweep {
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 40%;
+  opacity: 0;
+  pointer-events: none;
+  background: linear-gradient(
+    100deg,
+    transparent,
+    color-mix(in oklab, var(--v2-ai-hue-sky) 35%, transparent) 50%,
+    transparent
+  );
+}
+
+.v2-scan-fill {
+  transform-origin: left;
+  background: linear-gradient(
+    90deg,
+    color-mix(in oklab, var(--v2-ai-hue-sky) 22%, transparent),
+    color-mix(in oklab, var(--v2-ai-hue-violet) 38%, transparent)
+  );
+}
+
+@keyframes v2-scan-sweep {
+  from {
+    transform: translateX(-110%);
+  }
+  to {
+    transform: translateX(260%);
+  }
+}
+
+@keyframes v2-scan-shimmer {
+  from {
+    opacity: 0.45;
+  }
+}
+
+@keyframes v2-scan-pop {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .v2-scan-ring {
+    animation: v2-chat-rotate 5s linear infinite;
+  }
+
+  .v2-scan-sweep {
+    opacity: 1;
+    animation: v2-scan-sweep 2.2s linear infinite;
+  }
+
+  .v2-scan-shimmer {
+    animation: v2-scan-shimmer 1.4s ease-in-out infinite alternate;
+  }
+
+  .v2-scan-pop {
+    animation: v2-scan-pop 0.45s cubic-bezier(0.2, 1.3, 0.4, 1) backwards;
+  }
+}
+
 
 @keyframes v2-panel-in {
   from {

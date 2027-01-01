@@ -51,6 +51,9 @@
       "aiQuestion": {
         "name": "AIチャット"
       },
+      "timelineExtractor": {
+        "name": "タイムライン抽出"
+      },
       "communityFeed": {
         "name": "フィード",
         "mobileName": "フィード"

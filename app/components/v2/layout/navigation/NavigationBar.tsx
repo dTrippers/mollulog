@@ -78,6 +78,7 @@ type NavigationBarProps = {
   currentUsername: string | null;
   isAdmin: boolean;
   canUseChat: boolean;
+  canUseTimelineExtractor: boolean;
   currentProfileStudentId: string | null;
   favoriteNavigationIds: string[];
   mobileNavigationIds: MobileNavigationPair;
@@ -401,6 +402,7 @@ export default function NavigationBar({
   currentUsername,
   isAdmin,
   canUseChat,
+  canUseTimelineExtractor,
   currentProfileStudentId,
   favoriteNavigationIds,
   mobileNavigationIds,
@@ -436,6 +438,7 @@ export default function NavigationBar({
     isSignedIn: currentUsername !== null,
     isAdmin,
     canUseChat,
+    canUseTimelineExtractor,
     currentUsername,
     hasRecentNews,
     hasUnreadFeedbackReplies,

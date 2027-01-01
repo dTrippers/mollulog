@@ -5,6 +5,7 @@ import {
   getPostgresWalkthroughTimeline,
   updatePostgresWalkthroughTimelineWithCommunityPost,
 } from "~/db/postgres/walkthrough-timelines";
+import { attachSourceVideo } from "~/models/timeline-extraction.server";
 import { action as editAction } from "~/routes/timelines.$uid_.edit";
 import { action as createAction } from "~/routes/timelines.new";
 
@@ -27,6 +28,7 @@ jest.mock("~/db/postgres/walkthrough-timelines", () => ({
 jest.mock("~/models/student", () => ({
   getAllStudentsMap: jest.fn(async () => ({ "student-1": { name: "시로코" } })),
 }));
+jest.mock("~/models/timeline-extraction.server", () => ({ attachSourceVideo: jest.fn() }));
 jest.mock("~/lib/observability.server", () => ({
   getLogger: () => logger,
 }));
@@ -98,6 +100,38 @@ describe("walkthrough timeline create action", () => {
       {
         ctx,
       },
+    );
+  });
+
+  it("attaches the video of the account's own extraction, not one the request names", async () => {
+    jest.mocked(attachSourceVideo).mockResolvedValue(true);
+    const request = new Request("https://mollulog.test/timelines/new?extraction=ex1", {
+      method: "POST",
+      body: (await requestWithForm(validFields({ youtubeId: "forged", videoTitle: "forged" })).formData()) as never,
+    });
+    const response = await createAction(actionArgs(request));
+
+    expect(response).toMatchObject({ status: 302 });
+    expect(attachSourceVideo).toHaveBeenCalledWith(
+      env,
+      { senseiId: 7, timelineUid: "timeline-1", extractionUid: "ex1" },
+      { ctx },
+    );
+  });
+
+  it("keeps the created timeline when its video cannot be attached", async () => {
+    const internalError = new Error("unavailable");
+    jest.mocked(attachSourceVideo).mockRejectedValueOnce(internalError);
+    const request = new Request("https://mollulog.test/timelines/new?extraction=ex1", {
+      method: "POST",
+      body: (await requestWithForm(validFields()).formData()) as never,
+    });
+
+    await expect(createAction(actionArgs(request))).resolves.toMatchObject({ status: 302 });
+    expect(logger.error).toHaveBeenCalledWith(
+      "Failed to attach the timeline's source video",
+      internalError,
+      expect.objectContaining({ timelineUid: "timeline-1", extractionUid: "ex1" }),
     );
   });
 

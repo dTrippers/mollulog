@@ -1,5 +1,6 @@
 import type { StoredAccountLabel } from "~/domain/account-label";
 import { getChatAccess } from "~/domain/chat-access";
+import { canUseTimelineExtractor } from "~/domain/timeline-extractor-access";
 import { createPostgresClient, type PostgresClientFactory, withPostgresClient } from "~/lib/postgres.server";
 
 export type PersonalNavigationState = {
@@ -7,6 +8,7 @@ export type PersonalNavigationState = {
   hasUnreadFeedbackReplies: boolean;
   unreadNotificationCount: number;
   canUseChat: boolean;
+  canUseTimelineExtractor: boolean;
 };
 
 export type PostgresPersonalNavigationOptions = {
@@ -84,6 +86,7 @@ export async function getPostgresPersonalNavigationState(
           hasUnreadFeedbackReplies: row?.has_unread_feedback_replies ?? false,
           unreadNotificationCount,
           canUseChat: row?.account ? getChatAccess(row.account) !== null : false,
+          canUseTimelineExtractor: row?.account ? canUseTimelineExtractor(row.account) : false,
         };
       };
       return ctx ? ctx.tracing.enterSpan("postgres.navigation.get_personal_state", execute) : execute();

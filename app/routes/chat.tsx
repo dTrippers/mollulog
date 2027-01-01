@@ -5,6 +5,7 @@ import { getActiveSensei } from "~/auth/authenticator.server";
 import { RouteErrorBoundary } from "~/components/features/layout";
 import { PageAside, PageMain, V2Page } from "~/components/v2/layout";
 import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
+import { ChatAurora } from "~/components/v2/features/ai/ChatAurora";
 import { Button } from "~/components/v2/primitives/Button";
 import {
   CHAT_CONVERSATION_LIST_DAYS,
@@ -23,7 +24,6 @@ import type { QuestionRunEvent, QuestionRunResult } from "~/models/al1s-question
 import { listChatConversations, readChatConversation, readChatQuota } from "~/models/chat-conversation";
 import { getQuestionMemberDataConsentAt, getSenseiChatAccess } from "~/models/sensei";
 import { renderQuestionAnswer } from "~/models/al1s-question.server";
-import { ChatAurora } from "./chat._components/ChatAurora";
 import { ChatHeader, ChatHistoryPanel } from "./chat._components/ChatHistoryPanel";
 import { type ChatFeedbackOutcome, useChatAnswerFeedback } from "./chat._components/AnswerFeedback";
 import { mapChatActionErrorCode, postChatAction, waitForStoredChatAnswer } from "./chat._components/chat-client";

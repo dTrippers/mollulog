@@ -9,6 +9,7 @@ import {
   XMarkIcon,
 } from "@heroicons/react/16/solid";
 import { type KeyboardEvent, type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import { walkthroughPartyLabel } from "~/domain/walkthrough-mentions";
 import {
   type TimelineAction,
   type TimelineStep,
@@ -16,7 +17,6 @@ import {
   type WalkthroughParty,
 } from "~/domain/walkthrough-timeline";
 import { extractCertainTimelineImport, type ImportStudent } from "~/domain/walkthrough-timeline-import";
-import { walkthroughPartyLabel } from "~/domain/walkthrough-mentions";
 import { cn } from "~/lib/utils";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
@@ -33,6 +33,7 @@ import {
   walkthroughPartyStudentUids,
 } from "./walkthrough-editor-state";
 import {
+  hasLongTimelineMarker,
   TimelineActionSequence,
   TimelineDivider,
   timelineMarkerText,
@@ -492,6 +493,7 @@ function StepEditor({
 function StepRow({
   step,
   stepIndex,
+  wideMarker,
   partyStudentSet,
   studentsByUid,
   onOpen,
@@ -501,6 +503,7 @@ function StepRow({
 }: {
   step: TimelineStep;
   stepIndex: number;
+  wideMarker: boolean;
   partyStudentSet: ReadonlySet<string>;
   studentsByUid: WalkthroughStudentsByUid;
   onOpen: () => void;
@@ -540,7 +543,14 @@ function StepRow({
       {step.kind === "divider" ? (
         <TimelineDivider text={step.note ?? ""} />
       ) : (
-        <span className="grid min-w-0 flex-1 grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,0.6fr)]">
+        <span
+          className={cn(
+            "grid min-w-0 flex-1 items-center gap-x-3 gap-y-1",
+            wideMarker
+              ? "grid-cols-[minmax(0,8.75rem)_minmax(0,1fr)] max-[345px]:grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[8.75rem_minmax(0,1fr)_minmax(0,0.6fr)]"
+              : "grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[6rem_minmax(0,1fr)_minmax(0,0.6fr)]",
+          )}
+        >
           <span
             className={cn(
               "text-sm font-semibold [overflow-wrap:anywhere] tabular-nums",
@@ -550,7 +560,13 @@ function StepRow({
             {marker || "시점 없음"}
           </span>
           <span className="flex min-w-0 items-center gap-1.5">
-            <TimelineActionSequence actions={step.actions} studentsByUid={studentsByUid} />
+            <TimelineActionSequence
+              actions={step.actions}
+              studentsByUid={studentsByUid}
+              marks={step.actions.map((action) => ({
+                studentUnread: action.kind === "student_ex" && !action.studentUid,
+              }))}
+            />
             {outside ? (
               <ExclamationTriangleIcon
                 className="size-4 shrink-0 text-v2-warning"
@@ -658,6 +674,7 @@ export function WalkthroughTimelineSheet({
   const [importing, setImporting] = useState(false);
   const [draggedStep, setDraggedStep] = useState<number | null>(null);
   const steps = party?.steps ?? [];
+  const wideMarker = hasLongTimelineMarker(steps);
   const partyStudentUids = useMemo(() => (party ? walkthroughPartyStudentUids(party) : []), [party]);
   const partyStudentSet = useMemo(() => new Set(partyStudentUids), [partyStudentUids]);
   const room = WALKTHROUGH_TIMELINE_LIMITS.stepsPerParty - steps.length;
@@ -756,6 +773,7 @@ export function WalkthroughTimelineSheet({
                 />
               ) : (
                 <StepRow
+                  wideMarker={wideMarker}
                   step={step}
                   stepIndex={stepIndex}
                   partyStudentSet={partyStudentSet}

@@ -51,6 +51,9 @@
       "aiQuestion": {
         "name": "AI Chatbot"
       },
+      "timelineExtractor": {
+        "name": "Tactic Timeline Extractor"
+      },
       "communityFeed": {
         "name": "Feed",
         "mobileName": "Feed"

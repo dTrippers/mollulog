@@ -72,8 +72,20 @@ beforeEach(() => {
   mockedFetchRouteCached.mockImplementation(async (_env, _ctx, _key, loader) => loader());
   mockedGetPersonalNavigationState.mockImplementation(async (_env, userId) =>
     userId === 1
-      ? { hasUnconsumedCoupons: true, hasUnreadFeedbackReplies: false, unreadNotificationCount: 2, canUseChat: true }
-      : { hasUnconsumedCoupons: false, hasUnreadFeedbackReplies: true, unreadNotificationCount: 7, canUseChat: false },
+      ? {
+          hasUnconsumedCoupons: true,
+          hasUnreadFeedbackReplies: false,
+          unreadNotificationCount: 2,
+          canUseChat: true,
+          canUseTimelineExtractor: true,
+        }
+      : {
+          hasUnconsumedCoupons: false,
+          hasUnreadFeedbackReplies: true,
+          unreadNotificationCount: 7,
+          canUseChat: false,
+          canUseTimelineExtractor: false,
+        },
   );
   mockedGetNavigationMenuBadges.mockResolvedValue([]);
   mockedGetLatestPostTime.mockResolvedValue(null);
@@ -240,12 +252,14 @@ describe("navigation view composition", () => {
       hasUnreadFeedbackReplies: false,
       unreadNotificationCount: 2,
       canUseChat: true,
+      canUseTimelineExtractor: true,
     });
     expect(userB).toMatchObject({
       hasUnconsumedCoupons: false,
       hasUnreadFeedbackReplies: true,
       unreadNotificationCount: 7,
       canUseChat: false,
+      canUseTimelineExtractor: false,
     });
     expect(mockedGetPersonalNavigationState).toHaveBeenNthCalledWith(1, env, 1, { ctx });
     expect(mockedGetPersonalNavigationState).toHaveBeenNthCalledWith(2, env, 2, { ctx });
@@ -259,6 +273,7 @@ describe("navigation view composition", () => {
       hasUnreadFeedbackReplies: false,
       unreadNotificationCount: 0,
       canUseChat: false,
+      canUseTimelineExtractor: false,
     });
     expect(mockedGetPersonalNavigationState).not.toHaveBeenCalled();
   });

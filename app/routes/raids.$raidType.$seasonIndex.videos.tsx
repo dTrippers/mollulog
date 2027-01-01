@@ -14,6 +14,7 @@ import { EXACT_PARTY_SEARCH_PARAM, parseExactParties, partiesContainExactParties
 import { canClearWithRecruitedTiers } from "~/domain/raid-formation";
 import { buildRaidPartyStudentMap, type PartySlotView } from "~/domain/raid-party";
 import { getFilterableRaidDifficulties, getRaidDifficultyScoreRange, parseDifficulty } from "~/domain/raid-score";
+import { isExtractableRaidType } from "~/domain/timeline-extraction";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { parseSiteAddress } from "~/lib/site-language";
 import { messages } from "~/messages/raid-season/videos";
@@ -29,6 +30,8 @@ import { RaidSeasonFrame } from "./raids.$raidType.$seasonIndex._components/Raid
 import RaidVideosPanel from "./raids.$raidType.$seasonIndex._components/RaidVideosPanel";
 import { assertRaidSeasonPageType } from "./raids.$raidType.$seasonIndex._components/raid-season-route-guard";
 import { useRaidVideosFeed } from "./raids.$raidType.$seasonIndex._components/useRaidVideosFeed";
+import { offersTimelineExtraction } from "./timeline-extractor._components/entry-access.server";
+import { createTimelinePath } from "./timeline-extractor._components/extraction-view";
 
 const FILTER_PANEL_ID = "raid-videos-filter";
 // The guide links beside the title, as buttons like every other cross-screen action on the season pages.
@@ -81,7 +84,10 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
     hasBattles ? loadRaidStudentNaming(env, language) : null,
     getActiveSensei(env, request),
   ]);
-  const recruitedStudentTiers = sensei ? await getRecruitedStudentTiers(env, sensei.id) : {};
+  const [recruitedStudentTiers, canCreateTimeline] = await Promise.all([
+    sensei ? getRecruitedStudentTiers(env, sensei.id) : ({} as Awaited<ReturnType<typeof getRecruitedStudentTiers>>),
+    offersTimelineExtraction(env, ctx, request, sensei),
+  ]);
   const students = buildRaidPartyStudentMap(rawAllStudents, studentForms);
   if (!nameStudents) {
     return {
@@ -90,6 +96,7 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
       allStudents: language === "ko" ? students : {},
       recruitedStudentTiers,
       hasRecruitedStudentData: sensei !== null,
+      canCreateTimeline,
     };
   }
   const allStudents = nameStudents(students);
@@ -114,6 +121,7 @@ export const loader = async ({ params, request, context }: LoaderFunctionArgs) =
       allStudents,
       recruitedStudentTiers,
       hasRecruitedStudentData: sensei !== null,
+      canCreateTimeline,
     };
   } catch {
     throw createErrorResponse("공략 영상을 불러오는 중 오류가 발생했어요", 500);
@@ -131,7 +139,8 @@ export default function RaidVideos() {
     timelinesUrl,
     youtubeSearchUrl,
   } = useOutletContext<RaidPageContext>();
-  const { initialData, allStudents, recruitedStudentTiers, hasRecruitedStudentData } = useLoaderData<typeof loader>();
+  const { initialData, allStudents, recruitedStudentTiers, hasRecruitedStudentData, canCreateTimeline } =
+    useLoaderData<typeof loader>();
   const text = messages[useSiteLanguage()];
   const [searchParams, setSearchParams] = useSearchParams();
   const { allVideos, hasMore, isLoading, loadingRef, difficulty, setDifficulty, sort, setSort } = useRaidVideosFeed({
@@ -259,6 +268,9 @@ export default function RaidVideos() {
           raidType={currentRaid.raidType}
           tierBadgeFor={hasRecruitedStudentData ? tierBadgeFor : undefined}
           emptyText={exactParties.length > 0 ? text.noExactVideos : onlyWithParty ? text.noTeamVideos : undefined}
+          createTimelinePath={
+            canCreateTimeline && isExtractableRaidType(currentRaid.raidType) ? createTimelinePath : undefined
+          }
         />
       </section>
     </RaidSeasonFrame>

@@ -22,6 +22,7 @@ function renderNavigation(
             currentUsername={username}
             isAdmin={false}
             canUseChat={false}
+            canUseTimelineExtractor={false}
             currentProfileStudentId={null}
             favoriteNavigationIds={favoriteNavigationIds}
             mobileNavigationIds={["feed", "students"]}
@@ -90,6 +91,7 @@ function renderWithCard(nowCard: NavigationNowCard, collapsed = false): string {
             currentUsername={null}
             isAdmin={false}
             canUseChat={false}
+            canUseTimelineExtractor={false}
             currentProfileStudentId={null}
             favoriteNavigationIds={[]}
             mobileNavigationIds={["feed", "students"]}
@@ -197,6 +199,7 @@ function renderProfileRootNavigation(pathname: string): string {
           currentUsername="hellodhlyn"
           isAdmin={false}
           canUseChat={false}
+          canUseTimelineExtractor={false}
           currentProfileStudentId={null}
           favoriteNavigationIds={[]}
           mobileNavigationIds={["feed", "students"]}

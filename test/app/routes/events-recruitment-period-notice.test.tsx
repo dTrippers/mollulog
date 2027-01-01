@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getProvisionalRecruitmentStudentKey } from "~/domain/recruitment-identity";
 import { createElement, type ReactNode } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
@@ -232,6 +232,8 @@ function mockLayout(screens: Parameters<typeof buildEventScreens>[0]) {
 }
 
 beforeEach(() => {
+  // Before the event below, whose recruitment period notice disappears once it has ended.
+  jest.useFakeTimers({ now: new Date("2030-01-01T00:00:00.000Z") });
   jest.clearAllMocks();
   mockedGetActiveSensei.mockResolvedValue(null);
   mockedGetHideRecruitmentOpinions.mockResolvedValue(true);
@@ -244,6 +246,10 @@ beforeEach(() => {
   mockedGetRecruitmentPoolStudents.mockResolvedValue([]);
   mockedNormalizeRecruitmentGroupPeriod.mockReturnValue(recruitmentPeriod);
   mockedUseNavigate.mockReturnValue((() => undefined) as ReturnType<typeof useNavigate>);
+});
+
+afterEach(() => {
+  jest.useRealTimers();
 });
 
 describe("event recruitment period notice loader", () => {

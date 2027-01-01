@@ -14,6 +14,11 @@ const menusInJapanese = navigationMenuMessages.ja.menus;
 const TRANSLATED_TITLES: Readonly<Record<string, Record<SiteLanguage, string>>> = {
   "/ai/recruit": { ko: "모집 추천 (β)", en: menusInEnglish.recruitRecommendation.name, ja: menusInJapanese.recruitRecommendation.name },
   "/chat": { ko: "AI 챗봇", en: menusInEnglish.aiQuestion.name, ja: menusInJapanese.aiQuestion.name },
+  "/timeline-extractor": {
+    ko: "택틱 타임라인 추출기",
+    en: menusInEnglish.timelineExtractor.name,
+    ja: menusInJapanese.timelineExtractor.name,
+  },
   "/community": { ko: "피드", en: menusInEnglish.communityFeed.name, ja: menusInJapanese.communityFeed.name },
   "/products/recruit-tickets": { ko: "상품 / 패키지", en: menusInEnglish.products.name, ja: menusInJapanese.products.name },
   "/coupons": { ko: "쿠폰", en: menusInEnglish.coupons.name, ja: menusInJapanese.coupons.name },
@@ -24,11 +29,16 @@ const TRANSLATED_TITLES: Readonly<Record<string, Record<SiteLanguage, string>>> 
   "/news": { ko: "업데이트 소식", en: menusInEnglish.news.name, ja: menusInJapanese.news.name },
 };
 
+// The page of one extracted video has the extractor's heading.
+function titlePath(sitePath: string): string {
+  return withoutTrailingSlash(sitePath).replace(/^\/timeline-extractor\/[^/]+$/, "/timeline-extractor");
+}
+
 /** The title to show for a page: its translated one while only the title is translated, and `title` otherwise. */
 export function usePageTitle(title: ReactNode): ReactNode {
   const page = useUntranslatedPage();
   if (!page) return title;
-  const known = TRANSLATED_TITLES[withoutTrailingSlash(page.sitePath)];
+  const known = TRANSLATED_TITLES[titlePath(page.sitePath)];
   return known && known.ko === title ? <span lang={page.addressLanguage}>{known[page.addressLanguage]}</span> : title;
 }
 
@@ -47,7 +57,7 @@ export function pageDocumentTitle(
 ): string {
   const language = metaSiteLanguage(matches);
   if (isSitePathReady(location.pathname, language)) return koreanTitle;
-  const known = TRANSLATED_TITLES[withoutTrailingSlash(location.pathname)];
+  const known = TRANSLATED_TITLES[titlePath(location.pathname)];
   if (!known) return koreanTitle;
   return `${known[language]} | ${SITE_NAMES[language]}`;
 }

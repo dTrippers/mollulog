@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { getActiveSensei } from "~/auth/authenticator.server";
 import type { GameText } from "~/lib/game-text";
-import { getSenseiChatAccess } from "~/models/sensei";
+import { getSenseiChatAccess, getSenseiTimelineExtractorAccess } from "~/models/sensei";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
 import { getAllTimelineContentsMeta } from "~/models/timeline-content.server";
 import { loader } from "../../../app/routes/api.search";
@@ -15,11 +15,13 @@ jest.mock("~/components/v2/layout/navigation/navigation-menu", () => ({
     currentUsername,
     isSignedIn,
     canUseChat,
+    canUseTimelineExtractor,
     language,
   }: {
     currentUsername?: string | null;
     isSignedIn?: boolean;
     canUseChat?: boolean;
+    canUseTimelineExtractor?: boolean;
     language?: string;
   } = {}) => {
     const publicItems = [
@@ -34,11 +36,17 @@ jest.mock("~/components/v2/layout/navigation/navigation-menu", () => ({
             { id: "my-students", name: "내 학생", to: `/@${currentUsername}/students`, requiresSignIn: true },
           ]
         : [];
-    return [...publicItems, ...personalItems, ...chatItems];
+    const extractorItems = canUseTimelineExtractor
+      ? [{ id: "timeline-extractor", name: "택틱 타임라인 추출기", to: "/timeline-extractor" }]
+      : [];
+    return [...publicItems, ...personalItems, ...chatItems, ...extractorItems];
   },
 }));
 
-jest.mock("~/models/sensei", () => ({ getSenseiChatAccess: jest.fn() }));
+jest.mock("~/models/sensei", () => ({
+  getSenseiChatAccess: jest.fn(),
+  getSenseiTimelineExtractorAccess: jest.fn(),
+}));
 
 jest.mock("~/models/student", () => ({
   getAllStudents: jest.fn(() =>
@@ -85,8 +93,13 @@ const mockedGetAllTimelineContentsMeta = getAllTimelineContentsMeta as jest.Mock
 const mockedGetActiveSensei = getActiveSensei as jest.MockedFunction<typeof getActiveSensei>;
 const mockedGetSenseiChatAccess = getSenseiChatAccess as jest.MockedFunction<typeof getSenseiChatAccess>;
 
+const mockedGetExtractorAccess = getSenseiTimelineExtractorAccess as jest.MockedFunction<
+  typeof getSenseiTimelineExtractorAccess
+>;
+
 beforeEach(() => {
   mockedGetSenseiChatAccess.mockReset();
+  mockedGetExtractorAccess.mockReset();
   mockedGetActiveSensei.mockReset();
   mockedGetActiveSensei.mockResolvedValue(null);
 });
@@ -176,6 +189,20 @@ describe("api.search", () => {
 
     expect((await callLoader("A")).results).toEqual([{ type: "menu", name: "AP 플래너", to: "/planner/ap" }]);
     expect(mockedGetSenseiChatAccess).toHaveBeenCalledTimes(1);
+  });
+
+  it("includes the timeline extractor only for an account with access", async () => {
+    expect((await callLoader("타임라인 추출기")).results).toEqual([]);
+    expect(mockedGetExtractorAccess).not.toHaveBeenCalled();
+
+    mockedGetActiveSensei.mockResolvedValue({ id: 18, username: "sensei" } as never);
+    mockedGetExtractorAccess.mockResolvedValueOnce(true);
+    expect((await callLoader("타임라인 추출기")).results).toEqual([
+      { type: "menu", name: "택틱 타임라인 추출기", to: "/timeline-extractor" },
+    ]);
+
+    mockedGetExtractorAccess.mockResolvedValueOnce(false);
+    expect((await callLoader("타임라인 추출기")).results).toEqual([]);
   });
 
   describe("on an English page", () => {

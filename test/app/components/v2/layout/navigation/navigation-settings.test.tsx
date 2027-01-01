@@ -47,6 +47,7 @@ function navigation({
         currentUsername={username}
         isAdmin={false}
         canUseChat={false}
+        canUseTimelineExtractor={false}
         currentProfileStudentId={null}
         favoriteNavigationIds={[]}
         mobileNavigationIds={["feed", "students"]}

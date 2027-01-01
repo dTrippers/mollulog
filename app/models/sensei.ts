@@ -4,6 +4,7 @@ import { type IdentityRepositoryOptions, withIdentityDatabase } from "~/db/postg
 import { pgSenseisTable } from "~/db/postgres/schema";
 import { type AccountLabel, displayAccountLabels } from "~/domain/account-label";
 import { type ChatAccess, getChatAccess } from "~/domain/chat-access";
+import { canUseTimelineExtractor } from "~/domain/timeline-extractor-access";
 import { postgresUniqueConstraintName } from "~/lib/db";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 
@@ -59,27 +60,47 @@ export async function getSenseiById(
   );
 }
 
-/**
- * Whether an account may use the AI chatbot, and with what weekly limit. It is read from PostgreSQL, not the session:
- * a session keeps the account as it was at sign-in, so a change would not apply until the next one.
- */
-export async function getSenseiChatAccess(
+// What the access rules decide by. It is read from PostgreSQL, not the session: a session keeps the account as it was at
+// sign-in, so a change would not apply until the next one.
+async function readSenseiAccess<T>(
   env: Env,
   id: number,
-  options: IdentityRepositoryOptions = {},
-): Promise<ChatAccess | null> {
+  operationName: string,
+  decide: (account: Pick<typeof pgSenseisTable.$inferSelect, "active" | "role" | "labels">) => T,
+  options: IdentityRepositoryOptions,
+): Promise<T | null> {
   return withIdentityDatabase(
     env,
-    "chat_access_by_sensei",
+    operationName,
     async (db) => {
       const [row] = await db
         .select({ active: pgSenseisTable.active, role: pgSenseisTable.role, labels: pgSenseisTable.labels })
         .from(pgSenseisTable)
         .where(eq(pgSenseisTable.id, id))
         .limit(1);
-      return row ? getChatAccess(row) : null;
+      return row ? decide(row) : null;
     },
     options,
+  );
+}
+
+/** Whether an account may use the AI chatbot, and with what weekly limit. */
+export async function getSenseiChatAccess(
+  env: Env,
+  id: number,
+  options: IdentityRepositoryOptions = {},
+): Promise<ChatAccess | null> {
+  return readSenseiAccess(env, id, "chat_access_by_sensei", getChatAccess, options);
+}
+
+/** Whether an account may use the 택틱 타임라인 추출기. */
+export async function getSenseiTimelineExtractorAccess(
+  env: Env,
+  id: number,
+  options: IdentityRepositoryOptions = {},
+): Promise<boolean> {
+  return (
+    (await readSenseiAccess(env, id, "timeline_extractor_access_by_sensei", canUseTimelineExtractor, options)) ?? false
   );
 }
 

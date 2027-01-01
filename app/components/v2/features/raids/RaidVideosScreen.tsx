@@ -11,6 +11,7 @@ import { getRaidVideoParties, type RaidVideoItem, raidVideoScoreLabel } from "~/
 import { v2FocusRing } from "../../layout/styles";
 import { v2ButtonClassName } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
+import { CreateTimelineLink } from "../timeline-extraction/CreateTimelineLink";
 import { RaidPartySlots } from "./RaidPartyCard";
 import { writtenTextLang } from "./raid-text";
 
@@ -27,6 +28,8 @@ export type RaidVideosScreenProps = {
   // The badge a video's formation earns, such as the one of a formation the Sensei can clear.
   tierBadgeFor?: (parties: PartySlotView[][]) => ReactNode;
   emptyText?: string;
+  // Adds "타임라인 만들기" to each video, which goes to the path this gives.
+  createTimelinePath?: (youtubeId: string) => string;
 };
 
 export function RaidVideosScreen({
@@ -40,6 +43,7 @@ export function RaidVideosScreen({
   raidType,
   tierBadgeFor,
   emptyText,
+  createTimelinePath,
 }: RaidVideosScreenProps) {
   const text = messages[useSiteLanguage()];
   return (
@@ -55,6 +59,7 @@ export function RaidVideosScreen({
                 ranksPath={ranksPath}
                 raidType={raidType}
                 tierBadgeFor={tierBadgeFor}
+                createTimelinePath={createTimelinePath?.(video.youtubeId)}
               />
             </li>
           ))}
@@ -91,6 +96,7 @@ function VideoCard({
   ranksPath,
   raidType,
   tierBadgeFor,
+  createTimelinePath,
 }: {
   video: RaidVideoItem;
   allStudents: RaidPartyStudentMap;
@@ -98,6 +104,7 @@ function VideoCard({
   ranksPath: string;
   raidType: string;
   tierBadgeFor?: (parties: PartySlotView[][]) => ReactNode;
+  createTimelinePath?: string;
 }) {
   const language = useSiteLanguage();
   const text = messages[language];
@@ -161,19 +168,29 @@ function VideoCard({
             // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
             <RaidPartySlots key={index} slots={party} label={text.party({ number: parties[index].partyIndex + 1 })} />
           ))}
-          {exactParties.length > 0 ? (
-            <div className="mt-auto flex justify-end pt-1">
-              <Link
-                to={buildExactPartiesPath(ranksPath, exactParties)}
-                className={v2ButtonClassName({ variant: "secondary", size: "sm" })}
-              >
-                {text.viewRanks}
-              </Link>
+          {exactParties.length > 0 || createTimelinePath ? (
+            <div className="mt-auto flex flex-wrap justify-end gap-2 pt-1">
+              {createTimelinePath ? <CreateTimelineLink to={createTimelinePath} /> : null}
+              {exactParties.length > 0 ? (
+                <Link
+                  to={buildExactPartiesPath(ranksPath, exactParties)}
+                  className={v2ButtonClassName({ variant: "secondary", size: "sm" })}
+                >
+                  {text.viewRanks}
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </div>
       ) : (
-        <p className="text-sm text-v2-fg-tertiary">{text.noTeams}</p>
+        <>
+          <p className="text-sm text-v2-fg-tertiary">{text.noTeams}</p>
+          {createTimelinePath ? (
+            <div className="mt-auto flex justify-end pt-1">
+              <CreateTimelineLink to={createTimelinePath} />
+            </div>
+          ) : null}
+        </>
       )}
     </article>
   );

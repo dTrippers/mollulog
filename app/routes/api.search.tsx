@@ -13,7 +13,7 @@ import { type GameText, gameTextValue } from "~/lib/game-text";
 import { getLogger } from "~/lib/observability.server";
 import { DEFAULT_SITE_LANGUAGE, isSiteLanguage, isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import { createNameReader } from "~/models/content-namer";
-import { getSenseiChatAccess } from "~/models/sensei";
+import { getSenseiChatAccess, getSenseiTimelineExtractorAccess } from "~/models/sensei";
 import { getAllStudents } from "~/models/student";
 import { getStudentDirectoryStudents } from "~/models/student-directory";
 import { formatStudentFullName } from "~/models/student-name";
@@ -81,6 +81,7 @@ function getMenuSearchIndexEntries(
   username: string | null,
   isAdmin: boolean,
   canUseChat: boolean,
+  canUseTimelineExtractor: boolean,
   language: SiteLanguage,
 ): GlobalSearchEntry<SearchResult>[] {
   return getSearchableMenuItems({
@@ -88,6 +89,7 @@ function getMenuSearchIndexEntries(
     isSignedIn: Boolean(username),
     isAdmin,
     canUseChat,
+    canUseTimelineExtractor,
     language,
   }).map((item) => ({
     terms: { names: [item.name], longNames: [] },
@@ -295,11 +297,12 @@ export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<
   const { env, ctx } = context.cloudflare;
   const [index, sensei] = await Promise.all([getSearchIndex(env, language, ctx), getActiveSensei(env, request)]);
   // Within a match tier, menus come first, then students, then contents.
-  const search = (canUseChat: boolean) => {
+  const search = (canUseChat: boolean, canUseTimelineExtractor: boolean) => {
     const menuEntries = getMenuSearchIndexEntries(
       sensei?.username ?? null,
       sensei?.role === "admin",
       canUseChat,
+      canUseTimelineExtractor,
       language,
     );
     const preparedMenus = prepareGlobalSearchEntries(menuEntries);
@@ -311,16 +314,33 @@ export const loader = async ({ request, context }: LoaderFunctionArgs): Promise<
         )
       : searchGlobalIndex([...preparedMenus, ...index], q, SEARCH_RESULT_LIMIT);
   };
-  // The chatbot access is read from the database, so only a search that finds the chatbot reads it.
-  const results = search(sensei !== null);
-  const findsChat = results.some((result) => result.type === "menu" && result.to === "/chat");
-  if (!sensei || !findsChat) return { results };
-  let canUseChat = false;
-  try {
-    canUseChat = (await getSenseiChatAccess(env, sensei.id, { ctx })) !== null;
-  } catch (error) {
-    // Many searches find the chatbot next to other results, which must not be lost with this read.
-    getLogger(env, ctx, { route: "api.search.loader" }).error("Failed to read AI chat access", error);
-  }
-  return { results: canUseChat ? results : search(false) };
+  // The access to the chatbot and the extractor is read from the database, so only a search that finds one reads it.
+  const results = search(sensei !== null, sensei !== null);
+  const finds = (path: string) => results.some((result) => result.type === "menu" && result.to === path);
+  const findsChat = finds("/chat");
+  const findsExtractor = finds("/timeline-extractor");
+  if (!sensei || (!findsChat && !findsExtractor)) return { results };
+  // Many searches find these menus next to other results, which must not be lost with this read.
+  const allowed = async (read: () => Promise<boolean>, message: string) => {
+    try {
+      return await read();
+    } catch (error) {
+      getLogger(env, ctx, { route: "api.search.loader" }).error(message, error);
+      return false;
+    }
+  };
+  const [canUseChat, canUseTimelineExtractor] = await Promise.all([
+    findsChat &&
+      allowed(
+        async () => (await getSenseiChatAccess(env, sensei.id, { ctx })) !== null,
+        "Failed to read AI chat access",
+      ),
+    findsExtractor &&
+      allowed(
+        () => getSenseiTimelineExtractorAccess(env, sensei.id, { ctx }),
+        "Failed to read timeline extractor access",
+      ),
+  ]);
+  if (canUseChat === findsChat && canUseTimelineExtractor === findsExtractor) return { results };
+  return { results: search(canUseChat, canUseTimelineExtractor) };
 };
