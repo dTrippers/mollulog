@@ -1,7 +1,15 @@
 import { afterEach, describe, expect, it, jest } from "@jest/globals";
+
+jest.mock("~/lib/with-timeout", () =>
+  jest
+    .requireActual<typeof import("../../helpers/cut-inflight-waits")>("../../helpers/cut-inflight-waits")
+    .withCuttableInflightWaits(jest.requireActual("~/lib/with-timeout")),
+);
+
 import {
   DEFAULT_KV_EXPIRATION_TTL,
   fetchCached,
+  fetchLazySourceCached,
   fetchLazySourceCachedBatch,
   fetchRouteCached,
   fetchSourceCached,
@@ -10,6 +18,7 @@ import {
 } from "../../../app/lib/cache";
 import { createCacheRefreshScope } from "../../../app/lib/cache/refresh-scope";
 import { runInCacheRefreshScope } from "../../../app/lib/cache/refresh-scope.server";
+import { cutInflightWaits, inflightWaitCount, resetInflightWaits } from "../../helpers/cut-inflight-waits";
 
 type CacheEnv = Parameters<typeof fetchCached>[0];
 
@@ -80,6 +89,7 @@ function createTracingContext() {
 }
 
 afterEach(() => {
+  resetInflightWaits();
   jest.useRealTimers();
   jest.restoreAllMocks();
 });
@@ -952,6 +962,231 @@ describe("fetchRouteCached", () => {
 
     await expect(second).resolves.toEqual(["recovered-route"]);
     expect(recoveredFn).toHaveBeenCalledTimes(1);
+  });
+});
+
+type SharedRead = (env: CacheEnv, key: string, fn: () => Promise<string[]>) => Promise<string[]>;
+const sharedReads: [name: string, read: SharedRead][] = [
+  ["fetchSourceCached", (env, key, fn) => fetchSourceCached(env, key, fn)],
+  ["fetchLazySourceCached", (env, key, fn) => fetchLazySourceCached(env, key, fn, 60)],
+  ["fetchRouteCached", (env, key, fn) => fetchRouteCached(env, undefined, key, fn)],
+];
+
+/** A read that stays pending until the test answers it. */
+function createPendingRead() {
+  let resolve!: (value: string[]) => void;
+  let reject!: (error: Error) => void;
+  const fn = jest.fn(
+    () =>
+      new Promise<string[]>((onResolve, onReject) => {
+        resolve = onResolve;
+        reject = onReject;
+      }),
+  );
+  return { fn, resolve: (value: string[]) => resolve(value), reject: (error: Error) => reject(error) };
+}
+
+describe.each(sharedReads)("%s, when the request that started a shared read ends first", (_name, read) => {
+  const KEY = "shared::key";
+
+  function start() {
+    // The reads of ended requests never settle, so their real timers would outlive the test.
+    jest.useFakeTimers({ doNotFake: ["setImmediate"] });
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const warn = jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const { env } = createEnv(null);
+    const orphanedLogs = () =>
+      warn.mock.calls.filter(
+        ([message, details]) =>
+          message === "[io-watchdog] cache.inflight" && (details as { phase?: string }).phase === "orphaned",
+      );
+    return { env, orphanedLogs };
+  }
+
+  it("reads again for a waiting request and logs the cut wait", async () => {
+    const { env, orphanedLogs } = start();
+    void read(env, KEY, createPendingRead().fn);
+    await flushPromises();
+    const fn = jest.fn(async () => ["own"]);
+    const waiting = read(env, KEY, fn);
+    await flushPromises();
+    expect(inflightWaitCount()).toBe(1);
+
+    cutInflightWaits();
+
+    await expect(waiting).resolves.toEqual(["own"]);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(orphanedLogs()).toHaveLength(1);
+  });
+
+  it("reads again only once for all waiting requests and the ones that follow", async () => {
+    const { env } = start();
+    void read(env, KEY, createPendingRead().fn);
+    await flushPromises();
+    const again = createPendingRead();
+    const waiting = [read(env, KEY, again.fn), read(env, KEY, again.fn), read(env, KEY, again.fn)];
+    await flushPromises();
+    expect(inflightWaitCount()).toBe(3);
+
+    cutInflightWaits();
+    await new Promise(setImmediate);
+    const later = read(env, KEY, again.fn);
+    await new Promise(setImmediate);
+    expect(again.fn).toHaveBeenCalledTimes(1);
+
+    again.resolve(["again"]);
+    await expect(Promise.all([...waiting, later])).resolves.toEqual(Array(4).fill(["again"]));
+    expect(again.fn).toHaveBeenCalledTimes(1);
+  });
+
+  it("gives a real failure to every waiting request without reading again", async () => {
+    const { env, orphanedLogs } = start();
+    const shared = createPendingRead();
+    const reads = [read(env, KEY, shared.fn), read(env, KEY, shared.fn), read(env, KEY, shared.fn)];
+    const results = Promise.allSettled(reads);
+    await flushPromises();
+    expect(inflightWaitCount()).toBe(2);
+
+    const failure = new Error("upstream unavailable");
+    shared.reject(failure);
+
+    await expect(results).resolves.toEqual(Array(3).fill({ status: "rejected", reason: failure }));
+    expect(shared.fn).toHaveBeenCalledTimes(1);
+    expect(orphanedLogs()).toEqual([]);
+  });
+
+  it("gives a real failure of the second read to the requests that wait on it", async () => {
+    const { env } = start();
+    void read(env, KEY, createPendingRead().fn);
+    await flushPromises();
+    const again = createPendingRead();
+    const results = Promise.allSettled([read(env, KEY, again.fn), read(env, KEY, again.fn)]);
+    await flushPromises();
+
+    cutInflightWaits();
+    await new Promise(setImmediate);
+    const failure = new Error("upstream unavailable");
+    again.reject(failure);
+
+    await expect(results).resolves.toEqual(Array(2).fill({ status: "rejected", reason: failure }));
+    expect(again.fn).toHaveBeenCalledTimes(1);
+  });
+
+  it("waits on a second read only once, then reads unshared", async () => {
+    const { env } = start();
+    void read(env, KEY, createPendingRead().fn);
+    await flushPromises();
+    // The first waiting request starts the second read, and its request ends as well.
+    void read(env, KEY, createPendingRead().fn);
+    const fn = jest.fn(async () => ["own"]);
+    const waiting = [read(env, KEY, fn), read(env, KEY, fn)];
+    await flushPromises();
+    expect(inflightWaitCount()).toBe(3);
+
+    cutInflightWaits();
+    await new Promise(setImmediate);
+    expect(inflightWaitCount()).toBe(2);
+    expect(fn).not.toHaveBeenCalled();
+
+    cutInflightWaits();
+    await expect(Promise.all(waiting)).resolves.toEqual([["own"], ["own"]]);
+    expect(fn).toHaveBeenCalledTimes(2);
+    expect(inflightWaitCount()).toBe(0);
+  });
+
+  it("reads only the inner value again when a shared read waits on another one", async () => {
+    const { env } = start();
+    void fetchSourceCached(env, "inner", createPendingRead().fn);
+    await flushPromises();
+    const innerAgain = createPendingRead();
+    const outerFn = jest.fn(async () => ["outer", ...(await fetchSourceCached(env, "inner", innerAgain.fn))]);
+    const outer = read(env, KEY, outerFn);
+    await new Promise(setImmediate);
+    expect(inflightWaitCount()).toBe(1);
+
+    cutInflightWaits();
+    await new Promise(setImmediate);
+    const waitingOnOuter = read(env, KEY, outerFn);
+    await new Promise(setImmediate);
+    innerAgain.resolve(["inner"]);
+
+    await expect(Promise.all([outer, waitingOnOuter])).resolves.toEqual(Array(2).fill(["outer", "inner"]));
+    expect(outerFn).toHaveBeenCalledTimes(1);
+    expect(innerAgain.fn).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe("background refreshes and shared reads of ended requests", () => {
+  const KEY = "route::home::v1::all";
+  const NOW = 1_800_000_000_000;
+  const TTL = { freshTtl: 60, maxStaleTtl: 120 };
+  const staleRaw = JSON.stringify({ _ver: 2, data: ["stale"], cachedAt: NOW - 61_000 });
+
+  function start() {
+    jest.useFakeTimers({ doNotFake: ["setImmediate"] });
+    jest.spyOn(Date, "now").mockReturnValue(NOW);
+    jest.spyOn(console, "warn").mockImplementation(() => undefined);
+    const consoleError = jest.spyOn(console, "error").mockImplementation(() => undefined);
+    const background: Promise<unknown>[] = [];
+    const ctx = { waitUntil: (promise: Promise<unknown>) => background.push(promise) } as unknown as ExecutionContext;
+    return { ctx, background, consoleError };
+  }
+
+  it("completes a background refresh whose inner read was started by a request that ended", async () => {
+    const { ctx, background, consoleError } = start();
+    const { env, kv } = createKeyedEnv(new Map([[KEY, staleRaw]]));
+    void fetchLazySourceCached(env, "inner", createPendingRead().fn, 60);
+    await flushPromises();
+    const inner = jest.fn(async () => ["inner"]);
+    const outer = jest.fn(() => fetchLazySourceCached(env, "inner", inner, 60));
+
+    await expect(fetchRouteCached(env, ctx, KEY, outer, false, TTL)).resolves.toEqual(["stale"]);
+    await flushPromises();
+    cutInflightWaits();
+    await Promise.all(background);
+
+    expect(outer).toHaveBeenCalledTimes(1);
+    expect(inner).toHaveBeenCalledTimes(1);
+    expect(kv.put).toHaveBeenCalledWith(KEY, expect.stringContaining('"inner"'), expect.anything());
+    expect(consoleError).not.toHaveBeenCalled();
+  });
+
+  it("gives a real failure of a background refresh to a request that waits on it, without reading again", async () => {
+    const { ctx, background } = start();
+    const { env, kv } = createEnv(null);
+    kv.get.mockResolvedValueOnce(staleRaw);
+    const refresh = createPendingRead();
+    await expect(fetchRouteCached(env, ctx, KEY, refresh.fn, false, TTL)).resolves.toEqual(["stale"]);
+
+    const waiting = Promise.allSettled([fetchRouteCached(env, ctx, KEY, refresh.fn, false, TTL)]);
+    await flushPromises();
+    expect(inflightWaitCount()).toBe(1);
+    const failure = new Error("upstream unavailable");
+    refresh.reject(failure);
+
+    await expect(waiting).resolves.toEqual([{ status: "rejected", reason: failure }]);
+    expect(refresh.fn).toHaveBeenCalledTimes(1);
+    await Promise.all(background);
+  });
+
+  it("starts a background refresh again once the entry of an ended request is too old", async () => {
+    const { ctx } = start();
+    const { env } = createEnv(staleRaw);
+    void fetchRouteCached(env, ctx, KEY, createPendingRead().fn, false, TTL);
+    await flushPromises();
+
+    const fn = jest.fn(async () => ["fresh"]);
+    jest.spyOn(Date, "now").mockReturnValue(NOW + 10_000);
+    await expect(fetchRouteCached(env, ctx, KEY, fn, false, TTL)).resolves.toEqual(["stale"]);
+    expect(fn).not.toHaveBeenCalled();
+
+    jest.spyOn(Date, "now").mockReturnValue(NOW + 10_001);
+    await expect(fetchRouteCached(env, ctx, KEY, fn, false, TTL)).resolves.toEqual(["stale"]);
+    expect(fn).toHaveBeenCalledTimes(1);
+    expect(console.warn).toHaveBeenCalledWith(
+      "[io-watchdog] cache.inflight",
+      expect.objectContaining({ phase: "evicted", inflightAgeMs: 10_001 }),
+    );
   });
 });
 

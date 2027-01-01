@@ -1,6 +1,12 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { DocumentNode } from "graphql";
 
+jest.mock("~/lib/with-timeout", () =>
+  jest
+    .requireActual<typeof import("../../helpers/cut-inflight-waits")>("../../helpers/cut-inflight-waits")
+    .withCuttableInflightWaits(jest.requireActual("~/lib/with-timeout")),
+);
+
 type Answer = { data?: unknown; error?: Error };
 const mockRunQuery = jest.fn<(document: DocumentNode, variables: { uid: string }) => Promise<Answer>>();
 jest.mock("~/lib/baql", () => ({ runQuery: mockRunQuery }));
@@ -30,6 +36,7 @@ import {
   readTranslatedStudentPageHeader,
   readTranslatedStudentPageRelationshipStoryRows,
 } from "~/views/student-page.server";
+import { cutInflightWaits, inflightWaitCount, resetInflightWaits } from "../../helpers/cut-inflight-waits";
 
 const MINUTE = 60 * 1000;
 const HOUR = 60 * MINUTE;
@@ -149,6 +156,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  resetInflightWaits();
   jest.restoreAllMocks();
 });
 
@@ -304,6 +312,63 @@ describe("the texts of a translated page", () => {
     expect(mockRunQuery).toHaveBeenCalledTimes(3);
     await readStudentPageDeepCounsel(options(), "ja", "10010");
     expect(mockRunQuery).toHaveBeenCalledTimes(4);
+  });
+});
+
+describe("two requests for the same student that is not stored yet", () => {
+  // The reads of ended requests never settle, so their real timers would outlive the test.
+  beforeEach(() => {
+    jest.useFakeTimers({ doNotFake: ["Date", "setImmediate"] });
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+  });
+
+  const waitForSharedRead = async () => {
+    await new Promise(setImmediate);
+    expect(inflightWaitCount()).toBe(1);
+  };
+
+  it.each(reads)("gives %s to the second request when the first one ends", async (query, read) => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    mockRunQuery.mockImplementationOnce(() => new Promise(() => {}));
+    void read("10010");
+    const second = read("10010");
+    await waitForSharedRead();
+
+    cutInflightWaits();
+
+    const result = await second;
+    expect(result).toEqual(await read("10010"));
+    expect(queriesSent()).toEqual([query, query]);
+  });
+
+  it("is 404 for both when BAQL does not have the student, asks once and keeps nothing", async () => {
+    let answer: (value: Answer) => void = () => {};
+    mockRunQuery.mockImplementationOnce(() => new Promise((resolve) => (answer = resolve)));
+    const both = Promise.allSettled([openHeader(), openHeader()]);
+    await waitForSharedRead();
+
+    answer({ data: { student: null } });
+
+    const notFound = { status: "rejected", reason: expect.objectContaining({ init: { status: 404 } }) };
+    await expect(both).resolves.toMatchObject([notFound, notFound]);
+    expect(mockRunQuery).toHaveBeenCalledTimes(1);
+    expect(store.size).toBe(0);
+  });
+
+  it("is 404 for the second request when the first one ends and BAQL does not have the student", async () => {
+    jest.spyOn(console, "warn").mockImplementation(() => {});
+    mockRunQuery.mockImplementationOnce(() => new Promise(() => {}));
+    mockRunQuery.mockResolvedValueOnce({ data: { student: null } });
+    void openHeader();
+    const second = expect(openHeader()).rejects.toMatchObject({ init: { status: 404 } });
+    await waitForSharedRead();
+
+    cutInflightWaits();
+
+    await second;
+    expect(store.size).toBe(0);
   });
 });
 
