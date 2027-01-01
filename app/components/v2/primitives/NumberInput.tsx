@@ -8,7 +8,10 @@ import {
   useRef,
   useState,
 } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/v2-number-input";
 import { v2FocusRing } from "../layout/styles";
 
 type NumberInputBaseProps = InputHTMLAttributes<HTMLInputElement> & {
@@ -91,6 +94,8 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
   { warning = false, showMin, showMax, formatThousands = false, onValueChange, onEmpty, className, ...props },
   ref,
 ) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [draftValue, setDraftValue] = useState<string | null>(null);
   const selectAllOnFocusRef = useRef(false);
   const focusedInputRef = useRef<HTMLInputElement | null>(null);
@@ -109,7 +114,7 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
   const max = typeof maxProp === "number" ? maxProp : undefined;
   const step = typeof stepProp === "number" && stepProp > 0 ? stepProp : 1;
   const accessibleLabel =
-    typeof inputProps["aria-label"] === "string" ? inputProps["aria-label"] : (inputProps.name ?? "수량");
+    typeof inputProps["aria-label"] === "string" ? inputProps["aria-label"] : (inputProps.name ?? t.quantity);
   const currentValue = Number(value ?? defaultValue ?? min);
   const clamp = (nextValue: number) => Math.max(min, max === undefined ? nextValue : Math.min(max, nextValue));
   const update = (nextValue: number) => {
@@ -148,7 +153,7 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
   const inputValue = value ?? defaultValue;
   const hasInputValue = inputValue != null && inputValue !== "";
   const displayValue = formatThousands
-    ? (draftValue ?? (hasInputValue ? new Intl.NumberFormat("ko-KR").format(Number(inputValue)) : ""))
+    ? (draftValue ?? (hasInputValue ? new Intl.NumberFormat(NUMBER_LOCALES[language]).format(Number(inputValue)) : ""))
     : value;
 
   useLayoutEffect(() => {
@@ -174,16 +179,16 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
         <StepButton
           className="px-1"
           disabled={props.disabled}
-          label={`${accessibleLabel} 최소`}
+          label={t.minimumLabel({ label: accessibleLabel })}
           onClick={() => update(min)}
         >
-          최소
+          {t.minimum}
         </StepButton>
       ) : null}
       <StepButton
         className="min-w-4"
         disabled={props.disabled}
-        label={`${accessibleLabel} 감소`}
+        label={t.decreaseLabel({ label: accessibleLabel })}
         onClick={() => update(currentValue - step)}
       >
         −
@@ -212,7 +217,7 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
       <StepButton
         className="min-w-4"
         disabled={props.disabled}
-        label={`${accessibleLabel} 증가`}
+        label={t.increaseLabel({ label: accessibleLabel })}
         onClick={() => update(currentValue + step)}
       >
         +
@@ -221,10 +226,10 @@ const GroupedNumberInput = forwardRef<HTMLInputElement, GroupedNumberInputProps>
         <StepButton
           className="px-1"
           disabled={props.disabled || max === undefined}
-          label={`${accessibleLabel} 최대`}
+          label={t.maximumLabel({ label: accessibleLabel })}
           onClick={() => max !== undefined && update(max)}
         >
-          최대
+          {t.maximum}
         </StepButton>
       ) : null}
     </div>

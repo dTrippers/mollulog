@@ -1,7 +1,35 @@
 import { describe, expect, it } from "@jest/globals";
 import { OcrPublicError } from "~/domain/ocr";
-import { buildStudentVideoSyncDraftEntries } from "~/domain/student-video-apply";
+import { buildStudentImageSyncDraftEntries, buildStudentVideoSyncDraftEntries } from "~/domain/student-video-apply";
+import imageFixture from "../../fixtures/student-detail-images-result.v1.json";
 import fixture from "../../fixtures/student-detail-video-result.v1.json";
+
+describe("student image and video EX review", () => {
+  it.each([
+    { build: buildStudentVideoSyncDraftEntries, result: fixture },
+    { build: buildStudentImageSyncDraftEntries, result: imageFixture },
+  ])("preserves the recognized 5 and allows a manual 6 only for an eligible student", ({ build, result }) => {
+    const studentUid = result.students[0].studentUid;
+    const request = (skillEx: number) => ({
+      students: [{ studentUid, current: { tier: 7, skillEx }, confirmedFields: ["tier", "skillEx"] }],
+    });
+    const caps = new Map([[studentUid, 6]]);
+    for (const level of [5, 6]) {
+      const [entry] = build(result, request(level), caps);
+      expect(JSON.parse(entry.valueJson as string).current.skillEx).toBe(level);
+      expect(entry.meta).toMatchObject({
+        fields: { skillEx: { ocrValue: 5, submittedValue: level, corrected: level === 6 } },
+      });
+    }
+    for (const cap of [5, null]) {
+      expect(() => build(result, request(6), new Map([[studentUid, cap]]))).toThrow(OcrPublicError);
+    }
+    const invalidRawResult = structuredClone(result);
+    invalidRawResult.students[0].fields.skillEx = 6;
+    invalidRawResult.students[0].fieldDetails.skillEx.value = 6;
+    expect(() => build(invalidRawResult, request(6), caps)).toThrow();
+  });
+});
 
 describe("student video selective apply adapter", () => {
   it("maps relationship rank to bond and preserves confirmed recognized zero values", () => {
@@ -23,7 +51,7 @@ describe("student video selective apply adapter", () => {
           },
         ],
       },
-      new Set(["10000"]),
+      new Map([["10000", 5]]),
     );
 
     const value = JSON.parse(entries[0].valueJson as string);
@@ -72,7 +100,7 @@ describe("student video selective apply adapter", () => {
           },
         ],
       },
-      new Set(["10000"]),
+      new Map([["10000", 5]]),
     );
 
     expect(JSON.parse(entries[0].valueJson as string).current).toMatchObject({
@@ -102,7 +130,7 @@ describe("student video selective apply adapter", () => {
               },
             ],
           },
-          new Set(["10000"]),
+          new Map([["10000", 5]]),
         ),
       ).toThrow("미장착 상태라 반영할 수 없어요");
     }
@@ -129,7 +157,7 @@ describe("student video selective apply adapter", () => {
         buildStudentVideoSyncDraftEntries(
           fixture,
           { students: [{ studentUid: "10000", current, confirmedFields }] },
-          new Set(["10000"]),
+          new Map([["10000", 5]]),
         );
       } catch (error) {
         thrown = error;
@@ -175,7 +203,7 @@ describe("student video selective apply adapter", () => {
     for (const { request, reason, field } of cases) {
       let thrown: unknown;
       try {
-        buildStudentVideoSyncDraftEntries(fixture, request, new Set(["10000"]));
+        buildStudentVideoSyncDraftEntries(fixture, request, new Map([["10000", 5]]));
       } catch (error) {
         thrown = error;
       }
@@ -191,7 +219,7 @@ describe("student video selective apply adapter", () => {
         {
           students: [{ studentUid: "10000", current: { tier: 7 }, confirmedFields: ["tier"] }],
         },
-        new Set(),
+        new Map(),
       ),
     ).toThrow("현재 학생 목록");
     expect(() =>
@@ -200,7 +228,7 @@ describe("student video selective apply adapter", () => {
         {
           students: [{ studentUid: "other", current: { tier: 7 }, confirmedFields: ["tier"] }],
         },
-        new Set(["other"]),
+        new Map([["other", 5]]),
       ),
     ).toThrow("인식 결과에 없는 학생");
   });

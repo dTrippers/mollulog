@@ -1,0 +1,228 @@
+{
+  "quickPanel": {
+    "fullName": "{name}({variant})",
+    "panelLabel": "{name} 빠른 보기",
+    "profile": "학생부 보기 (평가·통계)",
+    "removeFavorite": "관심 학생에서 해제",
+    "addFavorite": "관심 학생에 등록",
+    "deleteRecord": "모집 기록 삭제",
+    "markRecruited": "모집 완료로 표시",
+    "preparing": "정보 준비 중",
+    "aiTitle": "AI 모집 추천",
+    "aiDescription": "\"모집 추천\" 메뉴에서 상세 정보를 확인해보세요",
+    "signInNote": "로그인 후 더 많은 정보를 확인해보세요",
+    "favoritedCount": "{people, plural, other {{count}명 등록}}",
+    "enterResult": "모집 결과 상세 입력"
+  },
+  "studentDirectory": {
+    "unknown": "알 수 없음",
+    "none": "없음",
+    "display": {
+      "none": "없음",
+      "sortValue": "정렬 값",
+      "school": "학교",
+      "attackType": "공격 타입",
+      "defenseType": "방어 타입",
+      "role": "클래스",
+      "tacticRole": "역할",
+      "position": "포지션",
+      "equipment1": "장비 1",
+      "equipment2": "장비 2",
+      "equipment3": "장비 3",
+      "initialTier": "초기 성급",
+      "age": "나이",
+      "schoolYear": "학년",
+      "height": "키",
+      "street": "시가지 적성",
+      "outdoor": "야외 적성",
+      "indoor": "실내 적성"
+    },
+    "group": {
+      "none": "그룹 없음",
+      "school": "학교",
+      "attackType": "공격 타입",
+      "defenseType": "방어 타입",
+      "role": "클래스",
+      "position": "포지션"
+    },
+    "sort": {
+      "release": "출시",
+      "name": "이름",
+      "initialTier": "초기 성급",
+      "street": "시가지 적성",
+      "outdoor": "야외 적성",
+      "indoor": "실내 적성",
+      "school": "학교",
+      "club": "동아리",
+      "myTier": "내 등급",
+      "myLevel": "내 레벨",
+      "myBond": "내 인연 랭크"
+    },
+    "direction": {
+      "latest": "최신순",
+      "oldest": "과거순",
+      "nameAscending": "가나다순",
+      "nameDescending": "역순",
+      "highest": "높은 순",
+      "lowest": "낮은 순"
+    },
+    "skillEffect": {
+      "debuff": "디버프",
+      "crowd_control": "군중 제어",
+      "heal": "회복",
+      "shield": "보호막",
+      "cleanse": "정화",
+      "knockback": "넉백",
+      "self_reposition": "위치 이동",
+      "summon": "소환",
+      "obstacle": "장애물"
+    },
+    "acquisition": {
+      "regular": "통상",
+      "limited": "한정",
+      "festival": "페스",
+      "event_reward": "배포",
+      "archive": "아카이브"
+    },
+    "recruitment": {
+      "recruited": "모집함",
+      "unrecruited": "미모집"
+    },
+    "cover": {
+      "usable": "엄폐 가능",
+      "unusable": "엄폐 불가"
+    },
+    "baseCostume": {
+      "label": "기본",
+      "accessibleLabel": "기본 이격"
+    },
+    "upcoming": "예정",
+    "upcomingRelease": "{date} 출시 예정",
+    "notEntered": "미입력",
+    "exclusiveWeapon": "고유무기 {stage}성",
+    "myTier": "내 등급 {tier}성",
+    "initialTier": "초기 성급 {tier}성",
+    "tierChip": "{tier}성",
+    "terrainRank": "{terrain} 적성 {rank}",
+    "terrainUnknown": "{terrain} 적성 알 수 없음",
+    "equipmentChip": "장비{slot} {equipment}"
+  },
+  "studentThumb": {
+    "fullName": "{name}({variant})",
+    "details": "상세",
+    "selected": "선택됨",
+    "notSelected": "선택 안 됨",
+    "aiRecommended": "AI 추천"
+  },
+  "growthValueInput": {
+    "decrease": "{label} 감소",
+    "increase": "{label} 증가",
+    "maximize": "{label} 최대",
+    "max": "최대"
+  },
+  "tierStarPicker": {
+    "picker": "성급 선택"
+  },
+  "tierInput": {
+    "unselected": "선택",
+    "picker": "{label} 성급 선택"
+  },
+  "loadFailureState": {
+    "studentListFailed": "학생 목록을 불러오지 못했어요",
+    "retry": "다시 시도"
+  },
+  "studentSelect": {
+    "searchPlaceholder": "학생 이름으로 검색",
+    "dialog": "학생 선택",
+    "search": "학생 이름 검색",
+    "list": "학생",
+    "noResults": "검색 결과가 없어요"
+  },
+  "recruitmentStudentCard": {
+    "profile": "평가/통계",
+    "favorite": "관심",
+    "favoriteCount": "관심 {count}명"
+  },
+  "starTierLabel": {
+    "starUnit": "{tier, plural, other {성}}"
+  },
+  "directoryFilterPanel": {
+    "recruitment": "모집 여부",
+    "unaffiliated": "소속 없음",
+    "costume": "이격명",
+    "terrain": "지형 적성",
+    "weaponType": "무기 종류",
+    "cover": "엄폐",
+    "skillEffect": "스킬 효과",
+    "acquisition": "획득 유형",
+    "equipment": "장비",
+    "signIn": "로그인 후 사용 가능",
+    "signInDescription": "로그인 후 사용 가능: 로그인하고 내 기록으로 정렬·필터하기"
+  },
+  "directoryViewerFailureNotice": {
+    "failed": "내 기록을 불러오지 못했어요",
+    "retry": "다시 시도"
+  },
+  "studentFormSwitch": {
+    "switcher": "폼 체인지",
+    "form": "{name} 폼 {number}"
+  },
+  "studentStandingBackdrop": {
+    "expand": "일러스트 크게 보기",
+    "dialogTitle": "{name} 일러스트",
+    "imageAlt": "{name} 스탠딩 일러스트"
+  },
+  "studentProfileFacts": {
+    "profile": "프로필",
+    "club": "동아리",
+    "age": "나이",
+    "height": "키",
+    "hobby": "취미",
+    "unknown": "알 수 없음",
+    "outfits": "다른 의상",
+    "furniture": "상호작용 가구",
+    "furnitureCompact": "상호작용 가구",
+    "showName": "{name} 이름 표시"
+  },
+  "terrainRanks": {
+    "adaptation": "적성 {rank}"
+  },
+  "studentPreparingState": {
+    "preparing": "학생 기본 정보를 준비하고 있어요"
+  },
+  "recruitmentHistoryList": {
+    "title": "모집 일정",
+    "pickup": "픽업"
+  },
+  "page": {
+    "title": "학생부",
+    "documentTitle": "학생부 | 몰루로그",
+    "description": "블루 아카이브 학생들의 프로필, 스킬, 스탯, 성장도별 능력치와 총력전·대결전 통계를 확인해보세요.",
+    "recruitedStudents": "모집한 학생",
+    "filter": "필터",
+    "resultCount": "{count}명",
+    "display": "표시 설정",
+    "displayShort": "표시",
+    "displayField": "표시할 정보",
+    "displayFieldLabel": "학생 카드에 표시할 정보",
+    "group": "묶어보기",
+    "groupLabel": "학생 묶어보기",
+    "reviews": "학생 평가 목록",
+    "reviewsShort": "평가"
+  },
+  "directoryCardLabel": {
+    "nameUnavailable": "알 수 없음"
+  },
+  "directoryGroupHeader": {
+    "countUnit": "{count, plural, other {명}}"
+  },
+  "resultSummary": {
+    "countUnit": "{count, plural, other {명}}",
+    "remove": "{filter} 해제",
+    "reset": "초기화"
+  },
+  "directory": {
+    "empty": "조건에 맞는 학생이 없어요",
+    "list": "학생 목록"
+  }
+}

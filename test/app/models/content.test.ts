@@ -110,6 +110,8 @@ describe("getNavigationBarContents (raw + request-time filter)", () => {
       hasUnconsumedCoupons: false,
       hasUnreadFeedbackReplies: false,
       unreadNotificationCount: 0,
+      canUseChat: false,
+      canUseTimelineExtractor: false,
     });
   });
 
@@ -281,6 +283,8 @@ describe("getNavigationBarContents (raw + request-time filter)", () => {
       hasUnconsumedCoupons: true,
       hasUnreadFeedbackReplies: true,
       unreadNotificationCount: 4,
+      canUseChat: false,
+      canUseTimelineExtractor: false,
     });
 
     const anonymousResult = await getNavigationBarContents(env);

@@ -187,7 +187,10 @@ describe("@username students loader", () => {
 
     const growth = await loader(createLoaderArgs(undefined, "?view=growth"));
     expect(growth.stateFormat).toBe("nullable");
-    expect(mockedGetUserStudentsView).toHaveBeenLastCalledWith(env, expect.anything(), 1, "growth");
+    expect(mockedGetUserStudentsView).toHaveBeenLastCalledWith(env, expect.anything(), 1, "growth", {
+      language: "ko",
+      onNameError: expect.any(Function),
+    });
 
     mockedGetStudentStateWriteMode.mockClear();
     const summary = await loader(createLoaderArgs());

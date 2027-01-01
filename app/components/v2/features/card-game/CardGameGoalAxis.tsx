@@ -1,4 +1,5 @@
 import { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   type AxisMarkerPlacement,
   type AxisNumberPlacement,
@@ -9,18 +10,23 @@ import {
   placeAxisMarkers,
   placeAxisNumbers,
 } from "~/domain/event-shop/card-game";
-import { cardGameLocale } from "~/locales/ko";
+import { NUMBER_LOCALES, type SiteLanguage } from "~/lib/site-language";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 import { CardGameResourceThumb } from "./CardGameResource";
 
 type MarkerItem = { key: string; resource: CardGameResource; text: string; tip: string; name?: string };
 type MarkerGroup = { run: number; items: MarkerItem[] };
 
-const fmt = (n: number) => n.toLocaleString("ko-KR");
 const useIsomorphicLayoutEffect = typeof window === "undefined" ? () => {} : useLayoutEffect;
 
 // The goals a plan reaches, by the settlement or sweep that reaches each.
-export function cardGameAxisMarkers(view: CardGameView, evaluation: CardGameEvaluation): MarkerGroup[] {
-  const t = cardGameLocale.result;
+export function cardGameAxisMarkers(
+  view: CardGameView,
+  evaluation: CardGameEvaluation,
+  language: SiteLanguage = "ko",
+): MarkerGroup[] {
+  const t = cardGameMessages[language].result;
+  const fmt = (n: number) => n.toLocaleString(NUMBER_LOCALES[language]);
   const { missionRunCounts, firstFullClearAt, allPerksAt, shopFilledAt } = evaluation.milestones;
   const byRun = new Map<number, MarkerItem[]>();
   const add = (run: number | null, item: MarkerItem) => {
@@ -63,9 +69,10 @@ export function cardGameAxisMarkers(view: CardGameView, evaluation: CardGameEval
 // S3's goal axis: one equal cell per settlement or sweep, with the goals a cell reaches drawn above it. Markers that
 // would overlap stack into lanes, and the run numbers under the track move to a second row when they would touch.
 export function CardGameGoalAxis({ view, evaluation }: { view: CardGameView; evaluation: CardGameEvaluation }) {
-  const t = cardGameLocale.result;
+  const language = useSiteLanguage();
+  const t = cardGameMessages[language].result;
   const runs = Math.max(1, evaluation.runs);
-  const groups = useMemo(() => cardGameAxisMarkers(view, evaluation), [view, evaluation]);
+  const groups = useMemo(() => cardGameAxisMarkers(view, evaluation, language), [view, evaluation, language]);
   const hits = new Set(groups.map(({ run }) => run));
   const rootRef = useRef<HTMLDivElement>(null);
   const [layout, setLayout] = useState<{
@@ -182,7 +189,7 @@ export function CardGameGoalAxis({ view, evaluation }: { view: CardGameView; eva
                     : { left: `${((run - 0.5) / runs) * 100}%`, top: 0, transform: "translateX(-50%)" }
                 }
               >
-                {end ? t.axisEnd(run) : fmt(run)}
+                {end ? t.axisEnd(run) : run.toLocaleString(NUMBER_LOCALES[language])}
               </span>
             );
           })}

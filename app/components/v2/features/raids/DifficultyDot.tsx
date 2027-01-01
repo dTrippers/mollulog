@@ -1,3 +1,4 @@
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { difficultyLabel } from "~/domain/raid-season-detail";
 import { cn } from "~/lib/utils";
 
@@ -34,10 +35,11 @@ export function DifficultyDot({
 
 // The difficulty's name with its dot.
 export function DifficultyName({ difficulty, className }: { difficulty: string; className?: string }) {
+  const language = useSiteLanguage();
   return (
     <span className={cn("inline-flex items-center gap-1.5", className)}>
       <DifficultyDot difficulty={difficulty} />
-      {difficultyLabel(difficulty)}
+      {difficultyLabel(difficulty, language)}
     </span>
   );
 }

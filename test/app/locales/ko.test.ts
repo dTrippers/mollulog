@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@jest/globals";
 import dayjs from "~/lib/dayjs";
-import { relativeTime, remainingTime } from "~/locales/ko";
+import { remainingTime } from "~/locales/ko";
 
 describe("Korean relative time labels", () => {
   it("uses the display timezone calendar date for remaining content labels", () => {
@@ -25,7 +25,6 @@ describe("Korean relative time labels", () => {
       text: "내일 종료",
       finishSoon: false,
     });
-    expect(relativeTime(target, { now, timeZone: "Asia/Seoul" })).toBe("내일");
   });
 
   it("switches to an hour label on the display timezone end date", () => {
@@ -36,6 +35,5 @@ describe("Korean relative time labels", () => {
       text: "3시간 남음",
       finishSoon: true,
     });
-    expect(relativeTime(target, { now, timeZone: "Asia/Seoul" })).toBe("3시간 후");
   });
 });

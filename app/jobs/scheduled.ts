@@ -1,4 +1,3 @@
-import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
@@ -7,28 +6,34 @@ import { serializeErrorForLogging } from "~/lib/privacy-scrub";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { isTimeoutError, withTimeout } from "~/lib/with-timeout";
 import { syncEventContentsList } from "~/models/event-content";
-import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getTranslatedFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
-import { getItemCatalogResources } from "~/models/item-catalog";
-import { getMainStories } from "~/models/main-story";
+import { getTranslatedItemCatalogNames, getItemCatalogResources } from "~/models/item-catalog";
+import { getTranslatedMainStories, getMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
-import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
+import { getTranslatedRaidBossNames } from "~/models/raid";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
+import { collectRaidVideos } from "~/models/raid-video-collection.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
-import { getCampaignFarmingStages } from "~/models/stage";
+import { getCampaignFarmingStages, getTranslatedCampaignStageNames } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
 import { syncStudentDirectory } from "~/models/student-directory";
 import { syncTimelineContentsFromSources } from "~/models/timeline-auto-sync.server";
 import { syncAllTimelineContentsMeta } from "~/models/timeline-content.server";
+import { getTranslatedTimelineContentNames } from "~/models/timeline-content-names";
 import { syncYoutubeCommunityPosts } from "~/models/youtube";
-import { warmActiveUpcomingEventContent } from "~/views/events";
+import { refreshTranslatedEventShopContent, warmActiveUpcomingEventContent } from "~/views/events";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
 type ScheduledJobName =
   | "maintainOcrJobs"
   | "syncYoutubeCommunityPosts"
   | "refreshSourceCaches"
+  | "refreshEnglishSourceCaches"
+  | "refreshJapaneseSourceCaches"
   | "syncTimelineContents"
   | "migrateProvisionalFavorites"
   | "collectRaidVideos";
@@ -57,6 +62,13 @@ const SOURCE_FORCED_REFRESH_MARKER_KEY = cacheKey(
   1,
   cacheQuery({ name: "baql-sources" }),
 );
+const translatedSourceRefreshMarkerKey = (language: TranslatedLanguage) => cacheKey(
+  "source",
+  "cron-source-refresh",
+  // Version 3: the English sources have new keys, which the first run after a deploy fills.
+  3,
+  cacheQuery({ name: "baql-sources", language }),
+);
 const TIMELINE_AUTO_SYNC_WINDOW_SECONDS = 60 * 60;
 const TIMELINE_AUTO_SYNC_MARKER_KEY = cacheKey(
   "source",
@@ -66,7 +78,12 @@ const TIMELINE_AUTO_SYNC_MARKER_KEY = cacheKey(
 );
 
 const YOUTUBE_SYNC_WINDOW_SECONDS = 60 * 60;
-const YOUTUBE_SYNC_MARKER_KEY = cacheKey("source", "cron-youtube-sync", 1, cacheQuery({ name: "youtube-community-posts" }));
+const YOUTUBE_SYNC_MARKER_KEY = cacheKey(
+  "source",
+  "cron-youtube-sync",
+  1,
+  cacheQuery({ name: "youtube-community-posts" }),
+);
 
 async function runSourceRefreshTasks(tasks: Array<() => Promise<unknown>>, errorMessage: string): Promise<void> {
   const errors: unknown[] = [];
@@ -139,6 +156,29 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
   await markKvCacheWindow(env, SOURCE_FORCED_REFRESH_MARKER_KEY);
 }
 
+// The sources of each translated site have their own hourly window, so that a failed or slow one neither delays the Korean
+// sources nor makes them refresh again.
+async function refreshTranslatedSourceCaches(env: Env, language: TranslatedLanguage, ctx?: ExecutionContext): Promise<void> {
+  if (await isKvCacheWindowFresh(env, translatedSourceRefreshMarkerKey(language), SOURCE_FORCED_REFRESH_WINDOW_SECONDS)) {
+    return;
+  }
+
+  await runSourceRefreshTasks(
+    [
+      () => syncStudentDirectory(env, true, language),
+      () => getTranslatedMainStories(env, language, true),
+      () => getTranslatedFurnitureCatalogSource(env, language, true),
+      () => getTranslatedRaidBossNames(env, language, true),
+      () => getTranslatedTimelineContentNames(env, language, true),
+      () => refreshTranslatedEventShopContent(env, language, ctx),
+      () => getTranslatedItemCatalogNames(env, language, true),
+      () => getTranslatedCampaignStageNames(env, language, true),
+    ],
+    `One or more hourly ${language} source refresh tasks failed`,
+  );
+  await markKvCacheWindow(env, translatedSourceRefreshMarkerKey(language));
+}
+
 async function refreshSourceCaches(env: Env, ctx?: ExecutionContext): Promise<void> {
   const tasks: Array<() => Promise<unknown>> = [
     () => refreshForcedSourceCaches(env, ctx),
@@ -194,6 +234,8 @@ export async function runScheduledJobs(
             softFailure: true,
           },
           { name: "refreshSourceCaches", run: () => refreshSourceCaches(env, ctx) },
+          { name: "refreshEnglishSourceCaches", run: () => refreshTranslatedSourceCaches(env, "en", ctx) },
+          { name: "refreshJapaneseSourceCaches", run: () => refreshTranslatedSourceCaches(env, "ja", ctx) },
           { name: "syncTimelineContents", run: () => syncTimelineContentsHourly(env, ctx) },
           // Every 10 minutes, as fresh as the forecast banners a page reads: a name BAQL links to a student keeps its
           // favorites. Favorites no single student takes over fail the job, so the cron failure alert fires.

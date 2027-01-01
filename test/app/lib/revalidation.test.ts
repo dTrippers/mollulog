@@ -42,6 +42,11 @@ describe("revalidation submissions", () => {
     expect(isRootIndependentSubmission({ ...samePage, formAction: undefined })).toBe(false);
   });
 
+  it("recognizes the same endpoints submitted from an English page", () => {
+    expect(isRootIndependentSubmission({ ...samePage, formAction: "/en/api/events/event-1/shop-state" })).toBe(true);
+    expect(isRootIndependentSubmission({ ...samePage, formAction: "/en/api/preference" })).toBe(false);
+  });
+
   it("does not skip a submission that completes while the page is navigating elsewhere", () => {
     const formAction = "/api/events/event-1/shop-state";
     expect(isEventShopStateSubmission({ ...duringNavigation, formAction })).toBe(false);

@@ -2,8 +2,10 @@ import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { MinusCircleIcon, PlusCircleIcon } from "@heroicons/react/24/outline";
 import { type ElementType, type ReactNode, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PartySlotView } from "~/domain/raid-party";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raids/raid-party-card";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { useV2Page } from "../../layout/V2Page";
 import { EmptyPartySlot } from "../raid-records/PartySlotGroups";
@@ -16,6 +18,8 @@ import { StartingSkillBadge } from "../walkthroughs/walkthrough-parts";
 export type RaidPartyStudentAction = {
   key: string;
   label: string;
+  /** The tier that the label names in parentheses. The row draws it as its icon and number; the label is still read out. */
+  tier?: number;
   Icon: ElementType;
   to?: string;
   onSelect?: () => void;
@@ -40,6 +44,28 @@ function AssistMark() {
   );
 }
 
+function ActionLabel({ label, tier }: Pick<RaidPartyStudentAction, "label" | "tier">) {
+  const language = useSiteLanguage();
+  if (tier === undefined) return <span className="min-w-0 flex-1">{label}</span>;
+  const [before, after] = label.split(`(${tierMeaning(tier, language)})`);
+  return (
+    <span className="min-w-0 flex-1">
+      <span className="sr-only">{label}</span>
+      <span aria-hidden="true" className="break-keep">
+        {before}
+        <span className="whitespace-nowrap">
+          (
+          <span className="inline-flex align-bottom">
+            <TierFace tier={tier} />
+          </span>
+          )
+        </span>
+        {after}
+      </span>
+    </span>
+  );
+}
+
 function PartySlot({
   slot,
   getActions,
@@ -51,6 +77,8 @@ function PartySlot({
   reserveTierLine: boolean;
 }) {
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const anchorRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
@@ -58,14 +86,16 @@ function PartySlot({
     // An empty slot is a list item of its own; the grid aligns it to the top beside portraits with a growth line.
     return <EmptyPartySlot className="min-w-0 self-start" square />;
   }
-  const { name, variant } = splitVisibleStudentName(slot.name ?? "알 수 없는 학생");
+  const fullName = slot.name || text.unknownStudent;
+  const { name, variant } = splitVisibleStudentName(fullName);
+  const nameLanguage = slot.name ? slot.nameLanguage : undefined;
   const actions = getActions?.(slot) ?? [];
   const accessibleName = [
-    slot.name ?? "알 수 없는 학생",
-    slot.tier ? tierMeaning(slot.tier) : null,
-    slot.startingSkillOrder != null ? `시작 스킬 ${slot.startingSkillOrder}번` : null,
-    slot.isAssist ? "조력자" : null,
-    slot.unrecruited ? "미모집" : null,
+    fullName,
+    slot.tier ? tierMeaning(slot.tier, language) : null,
+    slot.startingSkillOrder != null ? text.startingSkill({ order: slot.startingSkillOrder }) : null,
+    slot.isAssist ? text.assist : null,
+    slot.unrecruited ? text.unrecruited : null,
   ]
     .filter(Boolean)
     .join(", ");
@@ -77,6 +107,7 @@ function PartySlot({
           studentUid={slot.uid}
           name={name}
           variant={variant}
+          nameLanguage={nameLanguage}
           fluid
           square
           showCaption={false}
@@ -103,6 +134,7 @@ function PartySlot({
         anchorRef={anchorRef}
         name={name}
         variant={variant}
+        nameLanguage={nameLanguage}
         attackType={slot.attackType}
         defenseType={slot.defenseType}
         role={slot.role}
@@ -120,7 +152,7 @@ function PartySlot({
                   {...getV2LinkTransitionProps("forward", () => setOpen(false))}
                 >
                   <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">{action.label}</span>
+                  <ActionLabel label={action.label} tier={action.tier} />
                   <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
                 </Link>
               ) : (
@@ -134,7 +166,7 @@ function PartySlot({
                   }}
                 >
                   <action.Icon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                  <span className="min-w-0 flex-1">{action.label}</span>
+                  <ActionLabel label={action.label} tier={action.tier} />
                 </button>
               ),
             )
@@ -190,6 +222,7 @@ export function RaidPartyCard({
   getStudentActions?: (slot: PartySlotView) => RaidPartyStudentAction[];
   className?: string;
 }) {
+  const text = messages[useSiteLanguage()];
   return (
     <article className={cn("@container flex min-w-0 flex-col gap-3 rounded-lg bg-v2-surface p-v2-block-p", className)}>
       <div className="flex min-h-5 flex-wrap items-center gap-x-2 gap-y-1">
@@ -206,14 +239,18 @@ export function RaidPartyCard({
                 <span aria-hidden="true" className="text-xs font-semibold text-v2-fg-tertiary tabular-nums">
                   {index + 1}
                 </span>
-                <RaidPartySlots slots={slots} label={`${index + 1}파티`} getActions={getStudentActions} />
+                <RaidPartySlots
+                  slots={slots}
+                  label={text.party({ number: index + 1 })}
+                  getActions={getStudentActions}
+                />
               </div>
             ) : (
               <RaidPartySlots
                 // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
                 key={index}
                 slots={slots}
-                label={`${index + 1}파티`}
+                label={text.party({ number: index + 1 })}
                 getActions={getStudentActions}
               />
             ),

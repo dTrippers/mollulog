@@ -1,0 +1,104 @@
+{
+  "validation": {
+    "abilityNeedsWeapon": "Talent Unlock needs the Exclusive Weapon.",
+    "targetAbilityNeedsWeapon": "A Talent Unlock target needs the Exclusive Weapon.",
+    "range": "{name} must be between {min} and {max}.",
+    "targetRange": "The {name} target must be between {min} and {max}."
+  },
+  "page": {
+    "title": "Student Growth Planner",
+    "metaDescription": "Enter your Blue Archive students' current growth and goals to work out the items you need to raise them.",
+    "description": "Enter your students' current growth and goals to see the items you need."
+  },
+  "farmingRecommendationPanel": {
+    "noStudents": "No students in your planner yet",
+    "noStudentsDescription": "Add students in the Student Growth Planner to find stages for the equipment blueprints they need.",
+    "nothingToFarm": "No equipment blueprints to farm",
+    "nothingToFarmDescription": "You already own the equipment blueprints your planned students need.",
+    "recommended": "Recommended Stages",
+    "recommendedDescription": "Stages to Sweep first for the equipment you need. The best order depends on what you value, so treat it as a guide.",
+    "noRecommendation": "Enter goals in the Student Growth Planner or choose a difficulty.",
+    "normal": "Normal",
+    "hard": "Hard",
+    "otherDifficulty": "Difficulty {difficulty}"
+  },
+  "growthAddStudent": {
+    "add": "Add student",
+    "search": "Search by student name",
+    "noResults": "No results."
+  },
+  "growthResourceRequirements": {
+    "failed": "Couldn't calculate the required items",
+    "none": "No items needed",
+    "collapse": "Hide required items",
+    "collapseName": "Hide the required items for {name}",
+    "expandName": "Show the required items for {name}",
+    "expandVisible": "Show required items",
+    "partial": "(some amounts couldn't be calculated)",
+    "activityReport": "Activity Report",
+    "levelExp": "Level EXP",
+    "credit": "Credits",
+    "calculating": "Calculating items..."
+  },
+  "growthStudentRow": {
+    "current": "Now",
+    "target": "Goal",
+    "resources": "Items",
+    "relationshipRank": "Relationship Rank",
+    "reload": "Reload",
+    "retry": "Try again",
+    "notRecruited": "Not recruited yet",
+    "enroll": "Mark as recruited",
+    "setAllMax": "All max",
+    "setAllMaxName": "Set all of {name}'s {side} values to max",
+    "dragName": "Reorder {name}",
+    "moveUp": "Move {name} up",
+    "moveDown": "Move {name} down",
+    "studentPage": "Student page",
+    "calculator": "Relationship Rank Calculator",
+    "remove": "Delete",
+    "menuName": "{name} menu",
+    "removeTitle": "Delete this student's growth goals?",
+    "removeText": "Deleted records can't be recovered.",
+    "cancel": "Cancel"
+  },
+  "growthViewSettingsPopover": {
+    "trigger": "Sort and view settings",
+    "sort": "Sort",
+    "needsTwo": "You can choose a sort order once you have two or more students.",
+    "view": "View Settings",
+    "shortcuts": "Show − / + / Max buttons",
+    "plannerNewest": "Recently Added",
+    "plannerOldest": "First Added",
+    "studentNewest": "Newest Students",
+    "studentOldest": "Oldest Students",
+    "name": "Student Name",
+    "manual": "Manual Order"
+  },
+  "growthTable": {
+    "empty": "Use the Add student button above to choose the students whose growth goals you want to manage.",
+    "addFailed": "Couldn't add the student",
+    "groupTabs": "Growth fields",
+    "reorderHint": "Use the up and down arrow keys to reorder.",
+    "table": "Student growth goals",
+    "student": "Student",
+    "setAll": "Set All"
+  },
+  "students": {
+    "signInRequired": "Sign in to save.",
+    "unsupportedMethod": "This request isn't supported.",
+    "invalidSortOrder": "That sort option isn't valid.",
+    "invalidOrder": "That student order isn't valid.",
+    "invalidStateFormat": "That save format isn't valid.",
+    "studentRequired": "Choose a student.",
+    "unknownStudent": "That student doesn't exist.",
+    "unreleasedStudent": "That student isn't released yet.",
+    "relationshipRequired": "Enter a current or target Relationship Rank.",
+    "invalidTier": "That Star Level is out of range.",
+    "invalidNumber": "Enter a whole number.",
+    "reloadFailed": "Couldn't reload this student's data.",
+    "orderConflict": "The student list changed, so the order wasn't saved.",
+    "saveFailed": "Couldn't save.",
+    "rejectedInput": "Some values can't be saved. Check them and try again."
+  }
+}

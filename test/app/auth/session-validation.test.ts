@@ -178,6 +178,16 @@ describe("session validation", () => {
     expect(response.headers.get("Set-Cookie")).toContain("__session_validation=;");
   });
 
+  it("keeps an inactive account on the English site", async () => {
+    mockGetAccountSessionState.mockResolvedValue({ active: false });
+    const result = await validateSessionRequest(
+      env,
+      new Request("https://mollulog.net/en/edit/leave", { headers: { Cookie: await createAuthCookie() } }),
+    );
+
+    expect((result as { response: Response }).response.headers.get("Location")).toBe("/en/unauthorized");
+  });
+
   it("returns a React Router single-fetch redirect for an inactive account data request", async () => {
     mockGetAccountSessionState.mockResolvedValue({ active: false });
     const result = await validateSessionRequest(

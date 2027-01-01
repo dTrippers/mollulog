@@ -1,0 +1,136 @@
+{
+  "tierStack": {
+    "weapon": "固有武器",
+    "myGrowth": "自分の育成状況",
+    "myGrowthMark": "自分の育成状況"
+  },
+  "raidPartyCard": {
+    "unknownStudent": "不明な生徒",
+    "startingSkill": "開始スキル{order}",
+    "assist": "助っ人",
+    "unrecruited": "未所持",
+    "party": "部隊{number}"
+  },
+  "raidPortalParts": {
+    "unknownBoss": "ボス情報なし",
+    "forecast": "予想"
+  },
+  "raidPortalClearChart": {
+    "forecast": "日程予想",
+    "recent": "直近2年",
+    "upcoming": "開催予定",
+    "title": "プラチナクリア難易度",
+    "seasonCount": "総力戦{count}シーズン"
+  },
+  "raidPortalVideoCard": {
+    "finalRank": "最終{rank, number}位",
+    "bestRank": "最高{rank, number}位",
+    "watch": "{title}の動画を見る",
+    "parties": "{count}凸",
+    "fullName": "{name}（{variant}）"
+  },
+  "raidPortalHero": {
+    "clearTitle": "プラチナクリア難易度",
+    "currentSeason": "開催中のシーズン",
+    "nextSeason": "次のシーズン",
+    "seasonPages": "シーズンのページ",
+    "stats": "統計",
+    "teams": "編成",
+    "videos": "動画",
+    "guides": "攻略",
+    "strategyVideos": "攻略動画",
+    "viewAll": "すべて見る",
+    "videosFailed": "攻略動画を読み込めませんでした",
+    "noVideos": "編成情報のある攻略動画がありません"
+  },
+  "raidPortalSeasonDirectory": {
+    "all": "すべて",
+    "type": "種類",
+    "boss": "ボス",
+    "allBosses": "すべてのボス",
+    "terrain": "地形",
+    "allTerrains": "すべての地形",
+    "defenseType": "防御タイプ",
+    "allDefenses": "すべての防御タイプ",
+    "seasonCount": "{count, number}シーズン",
+    "reset": "フィルターをリセット",
+    "empty": "条件に合うシーズンがありません",
+    "current": "開催中・予定",
+    "year": "{year}年",
+    "morePast": "過去のシーズンをもっと見る（{rest, number}）",
+    "allSeasons": "全シーズン"
+  },
+  "raidPortalStudentUsage": {
+    "title": "生徒の編成率",
+    "periods": {
+      "next": "開催予定",
+      "6m": "直近6か月",
+      "1y": "直近1年",
+      "2y": "直近2年"
+    },
+    "all": "すべて",
+    "period": "期間",
+    "type": "種類",
+    "role": "クラス",
+    "defenseType": "防御タイプ",
+    "allDefenses": "すべての防御タイプ",
+    "unknownStudent": "生徒情報なし",
+    "fullName": "{name}（{variant}）",
+    "forecast": "日程予想",
+    "student": "生徒",
+    "average": "平均",
+    "averageOf": "平均{rate}",
+    "notUsed": "編成なし",
+    "moreSeasons": "残り{count}シーズンを表示",
+    "studentDetails": "生徒情報",
+    "sort": "並び替え",
+    "byAverage": "平均編成率順",
+    "bySeason": "{date} {boss} · {type}の編成率順",
+    "year": "{year}年",
+    "basis": "{count}シーズン{range} · 日本版プラチナ基準",
+    "upcomingBasis": "開催予定の{count}シーズン · 日本版プラチナ基準",
+    "empty": "条件に合うシーズンがありません",
+    "usedSeasons": "{used}/{count}シーズンで編成",
+    "more": "もっと見る（{rest, number}）"
+  },
+  "raidPortalScreen": {
+    "clearFailed": "プラチナクリア情報を読み込めませんでした",
+    "clearPartial": "一部のシーズンのプラチナクリア情報を読み込めませんでした",
+    "noCurrentSeason": "開催中または開催予定の総力戦・大決戦はありません",
+    "clearTitle": "プラチナクリア難易度",
+    "usageTitle": "生徒の編成率"
+  },
+  "page": {
+    "title": "総力戦・大決戦",
+    "description": "グローバル版の日程と、日本版のシーズン統計・上位編成、攻略動画をまとめて確認できます",
+    "metaTitle": "総力戦・大決戦の情報",
+    "loadFailed": "総力戦・大決戦の情報を読み込めませんでした"
+  },
+  "raidSelector": {
+    "changeSeason": "{season}、シーズンを変更",
+    "choose": "シーズンを選択",
+    "contentType": "コンテンツの種類"
+  },
+  "studentStatisticsState": {
+    "loading": "読み込み中",
+    "empty": "総力戦・大決戦の編成情報がありません",
+    "failed": "統計を読み込めませんでした",
+    "retry": "もう一度試す"
+  },
+  "walkthroughBossSelect": {
+    "choose": "ボスを選択",
+    "search": "ボス名で検索",
+    "list": "ボス一覧",
+    "noResults": "検索結果がありません"
+  },
+  "raidVideosScreen": {
+    "preparing": "攻略動画は準備中です",
+    "finalRank": "総合{rank, number}位",
+    "noRank": "順位情報なし",
+    "bestRank": "編成最高{rank, number}位",
+    "watch": "{title}の動画を見る",
+    "party": "部隊{number}",
+    "viewRanks": "この編成の順位を見る →",
+    "noTeams": "編成情報がありません"
+  }
+}

@@ -94,6 +94,8 @@ describe("mobile header banner height", () => {
         <NavigationBar
           currentUsername={null}
           isAdmin={false}
+          canUseChat={false}
+          canUseTimelineExtractor={false}
           currentProfileStudentId={null}
           favoriteNavigationIds={[]}
           mobileNavigationIds={["feed", "students"]}
@@ -110,6 +112,7 @@ describe("mobile header banner height", () => {
           displayTimeZone="Asia/Seoul"
           siteBanner={siteBanner}
           onDismissSiteBanner={() => setState(null)}
+          siteLanguageSettled={false}
         />
       );
     }

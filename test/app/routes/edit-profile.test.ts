@@ -16,6 +16,7 @@ const mockGetAllStudents = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetPasskeysBySensei = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetAuthIdentityStatuses = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetDiscordNotificationState = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockUnlinkDiscordConnection = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 
 jest.mock("~/auth/authenticator.server", () => ({
   getActiveSensei: (...args: unknown[]) => mockGetActiveSensei(...args),
@@ -44,7 +45,7 @@ jest.mock("~/models/auth-identity", () => ({
 }));
 jest.mock("~/models/discord-notifications.server", () => ({
   getDiscordNotificationState: (...args: unknown[]) => mockGetDiscordNotificationState(...args),
-  unlinkDiscordConnection: jest.fn(),
+  unlinkDiscordConnection: (...args: unknown[]) => mockUnlinkDiscordConnection(...args),
 }));
 
 import { action, loader } from "~/routes/edit._index";
@@ -180,5 +181,51 @@ describe("edit profile visibility", () => {
 
     expect(markup).toContain('role="alert"');
     expect(markup).toContain("닉네임을 사용할 수 없어요.");
+  });
+});
+
+// A /edit page opened before the notification connection moved to /notifications still posts its 연결 해제 form here.
+describe("edit page opened before the notification connection moved", () => {
+  function oldUnlinkRequest() {
+    const formData = new FormData();
+    formData.set("intent", "discord-unlink");
+    return new Request("https://mollulog.test/edit", { method: "POST", body: formData });
+  }
+
+  it("unlinks through the same function and answers with the redirect the old page follows", async () => {
+    mockUnlinkDiscordConnection.mockResolvedValue(undefined);
+
+    const response = (await action(args(oldUnlinkRequest()))) as Response;
+
+    expect(mockUnlinkDiscordConnection).toHaveBeenCalledWith(env, 7, { ctx: {} });
+    expect(response.status).toBe(302);
+    expect(response.headers.get("Location")).toBe("/edit?discord_notice=unlinked#discord-notifications");
+  });
+
+  it("answers a failed unlink with the form error the old page shows", async () => {
+    jest.spyOn(console, "error").mockImplementation(() => undefined);
+    mockUnlinkDiscordConnection.mockRejectedValue(new Error("db down"));
+
+    const response = expectDataResult<{ intent: string; error: { form: string } }>(
+      await action(args(oldUnlinkRequest())),
+    );
+
+    expect(response.init).toMatchObject({ status: 500 });
+    expect(response.data).toEqual({
+      intent: "discord-unlink",
+      error: { form: "Discord 알림 연결을 해제하지 못했어요." },
+    });
+  });
+
+  it("still refuses an intent it does not know", async () => {
+    const formData = new FormData();
+    formData.set("intent", "nothing");
+
+    const response = expectDataResult<{ error: { form: string } }>(
+      await action(args(new Request("https://mollulog.test/edit", { method: "POST", body: formData }))),
+    );
+
+    expect(response.init).toMatchObject({ status: 400 });
+    expect(mockUnlinkDiscordConnection).not.toHaveBeenCalled();
   });
 });

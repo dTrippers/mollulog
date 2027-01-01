@@ -169,13 +169,45 @@ export function buildPyroxeneDisplayTimeline(
   return [...timeline, ...missingEvents].sort((a, b) => a.date.valueOf() - b.date.valueOf());
 }
 
+type PyroxeneScheduleEventRecruitment = Extract<PyroxeneScheduleContent, { kind: "event" }>["recruitments"][number];
+
+function favoritedStudentKey(contentUid: string, studentUid: string): string {
+  return `${contentUid}:${studentUid}`;
+}
+
+function isFavoritedRecruitment(
+  entryUid: string,
+  recruitment: Pick<PyroxeneScheduleEventRecruitment, "student" | "sourceContentUid">,
+  favoritedStudentKeys: ReadonlySet<string>,
+): boolean {
+  return (
+    recruitment.student !== null &&
+    favoritedStudentKeys.has(favoritedStudentKey(recruitment.sourceContentUid ?? entryUid, recruitment.student.uid))
+  );
+}
+
+/** The pickups of a schedule entry that the account has as 관심 학생, matched the way the schedule marks them. */
+export function getFavoritedPickupRecruitments<
+  T extends Pick<PyroxeneScheduleEventRecruitment, "pickup" | "student" | "sourceContentUid">,
+>(
+  entry: { uid: string; recruitments: readonly T[] },
+  favoritedStudents: readonly PyroxeneScheduleFavoriteStudent[],
+): T[] {
+  const favoritedStudentKeys = new Set(
+    favoritedStudents.map(({ contentUid, studentUid }) => favoritedStudentKey(contentUid, studentUid)),
+  );
+  return entry.recruitments.filter(
+    (recruitment) => recruitment.pickup && isFavoritedRecruitment(entry.uid, recruitment, favoritedStudentKeys),
+  );
+}
+
 export function buildPyroxeneScheduleItems(
   contents: PyroxeneScheduleContent[],
   favoritedStudents: PyroxeneScheduleFavoriteStudent[],
   timelineItems: PyroxeneTimelineItem[],
 ): PyroxeneScheduleItem[] {
   const favoritedStudentKeys = new Set(
-    favoritedStudents.map(({ contentUid, studentUid }) => `${contentUid}:${studentUid}`),
+    favoritedStudents.map(({ contentUid, studentUid }) => favoritedStudentKey(contentUid, studentUid)),
   );
   const items: PyroxeneScheduleItem[] = contents.map((content) => {
     if (content.kind === "event") {
@@ -193,9 +225,7 @@ export function buildPyroxeneScheduleItems(
           recruitmentPool: content.recruitmentPool,
           recruitments: content.recruitments.map((recruitment) => ({
             ...recruitment,
-            favorited:
-              recruitment.student !== null &&
-              favoritedStudentKeys.has(`${recruitment.sourceContentUid ?? content.uid}:${recruitment.student.uid}`),
+            favorited: isFavoritedRecruitment(content.uid, recruitment, favoritedStudentKeys),
           })),
         },
       };

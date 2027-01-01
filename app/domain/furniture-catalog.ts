@@ -1,6 +1,9 @@
+import { type GameText, gameTextValue } from "~/lib/game-text";
+
 export type FurnitureInventoryStatus = "unregistered" | "not-owned" | "owned";
 
-export type FurnitureInteractionStudent = { uid: string; name: string };
+// A name is null when the game data has none in the languages of the page.
+export type FurnitureInteractionStudent<Name extends GameText | null = GameText | null> = { uid: string; name: Name };
 
 export const FURNITURE_CATEGORY_LABELS = {
   decorations: "장식",
@@ -35,7 +38,7 @@ export function parseFurnitureRarity(rarity: number): FurnitureRarity {
 
 export type FurnitureCatalogItem = {
   uid: string;
-  name: string;
+  name: GameText | null;
   imageUrl: string;
   rarity: FurnitureRarity;
   category: FurnitureCategory;
@@ -111,7 +114,7 @@ export function filterFurnitureCatalogItems<
 >(items: T[], filter: FurnitureCatalogFilter): T[] {
   const query = filter.query?.trim().toLocaleLowerCase();
   return items.filter((item) => {
-    if (query && !item.name.toLocaleLowerCase().includes(query)) return false;
+    if (query && !gameTextValue(item.name)?.toLocaleLowerCase().includes(query)) return false;
     if (filter.themeUid && !item.themeUids.includes(filter.themeUid)) return false;
     if (filter.categories?.length && (!item.category || !filter.categories.includes(item.category))) return false;
     if (filter.rarities?.length && (item.rarity === undefined || !filter.rarities.includes(item.rarity))) return false;

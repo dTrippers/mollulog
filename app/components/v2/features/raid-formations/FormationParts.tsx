@@ -1,6 +1,7 @@
 import { BookOpenIcon, ChevronDownIcon, ChevronUpIcon, PlayCircleIcon } from "@heroicons/react/16/solid";
 import { Fragment, type ReactNode } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useImageFailure } from "~/components/v2/primitives/use-image-failure";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import type { RaidFormationCard, RaidFormationCardGuide, RaidFormationCardVideo } from "~/domain/raid-formation";
@@ -11,11 +12,13 @@ import { defenseTypeLocale, terrainLocale } from "~/locales/ko";
 import { bossImageUrl } from "~/models/assets";
 import { raidVideoScoreLabel, raidVideoScoreRangeLabel } from "~/models/raid-videos";
 import { DefenseTypeLabel } from "../raid-records/RaidRecordBits";
+import { CreateTimelineLink } from "../timeline-extraction/CreateTimelineLink";
 import { StudentThumb } from "../students/StudentThumb";
 import { StudentThumbList } from "../students/StudentThumbList";
 import { splitVisibleStudentName } from "../students/split-student-name";
 import { WalkthroughAutoBadge } from "../walkthroughs/WalkthroughConditions";
 import { WalkthroughLikeButton } from "../walkthroughs/WalkthroughEngagement";
+import type { SiteLanguage } from "~/lib/site-language";
 
 const RAID_TYPE_LABEL: Record<string, string> = {
   total_assault: "총력전",
@@ -26,12 +29,17 @@ const RAID_TYPE_LABEL: Record<string, string> = {
 const visibilityLabel = { unlisted: "목록 미노출", private: "나만 보기" } as const;
 
 // The site calls a student's tiers 학생 성장도; the label follows it (owner's wording).
-const TIER_BADGE_LABEL = "내 학생 성장도로 가능";
+const TIER_BADGE_LABEL: Record<SiteLanguage, string> = {
+  ko: "내 학생 성장도로 가능",
+  en: "Clearable for you",
+  ja: "自分の生徒でクリア可能",
+};
 
 // Marks a guide or video the Sensei can clear with their students' tiers and one helper. It is as tall as a line of
 // text-xs, so it sits after a guide's title without raising the line, and a video carries it as a strip along its
 // thumbnail's bottom, in smaller type to fit the thumbnail's width: a row with it keeps the height of a row without it.
 export function FormationTierBadge({ className }: { className?: string }) {
+  const language = useSiteLanguage();
   return (
     <span
       className={cn(
@@ -39,7 +47,7 @@ export function FormationTierBadge({ className }: { className?: string }) {
         className,
       )}
     >
-      {TIER_BADGE_LABEL}
+      {TIER_BADGE_LABEL[language]}
     </span>
   );
 }
@@ -372,11 +380,18 @@ function videoFacts(video: RaidFormationCardVideo, timeZone: string) {
 // the same three columns, each name over its value: 점수, 순위, and 게시일 each keep their column in every row, and a
 // fact a video lacks leaves its column empty, so the eye runs down a column across the rows (owner: alignment across
 // rows over closing empty cells).
-export function FormationVideoRow({ video }: { video: RaidFormationCardVideo }) {
+export function FormationVideoRow({
+  video,
+  createTimelinePath,
+}: {
+  video: RaidFormationCardVideo;
+  // Adds "타임라인 만들기" under the row, which goes here. The row itself still opens YouTube.
+  createTimelinePath?: string;
+}) {
   const timeZone = useDisplayTimeZone();
   const raidType = RAID_TYPE_LABEL[video.raidType] ?? null;
   const facts = videoFacts(video, timeZone);
-  return (
+  const row = (
     <a
       href={`https://www.youtube.com/watch?v=${video.youtubeId}`}
       target="_blank"
@@ -428,6 +443,13 @@ export function FormationVideoRow({ video }: { video: RaidFormationCardVideo }) 
         </dl>
       ) : null}
     </a>
+  );
+  if (!createTimelinePath) return row;
+  return (
+    <div className="flex min-w-0 flex-col items-start gap-2">
+      <div className="flex w-full min-w-0 flex-col">{row}</div>
+      <CreateTimelineLink to={createTimelinePath} />
+    </div>
   );
 }
 

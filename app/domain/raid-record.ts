@@ -1,3 +1,5 @@
+import { getExSkillLevelError } from "~/domain/student-skill-configuration";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 import {
   type Difficulty,
   normalizeBossUid,
@@ -174,11 +176,60 @@ export type RaidRecord = {
   updatedAt: string;
 };
 
+// A rule a record breaks, said in each site language. `message` is the Korean one, which the logs keep.
 export class InvalidRaidRecordError extends Error {
-  constructor(message: string) {
+  constructor(
+    message: string,
+    readonly englishMessage: string,
+    readonly japaneseMessage: string,
+  ) {
     super(message);
     this.name = "InvalidRaidRecordError";
   }
+
+  messageFor(language: SiteLanguage): string {
+    return { ko: this.message, en: this.englishMessage, ja: this.japaneseMessage }[language];
+  }
+}
+
+// The growth values of a snapshot on a translated site, by the names the growth planner uses.
+const TRANSLATED_SNAPSHOT_FIELD_NAMES: Record<TranslatedLanguage, Record<RaidRecordSnapshotField, string>> = {
+  en: {
+  tier: "Star Level",
+  level: "Level",
+  weaponLevel: "Exclusive Weapon Level",
+  skillEx: "EX Skill",
+  skillNormal: "Basic Skill",
+  skillEnhanced: "Enhanced Skill",
+  skillSub: "Sub Skill",
+  equip1: "Equipment Slot 1 Tier",
+  equip2: "Equipment Slot 2 Tier",
+  equip3: "Equipment Slot 3 Tier",
+  equipSpecial: "Unique Item",
+  abilityHp: "Talent Unlock Max HP",
+  abilityAtk: "Talent Unlock ATK",
+  abilityHeal: "Talent Unlock Healing",
+  },
+  ja: {
+  tier: "レアリティ",
+  level: "レベル",
+  weaponLevel: "固有武器レベル",
+  skillEx: "EXスキル",
+  skillNormal: "ノーマルスキル",
+  skillEnhanced: "パッシブスキル",
+  skillSub: "サブスキル",
+  equip1: "装備1 Tier",
+  equip2: "装備2 Tier",
+  equip3: "装備3 Tier",
+  equipSpecial: "愛用品",
+  abilityHp: "能力解放 最大HP",
+  abilityAtk: "能力解放 攻撃力",
+  abilityHeal: "能力解放 治癒力",
+  },
+};
+
+export function raidRecordFieldName(field: RaidRecordSnapshotField, language: SiteLanguage = "ko"): string {
+  return isTranslatedLanguage(language) ? TRANSLATED_SNAPSHOT_FIELD_NAMES[language][field] : STUDENT_GROWTH_EDIT_RANGES[field].label;
 }
 
 export function isRaidRecordServer(value: unknown): value is RaidRecordServer {
@@ -212,11 +263,10 @@ export function getRaidRecordTotalScore(scores: readonly Pick<RaidRecordScore, "
 }
 
 // The total a record shows: the total entered alone, or the sum of the defense types' scores.
-export function getRaidRecordShownTotalScore(
-  record: Pick<RaidRecord, "scoreMode" | "scores" | "totalScore">,
-): number {
+export function getRaidRecordShownTotalScore(record: Pick<RaidRecord, "scoreMode" | "scores" | "totalScore">): number {
   if (record.scoreMode === "total") {
-    if (record.totalScore === null) throw new InvalidRaidRecordError("저장된 합산 점수를 읽지 못했어요.");
+    if (record.totalScore === null)
+      throw new InvalidRaidRecordError("저장된 합산 점수를 읽지 못했어요.", "Couldn't read the saved total score.", "保存された合計スコアを読み込めませんでした。");
     return record.totalScore;
   }
   return getRaidRecordTotalScore(record.scores);
@@ -244,7 +294,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 export function getRaidRankConfirmAt(endAt: string): string {
   const endMs = Date.parse(endAt);
   if (!Number.isFinite(endMs)) {
-    throw new InvalidRaidRecordError("시즌 종료 시각을 확인하지 못했어요.");
+    throw new InvalidRaidRecordError("시즌 종료 시각을 확인하지 못했어요.", "Couldn't check when the season ends.", "シーズンの終了日時を確認できませんでした。");
   }
   const localDayStart = Math.floor((endMs + SERVER_UTC_OFFSET_MS) / DAY_MS) * DAY_MS;
   return new Date(localDayStart + DAY_MS - SERVER_UTC_OFFSET_MS).toISOString();
@@ -265,9 +315,7 @@ export function getRaidRecordRankStatus(
 // A record saved from the season chart holds a score alone. Only such a record may be removed by clearing the chart's
 // score input; one with a rank, memo, or party is removed only from its edit screen.
 // A record that shows its total alone was entered with a rank, so it is never one.
-export function isScoreOnlyRaidRecord(
-  record: Pick<RaidRecord, "scoreMode" | "rank" | "memo" | "parties">,
-): boolean {
+export function isScoreOnlyRaidRecord(record: Pick<RaidRecord, "scoreMode" | "rank" | "memo" | "parties">): boolean {
   return (
     record.scoreMode === "defense_type" &&
     record.rank === null &&
@@ -423,6 +471,7 @@ export type RaidRecordSeasonRules = {
 export type RaidRecordStudentInfo = {
   role: "striker" | "special";
   equipmentSlots: number;
+  exSkillMaxLevel?: number | null;
   gearAvailable?: boolean;
   weaponAvailable?: boolean;
 };
@@ -444,7 +493,7 @@ export function parseRaidRecordScore(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   const parsed = typeof value === "number" ? value : Number(String(value).replace(/[,\s]/g, ""));
   if (!Number.isInteger(parsed) || parsed <= 0 || parsed > RAID_RECORD_LIMITS.maxScore) {
-    throw new InvalidRaidRecordError("점수를 확인해 주세요.");
+    throw new InvalidRaidRecordError("점수를 확인해 주세요.", "Check the score.", "スコアを確認してください。");
   }
   return parsed;
 }
@@ -453,7 +502,7 @@ export function parseRaidRecordTotalScore(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   const parsed = typeof value === "number" ? value : Number(String(value).replace(/[,\s]/g, ""));
   if (!Number.isInteger(parsed) || parsed <= 0 || parsed > RAID_RECORD_LIMITS.maxScore) {
-    throw new InvalidRaidRecordError("합산 점수를 확인해 주세요.");
+    throw new InvalidRaidRecordError("합산 점수를 확인해 주세요.", "Check the total score.", "合計スコアを確認してください。");
   }
   return parsed;
 }
@@ -461,9 +510,13 @@ export function parseRaidRecordTotalScore(value: unknown): number | null {
 // Reads the score mode a form or table sent. Only a 대결전 record can show its total alone.
 export function parseRaidRecordScoreMode(value: unknown, raidType: RaidRecordRaidType): RaidRecordScoreMode {
   if (value === undefined || value === null) return "defense_type";
-  if (!isRaidRecordScoreMode(value)) throw new InvalidRaidRecordError("점수 입력 방식을 확인해 주세요.");
+  if (!isRaidRecordScoreMode(value))
+    throw new InvalidRaidRecordError("점수 입력 방식을 확인해 주세요.", "Check how the score is entered.", "スコアの入力方式を確認してください。");
   if (value === "total" && raidType !== "elimination") {
-    throw new InvalidRaidRecordError("합산 점수는 대결전 기록에만 입력할 수 있어요.");
+    throw new InvalidRaidRecordError(
+      "합산 점수는 대결전 기록에만 입력할 수 있어요.",
+      "A total score can only be entered for a Grand Assault record.", "合計スコアは大決戦の記録にのみ入力できます。",
+    );
   }
   return value;
 }
@@ -472,7 +525,7 @@ export function parseRaidRecordRank(value: unknown): number | null {
   if (value === null || value === undefined || value === "") return null;
   const parsed = typeof value === "number" ? value : Number(String(value).replace(/[,\s]/g, ""));
   if (!Number.isInteger(parsed) || parsed <= 0 || parsed > RAID_RECORD_LIMITS.maxRank) {
-    throw new InvalidRaidRecordError("순위를 확인해 주세요.");
+    throw new InvalidRaidRecordError("순위를 확인해 주세요.", "Check the rank.", "順位を確認してください。");
   }
   return parsed;
 }
@@ -486,16 +539,25 @@ export function normalizeRaidRecordScores(
   const byDefenseType = new Map<RaidRecordDefenseType, number>();
   for (const entry of scores) {
     if (!isRaidRecordDefenseType(entry.defenseType) || !allowed.has(entry.defenseType)) {
-      throw new InvalidRaidRecordError("이 시즌에 없는 방어 타입의 점수예요.");
+      throw new InvalidRaidRecordError(
+        "이 시즌에 없는 방어 타입의 점수예요.",
+        "There is a score for a defense type this season doesn't have.", "このシーズンにない防御タイプのスコアがあります。",
+      );
     }
     if (byDefenseType.has(entry.defenseType)) {
-      throw new InvalidRaidRecordError("같은 방어 타입의 점수가 두 번 들어왔어요.");
+      throw new InvalidRaidRecordError(
+        "같은 방어 타입의 점수가 두 번 들어왔어요.",
+        "The same defense type has two scores.", "同じ防御タイプのスコアが2つあります。",
+      );
     }
     const score = parseRaidRecordScore(entry.score);
     if (score !== null) byDefenseType.set(entry.defenseType, score);
   }
   if (rules.raidType === "total_assault" && rules.defenseTypes.length !== 1) {
-    throw new InvalidRaidRecordError("총력전 시즌의 방어 타입을 확인하지 못했어요.");
+    throw new InvalidRaidRecordError(
+      "총력전 시즌의 방어 타입을 확인하지 못했어요.",
+      "Couldn't check the defense type of this Total Assault season.", "この総力戦シーズンの防御タイプを確認できませんでした。",
+    );
   }
   return rules.defenseTypes.flatMap(({ defenseType }) => {
     const score = byDefenseType.get(defenseType);
@@ -505,27 +567,44 @@ export function normalizeRaidRecordScores(
 
 export function normalizeRaidRecordMemo(value: unknown): string {
   if (value === null || value === undefined) return "";
-  if (typeof value !== "string") throw new InvalidRaidRecordError("메모를 확인해 주세요.");
+  if (typeof value !== "string") throw new InvalidRaidRecordError("메모를 확인해 주세요.", "Check the memo.", "メモを確認してください。");
   const memo = value.trim();
   if (memo.length > RAID_RECORD_LIMITS.memoLength) {
-    throw new InvalidRaidRecordError(`메모는 ${RAID_RECORD_LIMITS.memoLength.toLocaleString("ko-KR")}자까지 쓸 수 있어요.`);
+    throw new InvalidRaidRecordError(
+      `메모는 ${RAID_RECORD_LIMITS.memoLength.toLocaleString("ko-KR")}자까지 쓸 수 있어요.`,
+      `A memo can be up to ${RAID_RECORD_LIMITS.memoLength.toLocaleString("en-US")} characters long.`, `メモは${RAID_RECORD_LIMITS.memoLength.toLocaleString("ja-JP")}文字まで入力できます。`,
+    );
   }
   return memo;
 }
 
-function parseSnapshot(value: unknown, path: string, student: RaidRecordStudentInfo): RaidRecordSnapshot {
+// A party as an error names it, in each site language.
+type PartyName = Record<SiteLanguage, string>;
+
+function parseSnapshot(value: unknown, party: PartyName, student: RaidRecordStudentInfo): RaidRecordSnapshot {
+  const growthError = () =>
+    new InvalidRaidRecordError(`${party.ko}의 성장 정보를 확인해 주세요.`, `${party.en}: check the growth values.`, `${party.ja}の育成状況を確認してください。`);
   if (value === undefined || value === null) return {};
-  if (!isObject(value)) throw new InvalidRaidRecordError(`${path}의 성장 정보를 확인해 주세요.`);
+  if (!isObject(value)) throw growthError();
   const snapshot: RaidRecordSnapshot = {};
   for (const [key, fieldValue] of Object.entries(value)) {
     if (!RAID_RECORD_SNAPSHOT_FIELDS.some((field) => field === key)) {
-      throw new InvalidRaidRecordError(`${path}의 성장 정보를 확인해 주세요.`);
+      throw growthError();
     }
     if (fieldValue === null || fieldValue === undefined) continue;
     const field = key as RaidRecordSnapshotField;
     const range = STUDENT_GROWTH_EDIT_RANGES[field];
-    if (typeof fieldValue !== "number" || !Number.isInteger(fieldValue) || fieldValue < range.min || fieldValue > range.max) {
-      throw new InvalidRaidRecordError(`${path}의 ${range.label} 값을 확인해 주세요.`);
+    if (
+      typeof fieldValue !== "number" ||
+      !Number.isInteger(fieldValue) ||
+      fieldValue < range.min ||
+      fieldValue > range.max ||
+      (field === "skillEx" && getExSkillLevelError(fieldValue, student.exSkillMaxLevel) !== null)
+    ) {
+      throw new InvalidRaidRecordError(
+        `${party.ko}의 ${range.label} 값을 확인해 주세요.`,
+        `${party.en}: check the ${raidRecordFieldName(field, "en")} value.`, `${party.ja}の${raidRecordFieldName(field, "ja")}の値を確認してください。`,
+      );
     }
     snapshot[field] = fieldValue;
   }
@@ -534,24 +613,39 @@ function parseSnapshot(value: unknown, path: string, student: RaidRecordStudentI
     // The weapon and ability release open from ★6.
     for (const field of ["weaponLevel", "abilityHp", "abilityAtk", "abilityHeal"] as const) {
       if (snapshot[field] !== undefined && snapshot[field] !== 0) {
-        throw new InvalidRaidRecordError(`${path}의 ${STUDENT_GROWTH_EDIT_RANGES[field].label}은 ★6부터 입력할 수 있어요.`);
+        throw new InvalidRaidRecordError(
+          `${party.ko}의 ${STUDENT_GROWTH_EDIT_RANGES[field].label}은 ★6부터 입력할 수 있어요.`,
+          `${party.en}: ${raidRecordFieldName(field, "en")} needs the Exclusive Weapon.`, `${party.ja}の${raidRecordFieldName(field, "ja")}は固有武器の解放後に入力できます。`,
+        );
       }
       delete snapshot[field];
     }
   }
   for (const [index, field] of (["equip1", "equip2", "equip3"] as const).entries()) {
     if (snapshot[field] !== undefined && index >= student.equipmentSlots) {
-      throw new InvalidRaidRecordError(`${path}의 학생에게 없는 장비 칸이 있어요.`);
+      throw new InvalidRaidRecordError(
+        `${party.ko}의 학생에게 없는 장비 칸이 있어요.`,
+        `${party.en}: a student has a value in an equipment slot they don't have.`, `${party.ja}に、生徒にない装備枠の値があります。`,
+      );
     }
   }
   if (snapshot.equipSpecial !== undefined && student.gearAvailable === false) {
-    throw new InvalidRaidRecordError(`${path}에 애용품이 없는 학생의 애용품 값이 있어요.`);
+    throw new InvalidRaidRecordError(
+      `${party.ko}에 애용품이 없는 학생의 애용품 값이 있어요.`,
+      `${party.en}: a student without a Unique Item has a Unique Item value.`, `${party.ja}に、愛用品のない生徒の愛用品の値があります。`,
+    );
   }
   if (snapshot.weaponLevel !== undefined && snapshot.weaponLevel > 0 && student.weaponAvailable === false) {
-    throw new InvalidRaidRecordError(`${path}에 고유무기가 없는 학생의 고유무기 값이 있어요.`);
+    throw new InvalidRaidRecordError(
+      `${party.ko}에 고유무기가 없는 학생의 고유무기 값이 있어요.`,
+      `${party.en}: a student without an Exclusive Weapon has an Exclusive Weapon value.`, `${party.ja}に、固有武器のない生徒の固有武器の値があります。`,
+    );
   }
   if (snapshot.weaponLevel !== undefined && tier !== null && snapshot.weaponLevel > getWeaponLevelMaxByTier(tier)) {
-    throw new InvalidRaidRecordError(`${path}의 고유무기 Lv이 성급에 비해 높아요.`);
+    throw new InvalidRaidRecordError(
+      `${party.ko}의 고유무기 Lv이 성급에 비해 높아요.`,
+      `${party.en}: the Exclusive Weapon Level is too high for the Star Level.`, `${party.ja}の固有武器レベルがレアリティに対して高すぎます。`,
+    );
   }
   return snapshot;
 }
@@ -564,44 +658,75 @@ export function parseRaidRecordParties(
   studentsByUid: ReadonlyMap<string, RaidRecordStudentInfo>,
 ): RaidRecordParty[] {
   if (value === undefined || value === null) return [];
-  if (!Array.isArray(value)) throw new InvalidRaidRecordError("편성을 확인해 주세요.");
+  if (!Array.isArray(value)) throw new InvalidRaidRecordError("편성을 확인해 주세요.", "Check the teams.", "編成を確認してください。");
   const allowed = new Set(rules.defenseTypes.map(({ defenseType }) => defenseType));
   const countByDefenseType = new Map<RaidRecordDefenseType, number>();
   const parties: RaidRecordParty[] = [];
   for (const [partyIndex, party] of value.entries()) {
-    const path = `${partyIndex + 1}파티`;
-    if (!isObject(party) || !Array.isArray(party.units)) throw new InvalidRaidRecordError(`${path}를 확인해 주세요.`);
+    const path: PartyName = { ko: `${partyIndex + 1}파티`, en: `Team ${partyIndex + 1}`, ja: `部隊${partyIndex + 1}` };
+    if (!isObject(party) || !Array.isArray(party.units)) {
+      throw new InvalidRaidRecordError(`${path.ko}를 확인해 주세요.`, `Check ${path.en}.`, `${path.ja}を確認してください。`);
+    }
     if (!isRaidRecordDefenseType(party.defenseType) || !allowed.has(party.defenseType)) {
-      throw new InvalidRaidRecordError(`${path}의 방어 타입이 이 시즌에 없어요.`);
+      throw new InvalidRaidRecordError(
+        `${path.ko}의 방어 타입이 이 시즌에 없어요.`,
+        `${path.en}: this season doesn't have that defense type.`, `${path.ja}の防御タイプがこのシーズンにありません。`,
+      );
     }
     const defenseType = party.defenseType;
     if (party.units.length > RAID_RECORD_LIMITS.partySize) {
-      throw new InvalidRaidRecordError(`${path}에는 학생을 ${RAID_RECORD_LIMITS.partySize}명까지 넣을 수 있어요.`);
+      throw new InvalidRaidRecordError(
+        `${path.ko}에는 학생을 ${RAID_RECORD_LIMITS.partySize}명까지 넣을 수 있어요.`,
+        `${path.en} can have up to ${RAID_RECORD_LIMITS.partySize} students.`, `${path.ja}に編成できる生徒は${RAID_RECORD_LIMITS.partySize}人までです。`,
+      );
     }
     const slots = new Set<number>();
     const studentUids = new Set<string>();
     const units: RaidRecordUnit[] = [];
+    const studentError = () =>
+      new InvalidRaidRecordError(`${path.ko}의 학생을 확인해 주세요.`, `${path.en}: check the students.`, `${path.ja}の生徒を確認してください。`);
     for (const unit of party.units) {
-      if (!isObject(unit)) throw new InvalidRaidRecordError(`${path}의 학생을 확인해 주세요.`);
+      if (!isObject(unit)) throw studentError();
       const slot = unit.slot;
       if (typeof slot !== "number" || !Number.isInteger(slot) || slot < 0 || slot >= RAID_RECORD_LIMITS.partySize) {
-        throw new InvalidRaidRecordError(`${path}의 슬롯을 확인해 주세요.`);
+        throw new InvalidRaidRecordError(`${path.ko}의 슬롯을 확인해 주세요.`, `${path.en}: check the slots.`, `${path.ja}の枠を確認してください。`);
       }
-      if (slots.has(slot)) throw new InvalidRaidRecordError(`${path}의 같은 슬롯에 학생이 둘 있어요.`);
+      if (slots.has(slot)) {
+        throw new InvalidRaidRecordError(
+          `${path.ko}의 같은 슬롯에 학생이 둘 있어요.`,
+          `${path.en}: two students share a slot.`, `${path.ja}の同じ枠に生徒が2人います。`,
+        );
+      }
       slots.add(slot);
       if (typeof unit.studentUid !== "string" || unit.studentUid === "") {
-        throw new InvalidRaidRecordError(`${path}의 학생을 확인해 주세요.`);
+        throw studentError();
       }
       const student = studentsByUid.get(unit.studentUid);
-      if (!student) throw new InvalidRaidRecordError(`${path}에 찾을 수 없는 학생이 있어요.`);
-      if (studentUids.has(unit.studentUid)) throw new InvalidRaidRecordError(`${path}에 같은 학생이 둘 있어요.`);
+      if (!student) {
+        throw new InvalidRaidRecordError(
+          `${path.ko}에 찾을 수 없는 학생이 있어요.`,
+          `${path.en}: a student can't be found.`, `${path.ja}に見つからない生徒がいます。`,
+        );
+      }
+      if (studentUids.has(unit.studentUid)) {
+        throw new InvalidRaidRecordError(
+          `${path.ko}에 같은 학생이 둘 있어요.`,
+          `${path.en}: a student is in it twice.`, `${path.ja}に同じ生徒が2人います。`,
+        );
+      }
       studentUids.add(unit.studentUid);
       const strikerSlot = slot < RAID_RECORD_LIMITS.strikerSlots;
       if (strikerSlot !== (student.role === "striker")) {
-        throw new InvalidRaidRecordError(`${path}에 슬롯과 맞지 않는 학생이 있어요.`);
+        throw new InvalidRaidRecordError(
+          `${path.ko}에 슬롯과 맞지 않는 학생이 있어요.`,
+          `${path.en}: a student is in the wrong kind of slot.`, `${path.ja}に枠と合わない生徒がいます。`,
+        );
       }
       if (unit.assist !== undefined && typeof unit.assist !== "boolean") {
-        throw new InvalidRaidRecordError(`${path}의 조력자 표시를 확인해 주세요.`);
+        throw new InvalidRaidRecordError(
+          `${path.ko}의 조력자 표시를 확인해 주세요.`,
+          `${path.en}: check the Assist mark.`, `${path.ja}の助っ人の指定を確認してください。`,
+        );
       }
       units.push({
         slot,
@@ -613,7 +738,10 @@ export function parseRaidRecordParties(
     if (units.length === 0) continue;
     const count = (countByDefenseType.get(defenseType) ?? 0) + 1;
     if (count > RAID_RECORD_LIMITS.partiesPerDefenseType) {
-      throw new InvalidRaidRecordError(`파티는 ${RAID_RECORD_LIMITS.partiesPerDefenseType}개까지 추가할 수 있어요.`);
+      throw new InvalidRaidRecordError(
+        `파티는 ${RAID_RECORD_LIMITS.partiesPerDefenseType}개까지 추가할 수 있어요.`,
+        `You can add up to ${RAID_RECORD_LIMITS.partiesPerDefenseType} teams.`, `部隊は${RAID_RECORD_LIMITS.partiesPerDefenseType}部隊まで追加できます。`,
+      );
     }
     countByDefenseType.set(defenseType, count);
     parties.push({ defenseType, units: units.sort((left, right) => left.slot - right.slot) });
@@ -623,16 +751,17 @@ export function parseRaidRecordParties(
 
 // Reads a stored parties value. Stored data that does not parse is an explicit failure, not an empty formation.
 export function readStoredRaidRecordParties(value: unknown): RaidRecordParty[] {
-  if (!Array.isArray(value)) throw new InvalidRaidRecordError("저장된 편성을 읽지 못했어요.");
+  if (!Array.isArray(value))
+    throw new InvalidRaidRecordError("저장된 편성을 읽지 못했어요.", "Couldn't read the saved teams.", "保存された編成を読み込めませんでした。");
   return value.map((party) => {
     if (!isObject(party) || !isRaidRecordDefenseType(party.defenseType) || !Array.isArray(party.units)) {
-      throw new InvalidRaidRecordError("저장된 편성을 읽지 못했어요.");
+      throw new InvalidRaidRecordError("저장된 편성을 읽지 못했어요.", "Couldn't read the saved teams.", "保存された編成を読み込めませんでした。");
     }
     return {
       defenseType: party.defenseType,
       units: party.units.map((unit) => {
         if (!isObject(unit) || typeof unit.slot !== "number" || typeof unit.studentUid !== "string") {
-          throw new InvalidRaidRecordError("저장된 편성을 읽지 못했어요.");
+          throw new InvalidRaidRecordError("저장된 편성을 읽지 못했어요.", "Couldn't read the saved teams.", "保存された編成を読み込めませんでした。");
         }
         return {
           slot: unit.slot,
@@ -652,26 +781,26 @@ export function readStoredRaidRecordTotal(
   raidType: RaidRecordRaidType,
 ): { scoreMode: RaidRecordScoreMode; totalScore: number | null } {
   if (!isRaidRecordScoreMode(scoreMode) || (scoreMode === "total" && raidType !== "elimination")) {
-    throw new InvalidRaidRecordError("저장된 점수 입력 방식을 읽지 못했어요.");
+    throw new InvalidRaidRecordError(
+      "저장된 점수 입력 방식을 읽지 못했어요.",
+      "Couldn't read how the saved score was entered.", "保存されたスコアの入力方式を読み込めませんでした。",
+    );
   }
   if (totalScore !== null && (typeof totalScore !== "number" || !Number.isInteger(totalScore))) {
-    throw new InvalidRaidRecordError("저장된 합산 점수를 읽지 못했어요.");
+    throw new InvalidRaidRecordError("저장된 합산 점수를 읽지 못했어요.", "Couldn't read the saved total score.", "保存された合計スコアを読み込めませんでした。");
   }
   if (scoreMode === "total" && totalScore === null) {
-    throw new InvalidRaidRecordError("저장된 합산 점수를 읽지 못했어요.");
+    throw new InvalidRaidRecordError("저장된 합산 점수를 읽지 못했어요.", "Couldn't read the saved total score.", "保存された合計スコアを読み込めませんでした。");
   }
   return { scoreMode, totalScore };
 }
 
 export function readStoredRaidRecordScores(value: unknown): RaidRecordScore[] {
-  if (!Array.isArray(value)) throw new InvalidRaidRecordError("저장된 점수를 읽지 못했어요.");
+  if (!Array.isArray(value))
+    throw new InvalidRaidRecordError("저장된 점수를 읽지 못했어요.", "Couldn't read the saved scores.", "保存されたスコアを読み込めませんでした。");
   return value.map((entry) => {
-    if (
-      !isObject(entry) ||
-      !isRaidRecordDefenseType(entry.defenseType) ||
-      typeof entry.score !== "number"
-    ) {
-      throw new InvalidRaidRecordError("저장된 점수를 읽지 못했어요.");
+    if (!isObject(entry) || !isRaidRecordDefenseType(entry.defenseType) || typeof entry.score !== "number") {
+      throw new InvalidRaidRecordError("저장된 점수를 읽지 못했어요.", "Couldn't read the saved scores.", "保存されたスコアを読み込めませんでした。");
     }
     return {
       defenseType: entry.defenseType,

@@ -1,0 +1,28 @@
+{
+  "runTypeLabels": {
+    "first": "개최",
+    "rerun": "복각",
+    "permanent": "상설"
+  },
+  "eventCard": {
+    "current": "진행 중",
+    "upcoming": "예정",
+    "noSchedule": "GL 서버 일정 정보가 없어요"
+  },
+  "eventFilterPanel": {
+    "onlyUpcoming": "다가오는 이벤트만 보기",
+    "searchHeading": "이름으로 찾기",
+    "searchLabel": "이름으로 찾기",
+    "searchPlaceholder": "이벤트 이름"
+  },
+  "page": {
+    "metaTitle": "블루 아카이브 이벤트",
+    "title": "이벤트",
+    "description": "블루 아카이브의 이벤트 개최 일정을 확인해보세요",
+    "filterTitle": "이벤트 필터",
+    "total": "총 {total}개",
+    "filtered": "총 {total}개 중 {shown}개 표시",
+    "noMatch": "필터 조건에 맞는 이벤트가 없어요.",
+    "empty": "표시할 이벤트가 없어요."
+  }
+}

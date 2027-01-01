@@ -1,23 +1,33 @@
 import { ChevronDownIcon, XMarkIcon } from "@heroicons/react/20/solid";
-import hangul from "hangul-js";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Field } from "~/components/primitives";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { filterStudentByName } from "~/filters/student";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
 import StudentPortrait from "~/components/primitives/StudentPortrait";
+import { messages } from "~/messages/common/student-select-form";
 import { useFormGroup } from "./FormGroup";
 
 type Student = {
   uid: string;
   name: string;
+  // The language of the name where it is not the page's.
+  nameLang?: GameTextLanguage;
+  // Other names the search finds the student by.
+  altNames?: string[];
 };
 
 function StudentImage({ student, size }: { student: Student; size: string }) {
-  return (
-    <StudentPortrait
-      uid={student.uid}
-      alt={student.name}
-      className={cn(size, "rounded-full bg-muted object-cover")}
-    />
+  const portrait = (
+    <StudentPortrait uid={student.uid} alt={student.name} className={cn(size, "rounded-full bg-muted object-cover")} />
+  );
+  return student.nameLang ? (
+    <span className="contents" lang={student.nameLang}>
+      {portrait}
+    </span>
+  ) : (
+    portrait
   );
 }
 
@@ -29,13 +39,14 @@ type SearchInputProps = {
 };
 
 function SearchInput({ searchQuery, setSearchQuery, searchPlaceholder, inputRef }: SearchInputProps) {
+  const text = messages[useSiteLanguage()];
   return (
     <div className="border-b border-border bg-popover p-1.5">
       <input
         ref={inputRef}
         type="text"
         className="min-h-10 w-full rounded-md border border-input bg-background px-3 py-2 text-sm text-foreground outline-none transition placeholder:text-muted-foreground/50 focus:border-ring focus:ring-2 focus:ring-ring/30"
-        placeholder={searchPlaceholder ?? "검색해서 찾기..."}
+        placeholder={searchPlaceholder ?? text.search}
         value={searchQuery}
         onChange={(event) => {
           event.stopPropagation();
@@ -85,6 +96,8 @@ export default function StudentSelectForm({
   popoverClassName,
 }: StudentSelectFormProps) {
   const { submitFormGroup } = useFormGroup();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const rootRef = useRef<HTMLDivElement>(null);
   const searchInputRef = useRef<HTMLInputElement>(null);
   const [isOpen, setIsOpen] = useState(false);
@@ -97,7 +110,7 @@ export default function StudentSelectForm({
   const selectedStudents = selectedUids
     .map((uid) => students.find((student) => student.uid === uid))
     .filter((student): student is Student => student !== undefined);
-  const filteredStudents = students.filter((student) => hangul.search(student.name, debouncedSearchQuery) >= 0);
+  const filteredStudents = filterStudentByName(debouncedSearchQuery, students, undefined, language);
 
   useEffect(() => {
     const nextSelectedUids = initialStudentUids ?? [];
@@ -220,7 +233,9 @@ export default function StudentSelectForm({
                 className="flex cursor-pointer items-center gap-x-2 rounded-full bg-primary/10 transition-colors hover:bg-primary/15"
               >
                 <StudentImage student={student} size="size-8" />
-                <span className="text-sm text-primary">{student.name}</span>
+                <span className="text-sm text-primary" lang={student.nameLang}>
+                  {student.name}
+                </span>
                 <button
                   type="button"
                   onClick={(event) => {
@@ -247,7 +262,7 @@ export default function StudentSelectForm({
     return (
       <div className="flex items-center gap-3 text-foreground">
         <StudentImage student={student} size="size-6" />
-        <p>{student.name}</p>
+        <p lang={student.nameLang}>{student.name}</p>
       </div>
     );
   };
@@ -303,9 +318,11 @@ export default function StudentSelectForm({
                           >
                             <div className="flex w-full items-center gap-x-3 px-3 py-2">
                               <StudentImage student={student} size="size-8" />
-                              <p className="grow text-sm text-foreground">{student.name}</p>
+                              <p className="grow text-sm text-foreground" lang={student.nameLang}>
+                                {student.name}
+                              </p>
                               {selectedUids.includes(student.uid) && (
-                                <span className="text-xs font-medium text-primary">선택됨</span>
+                                <span className="text-xs font-medium text-primary">{text.selected}</span>
                               )}
                             </div>
                           </button>
@@ -313,7 +330,7 @@ export default function StudentSelectForm({
                       ))}
                     </ul>
                   ) : (
-                    <div className="p-4 text-center text-sm text-muted-foreground">검색 결과가 없어요</div>
+                    <div className="p-4 text-center text-sm text-muted-foreground">{text.noResults}</div>
                   )}
                 </div>
               )}

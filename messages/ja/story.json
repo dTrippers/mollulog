@@ -1,0 +1,39 @@
+{
+  "story": {
+    "main": {
+      "title": "メインストーリー",
+      "documentTitle": "メインストーリー | MolluLog",
+      "description": "ブルーアーカイブのメインストーリー一覧とグローバル版の公開日程",
+      "failed": "メインストーリーを読み込めませんでした",
+      "empty": "登録されたメインストーリーはありません"
+    },
+    "mini": {
+      "title": "ミニストーリー",
+      "documentTitle": "ミニストーリー | MolluLog",
+      "description": "ブルーアーカイブのミニストーリー一覧とグローバル版の公開日程",
+      "failed": "ミニストーリーを読み込めませんでした",
+      "empty": "登録されたミニストーリーはありません"
+    },
+    "group": {
+      "title": "グループストーリー",
+      "documentTitle": "グループストーリー | MolluLog",
+      "description": "ブルーアーカイブのグループストーリー一覧とグローバル版の公開日程",
+      "failed": "グループストーリーを読み込めませんでした",
+      "empty": "登録されたグループストーリーはありません"
+    },
+    "sortLabel": "メインストーリーの並び順",
+    "storyOrder": "ストーリー順",
+    "releaseOrder": "公開順",
+    "upcoming": "予定",
+    "year": "{year}年",
+    "titleUnavailable": "タイトル不明",
+    "signInPrompt": "ログインすると生徒の募集状況を確認できます",
+    "signIn": "ログイン",
+    "unlockCondition": "解放条件",
+    "recruitAtLeast": "{count}人以上募集",
+    "conditionMet": "条件達成",
+    "missing": "{count}人不足",
+    "unrecruited": "{name}（未所持）",
+    "nameUnavailable": "名前不明"
+  }
+}

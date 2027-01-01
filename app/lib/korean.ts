@@ -49,6 +49,12 @@ export function withObjectParticle(word: string): string {
   return `${word}${hasFinalConsonant(word) ? "을" : "를"}`;
 }
 
+// Appends the topic particle 은/는 that matches the word's last syllable.
+export function withTopicParticle(word: string): string {
+  if (!word.trim()) return word;
+  return `${word}${hasFinalConsonant(word) ? "은" : "는"}`;
+}
+
 // The conjunctive particle 과/와 that matches the word's last syllable.
 export function conjunctionParticle(word: string): string {
   return hasFinalConsonant(word) ? "과" : "와";

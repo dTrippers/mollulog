@@ -45,6 +45,7 @@ jest.mock("~/db/postgres/timeline-content-recruitment-groups", () => ({
 jest.mock("~/models/recruitment-pages.server", () => ({ readStudentRecruitmentPages: async () => [] }));
 jest.mock("~/models/recruitment", () => ({ getStudentRecruitmentGroupUids: async () => ["group-1"] }));
 jest.mock("~/lib/ranks/stats", () => ({ fetchRaidStatisticsByStudent: async () => [] }));
+jest.mock("~/views/crawler-statistics", () => ({ loadCrawlerStudentStatistics: async () => null }));
 jest.mock("~/views/student-detail-content.server", () => ({
   getStudentDetailContent: async () => ({
     publishedSummary: mockPublishedSummary(),
@@ -54,6 +55,8 @@ jest.mock("~/views/student-detail-content.server", () => ({
     knowledgeLookupError: null,
   }),
 }));
+jest.mock("~/models/growth-resource", () => ({ getStudentSkillStepMaterials: async () => ({}) }));
+jest.mock("~/models/student-deep-counsel", () => ({ getStudentDeepCounsel: async () => null }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: () => logger }));
 
 import { act, cleanup, fireEvent, render, screen, waitFor, within } from "@testing-library/react";

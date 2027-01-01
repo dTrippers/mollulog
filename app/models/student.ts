@@ -1,6 +1,18 @@
+import { getExSkillLevelError, getStudentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import { isStudentReleased } from "~/domain/student-release";
 import { graphql } from "~/graphql";
-import type { Attack, Defense, StudentGrowthVisualsQuery, StudentSkillTypeEnum } from "~/graphql/graphql";
+import type {
+  Attack,
+  Defense,
+  StudentDetailQuery,
+  StudentDetailQueryVariables,
+  StudentGrowthVisualsQuery,
+  StudentHeaderQuery,
+  StudentHeaderQueryVariables,
+  StudentRelationshipStoriesQuery,
+  StudentRelationshipStoriesQueryVariables,
+  StudentSkillTypeEnum,
+} from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import {
   cacheKey,
@@ -30,6 +42,7 @@ export type Student = {
   role: Role;
   equipments: string[];
   weaponType: string | null;
+  exSkillMaxLevel?: number | null;
   /** Decided from the GL release time when the student is read, not stored in the source cache. */
   released: boolean;
 };
@@ -43,6 +56,7 @@ const allStudentsQuery = graphql(`
   query AllStudents {
     students {
       uid name familyName altNames school initialTier order attackType defenseType position tacticRole birthday role equipments weaponType releaseAt
+      skills { skillType maxLevel }
     }
   }
 `);
@@ -308,7 +322,7 @@ export async function getAllStudentsMap(env: Env, includeUnreleased = false): Pr
   }, {} as StudentMap);
 }
 
-const rawStudentsKey = cacheKey("source", "student", 3, "all");
+const rawStudentsKey = cacheKey("source", "student", 4, "all");
 
 async function fetchStudentsFromBaql(): Promise<CachedStudent[]> {
   const result = await runQuery(allStudentsQuery, {});
@@ -319,9 +333,33 @@ async function fetchStudentsFromBaql(): Promise<CachedStudent[]> {
     throw new Error("BAQL student catalog response is missing students");
   }
   return result.data.students.map(
-    ({ releaseAt, ...student }) =>
-      ({ ...student, releaseAt: releaseAt === null ? null : toUtcIso(releaseAt) }) satisfies CachedStudent,
+    ({ releaseAt, skills, ...student }) =>
+      ({
+        ...student,
+        releaseAt: releaseAt === null ? null : toUtcIso(releaseAt),
+        exSkillMaxLevel: getStudentExSkillMaxLevel(skills ?? []),
+      }) satisfies CachedStudent,
   );
+}
+
+/** The write-side catalog uses the stored student UID and does not depend on release forecasts. */
+export async function readStudentExSkillCaps(env: Env): Promise<ReadonlyMap<string, number | null>> {
+  const students = await fetchSourceCached(env, rawStudentsKey, fetchStudentsFromBaql, false);
+  return new Map(students.map(({ uid, exSkillMaxLevel }) => [uid, exSkillMaxLevel ?? null]));
+}
+
+export async function readStudentExSkillWriteError(
+  env: Env,
+  studentUid: string,
+  ...levels: (number | null | undefined)[]
+): Promise<string | null> {
+  if (levels.every((level) => level == null)) return null;
+  const maxLevel = (await readStudentExSkillCaps(env)).get(studentUid);
+  for (const level of levels) {
+    const error = getExSkillLevelError(level, maxLevel);
+    if (error) return error;
+  }
+  return null;
 }
 
 function toStudents(
@@ -381,14 +419,18 @@ function withKoreanRelease<S extends { uid: string; releaseAt: Date | null }>(
   };
 }
 
-export async function getStudentDetailData(env: Env, uid: string) {
-  const [{ data, error }, forecastDates] = await Promise.all([
-    runQuery(studentDetailQuery, { uid }),
-    getForecastReleaseDates(env),
-  ]);
-  if (error) {
-    throw error;
-  }
+/** BAQL's answer to `StudentDetail`, as `views/student-page.server.ts` caches it. */
+export async function fetchStudentDetail(
+  variables: StudentDetailQueryVariables,
+): Promise<StudentDetailQuery | undefined> {
+  const { data, error } = await runQuery(studentDetailQuery, variables);
+  if (error) throw error;
+  return data;
+}
+
+/** `read` gives BAQL's answer: from BAQL itself, or from the cache of the student pages. */
+export async function getStudentDetailData(env: Env, uid: string, read = fetchStudentDetail) {
+  const [data, forecastDates] = await Promise.all([read({ uid }), getForecastReleaseDates(env)]);
   if (!data?.student) return data;
   return { ...data, student: withKoreanRelease(data.student, forecastDates) };
 }
@@ -406,14 +448,22 @@ const studentRelationshipStoriesQuery = graphql(`
   }
 `);
 
+/** BAQL's answer to `StudentRelationshipStories`, as `views/student-page.server.ts` caches it. */
+export async function fetchStudentRelationshipStories(
+  variables: StudentRelationshipStoriesQueryVariables,
+): Promise<StudentRelationshipStoriesQuery | undefined> {
+  const { data, error } = await runQuery(studentRelationshipStoriesQuery, variables);
+  if (error) throw error;
+  return data;
+}
+
 /**
  * The JP relationship story rows of the student's variant, in BAQL's order (by episode), read apart from
  * `StudentDetail` so that a failure of these fields fails only the readers that show them. A GraphQL error or a
- * transport failure throws; a student BAQL does not return is `null`.
+ * transport failure throws; a student BAQL does not return is `null`. `read` is as in `getStudentDetailData`.
  */
-export async function getStudentRelationshipStoryRows(uid: string) {
-  const { data, error } = await runQuery(studentRelationshipStoriesQuery, { uid });
-  if (error) throw error;
+export async function getStudentRelationshipStoryRows(uid: string, read = fetchStudentRelationshipStories) {
+  const data = await read({ uid });
   if (!data) throw new Error("failed to fetch student relationship stories");
   if (!data.student) return null;
   return data.student.studentVariant.relationshipStories;
@@ -432,7 +482,7 @@ export type StudentGrowthEquipment = Array<{ uid: string; category: string; tier
 const STUDENT_GROWTH_VISUALS_TTL = 7 * 24 * 60 * 60;
 
 function buildStudentGrowthVisualsCacheKey(uid: string): string {
-  return cacheKey("source", "student-growth-visuals", 2, cacheQuery({ uid }));
+  return cacheKey("source", "student-growth-visuals", 3, cacheQuery({ uid }));
 }
 
 async function fetchStudentGrowthVisualsFromBaql(studentUids: string[]): Promise<Map<string, StudentGrowthVisuals>> {
@@ -497,14 +547,18 @@ export async function getStudentGrowthEquipmentCatalog(
   );
 }
 
-export async function getStudentHeader(env: Env, uid: string) {
-  const [{ data, error }, forecastDates] = await Promise.all([
-    runQuery(studentHeaderQuery, { uid }),
-    getForecastReleaseDates(env),
-  ]);
-  if (error) {
-    throw error;
-  }
+/** BAQL's answer to `StudentHeader`, as `views/student-page.server.ts` caches it. */
+export async function fetchStudentHeader(
+  variables: StudentHeaderQueryVariables,
+): Promise<StudentHeaderQuery | undefined> {
+  const { data, error } = await runQuery(studentHeaderQuery, variables);
+  if (error) throw error;
+  return data;
+}
+
+/** `read` is as in `getStudentDetailData`. */
+export async function getStudentHeader(env: Env, uid: string, read = fetchStudentHeader) {
+  const [data, forecastDates] = await Promise.all([read({ uid }), getForecastReleaseDates(env)]);
   return data?.student ? withKoreanRelease(data.student, forecastDates) : data?.student;
 }
 

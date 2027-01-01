@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
-import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getFurnitureCatalogSource, getTranslatedFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { syncYoutubeCommunityPosts } from "~/models/youtube";
 import { refreshIndexContents } from "~/views/home";
 
@@ -13,6 +13,7 @@ jest.mock("~/views/home", () => ({
 
 jest.mock("~/models/furniture-catalog", () => ({
   getFurnitureCatalogSource: jest.fn(),
+  getTranslatedFurnitureCatalogSource: jest.fn(),
 }));
 
 jest.mock("~/lib/observability.server", () => ({
@@ -69,6 +70,8 @@ describe("runCacheRefreshTask", () => {
 
     expect(result).toEqual({ status: "succeeded", durationMs: expect.any(Number), error: null });
     expect(mockedGetFurnitureCatalogSource).toHaveBeenCalledWith(env, true);
+    expect(getTranslatedFurnitureCatalogSource).toHaveBeenCalledWith(env, "en", true);
+    expect(getTranslatedFurnitureCatalogSource).toHaveBeenCalledWith(env, "ja", true);
   });
 
   it("fails the home task when the snapshot was incomplete and not cached", async () => {

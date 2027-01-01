@@ -1,8 +1,32 @@
 import type { ReactNode } from "react";
 import { resourceThumbImageSrc } from "~/components/v2/features/resources/ResourceThumb";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/event-shop/shop-ui";
+
+// A sentence that holds game names. A name gets its own language mark when it is not in the page's language; a sentence
+// without such a name stays one piece of text.
+export function NamedText({ text, name }: { text: string; name?: string | null | (string | null | undefined)[] }) {
+  const language = useSiteLanguage();
+  const parts: ReactNode[] = [];
+  let rest = text;
+  for (const value of Array.isArray(name) ? name : [name]) {
+    const nameLang = gameNameLang(value, language);
+    const index = nameLang && value ? rest.indexOf(value) : -1;
+    if (index < 0 || !value) continue;
+    parts.push(
+      rest.slice(0, index),
+      <span key={parts.length} lang={nameLang}>
+        {value}
+      </span>,
+    );
+    rest = rest.slice(index + value.length);
+  }
+  return parts.length > 0 ? [...parts, rest] : text;
+}
 
 // The shop calculator's section header: an 18px title, an optional description, and actions on the right.
 export function ShopSectionHeader({
@@ -103,10 +127,12 @@ export function CurrencyIcon({
   name?: string;
   size?: "sm" | "md" | "lg";
 }) {
+  const language = useSiteLanguage();
   const src = resourceThumbImageSrc(uid, type, imageUrl);
   return (
     <span
       title={name}
+      lang={gameNameLang(name, language)}
       className={cn(
         "inline-flex shrink-0 overflow-hidden rounded-full bg-v2-inset align-middle",
         size === "sm" ? "size-3.5" : size === "lg" ? "size-[1.375rem]" : "size-[1.125rem]",
@@ -123,7 +149,10 @@ export function CurrencyIcon({
           )}
         />
       ) : (
-        <span role="img" aria-label={`${name ?? "재화"} 이미지 없음`} />
+        <span
+          role="img"
+          aria-label={name == null ? messages[language].noCurrencyImage : messages[language].noImageOf({ name })}
+        />
       )}
     </span>
   );

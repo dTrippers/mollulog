@@ -1,0 +1,35 @@
+{
+  "raidScore": {
+    "clearTimeOutOfRange": "The clear time must be between 0 and 60 minutes.",
+    "difficultyNotHeld": "This difficulty hasn't been released for this boss yet.",
+    "invalidScore": "That isn't a valid score."
+  },
+  "calculatorParts": {
+    "conditions": "Conversion Inputs",
+    "conditionsDescription": "Enter the values to convert."
+  },
+  "scoreToTimeCalculator": {
+    "boss": "Boss",
+    "score": "Score",
+    "scorePlaceholder": "Enter a score",
+    "result": "Result",
+    "unknownError": "Something went wrong."
+  },
+  "timeToScoreCalculator": {
+    "boss": "Boss",
+    "difficulty": "Difficulty",
+    "chooseDifficulty": "Select a difficulty",
+    "clearTime": "Clear Time",
+    "clearTimePlaceholder": "e.g. 01:39.000",
+    "calculatedScore": "Calculated Score",
+    "unknownError": "Something went wrong."
+  },
+  "page": {
+    "title": "Raid Score Calculator",
+    "documentTitle": "Raid Score Calculator",
+    "description": "Convert between clear time and score in Total Assault and Grand Assault.",
+    "metaDescription": "Convert between clear time and score for Blue Archive Total Assault and Grand Assault.",
+    "timeToScore": "Time → Score",
+    "scoreToTime": "Score → Time"
+  }
+}

@@ -1,5 +1,5 @@
 import { ChevronDownIcon, ClockIcon } from "@heroicons/react/16/solid";
-import { useId, useState } from "react";
+import { type ComponentProps, type ReactNode, useId, useState } from "react";
 import type { WalkthroughParty, WalkthroughTimelineDocument } from "~/domain/walkthrough-timeline";
 import { walkthroughPartyLabel } from "~/domain/walkthrough-mentions";
 import { cn } from "~/lib/utils";
@@ -20,6 +20,17 @@ function hasGrowthDetails(party: WalkthroughParty): boolean {
   );
 }
 
+// The heading over a party's timeline: the name and how many steps it has.
+export function WalkthroughTimelineHeading({ stepCount }: { stepCount: number }) {
+  return (
+    <>
+      <ClockIcon className="size-4 text-v2-fg-secondary" aria-hidden="true" />
+      <span className="text-sm font-semibold text-v2-fg">타임라인</span>
+      <span className="text-sm text-v2-fg-tertiary tabular-nums">{stepCount}단계</span>
+    </>
+  );
+}
+
 // One party of a guide, read-only: the portraits with their star tier and starting skill order, the growth values on
 // request, and the party's timeline folded into the card.
 export function WalkthroughPartyDetailCard({
@@ -28,12 +39,22 @@ export function WalkthroughPartyDetailCard({
   partySize,
   studentsByUid,
   defaultTimelineExpanded,
+  collapsible = true,
+  thumbProps,
+  stepProps,
+  emptyTimeline,
 }: {
   party: WalkthroughParty;
   partyIndex: number;
   partySize: WalkthroughTimelineDocument["partySize"];
   studentsByUid: WalkthroughStudentsByUid;
   defaultTimelineExpanded: boolean;
+  // Off keeps the timeline open, without the button that folds it.
+  collapsible?: boolean;
+  thumbProps?: Pick<ComponentProps<typeof WalkthroughPartyThumbs>, "emptySlot" | "unitBand" | "itemClassName">;
+  stepProps?: Pick<ComponentProps<typeof WalkthroughTimelineSteps>, "stepRow">;
+  // What the card says in place of a timeline without steps.
+  emptyTimeline?: ReactNode;
 }) {
   const [growthOpen, setGrowthOpen] = useState(false);
   const [timelineOpen, setTimelineOpen] = useState(defaultTimelineExpanded);
@@ -58,6 +79,7 @@ export function WalkthroughPartyDetailCard({
         studentsByUid={studentsByUid}
         groupLabels
         label={`${title} 편성`}
+        {...thumbProps}
       />
       {hasGrowthDetails(party) ? (
         <div className="-mt-1 flex min-w-0 flex-col gap-2">
@@ -96,26 +118,33 @@ export function WalkthroughPartyDetailCard({
       {party.steps.length > 0 ? (
         <div className="flex min-w-0 flex-col gap-2">
           <div className="flex items-center gap-2">
-            <ClockIcon className="size-4 text-v2-fg-secondary" aria-hidden="true" />
-            <span className="text-sm font-semibold text-v2-fg">타임라인</span>
-            <span className="text-sm text-v2-fg-tertiary tabular-nums">{party.steps.length}단계</span>
-            <IconButton
-              icon={ChevronDownIcon}
-              label={`${title} 타임라인 ${timelineOpen ? "접기" : "펼치기"}`}
-              aria-expanded={timelineOpen}
-              aria-controls={timelineId}
-              onClick={() => setTimelineOpen((open) => !open)}
-              className={cn(
-                "ml-auto [&_svg]:duration-v2-base [&_svg]:ease-v2-standard [&_svg]:motion-safe:transition-transform",
-                timelineOpen && "[&_svg]:rotate-180",
-              )}
+            <WalkthroughTimelineHeading stepCount={party.steps.length} />
+            {collapsible ? (
+              <IconButton
+                icon={ChevronDownIcon}
+                label={`${title} 타임라인 ${timelineOpen ? "접기" : "펼치기"}`}
+                aria-expanded={timelineOpen}
+                aria-controls={timelineId}
+                onClick={() => setTimelineOpen((open) => !open)}
+                className={cn(
+                  "ml-auto [&_svg]:duration-v2-base [&_svg]:ease-v2-standard [&_svg]:motion-safe:transition-transform",
+                  timelineOpen && "[&_svg]:rotate-180",
+                )}
+              />
+            ) : null}
+          </div>
+          <div id={timelineId} hidden={collapsible && !timelineOpen}>
+            <WalkthroughTimelineSteps
+              steps={party.steps}
+              studentsByUid={studentsByUid}
+              label={`${title} 타임라인`}
+              {...stepProps}
             />
           </div>
-          <div id={timelineId} hidden={!timelineOpen}>
-            <WalkthroughTimelineSteps steps={party.steps} studentsByUid={studentsByUid} label={`${title} 타임라인`} />
-          </div>
         </div>
-      ) : null}
+      ) : (
+        emptyTimeline
+      )}
     </section>
   );
 }

@@ -5,7 +5,6 @@ import { getDiscordProfileFeedback } from "~/components/features/auth/discord-pr
 describe("Discord page responsibility", () => {
   it("keeps Discord identity feedback in the profile section", () => {
     expect(getDiscordProfileFeedback(new URLSearchParams("discord_auth=linked"))).toEqual({
-      area: "identity",
       tone: "success",
       text: "Discord 로그인 계정이 연결됐어요.",
     });
@@ -13,21 +12,15 @@ describe("Discord page responsibility", () => {
       tone: "error",
     });
     expect(getDiscordProfileFeedback(new URLSearchParams("discord_error=cancelled"))).toEqual({
-      area: "identity",
       tone: "error",
       text: "Discord 로그인을 취소했어요. 다시 시도해주세요.",
     });
   });
 
-  it("maps notification failures to the notification section", () => {
-    expect(getDiscordProfileFeedback(new URLSearchParams("discord_notice=failed"))).toMatchObject({
-      area: "notification",
-      tone: "error",
-    });
-    expect(getDiscordProfileFeedback(new URLSearchParams("discord_notice=cancelled"))).toMatchObject({
-      area: "notification",
-      tone: "error",
-    });
+  it("leaves notification connection results to the notification settings", () => {
+    for (const code of ["pending", "unlinked", "identity_in_use", "signin_required", "cancelled", "failed"]) {
+      expect(getDiscordProfileFeedback(new URLSearchParams(`discord_notice=${code}`))).toBeNull();
+    }
   });
 
   it("binds immediate verification queues in staging and production deploys", () => {

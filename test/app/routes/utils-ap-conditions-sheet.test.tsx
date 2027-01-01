@@ -10,6 +10,8 @@ jest.mock("react", () => {
   const actual = jest.requireActual<typeof import("react")>("react");
   return {
     ...actual,
+    // The component is called as a function, outside a renderer; it is read in Korean, the default language.
+    useContext: () => "ko",
     useEffect: () => {},
     useId: () => "condition-sheet",
     useRef: (initialValue: unknown) => ({ current: initialValue }),

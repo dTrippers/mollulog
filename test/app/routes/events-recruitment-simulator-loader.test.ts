@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { RecruitmentPoolSnapshot } from "~/domain/recruitment-simulator";
 
 const mockGetTimelineContent = jest.fn<(env: unknown, uid: string, options?: unknown) => Promise<unknown>>();
-const mockGetRecruitmentGroupByUid = jest.fn<(...args: unknown[]) => Promise<unknown>>();
+const mockGetHistoricalGroups = jest.fn<(...args: unknown[]) => Promise<unknown>>();
 const mockGetRecruitmentPoolStudents = jest.fn<(...args: unknown[]) => Promise<unknown[]>>();
 const mockBuildSnapshot = jest.fn<(...args: unknown[]) => RecruitmentPoolSnapshot>();
 const mockGetActiveSensei = jest.fn<(...args: unknown[]) => Promise<{ id: string } | null>>();
@@ -23,7 +23,7 @@ jest.mock("~/models/forecast-release-dates.server", () => ({
   koreanReleaseAt: (releaseAt: string | null) => releaseAt,
 }));
 jest.mock("~/models/recruitment", () => ({
-  getRecruitmentGroupByUid: mockGetRecruitmentGroupByUid,
+  getAllHistoricalRecruitmentGroupsOrThrow: mockGetHistoricalGroups,
   getRecruitmentPoolStudents: mockGetRecruitmentPoolStudents,
 }));
 jest.mock("~/domain/recruitment-simulator", () => ({
@@ -89,7 +89,7 @@ beforeEach(() => {
   mockGetTimelineContent.mockImplementation(async (_env, uid) =>
     uid === CALL_CHARGE_ANCHOR_TIMELINE_UID ? anchor : eventContent,
   );
-  mockGetRecruitmentGroupByUid.mockResolvedValue({ uid: "group-1", recruitments: [] });
+  mockGetHistoricalGroups.mockResolvedValue([{ uid: "group-1", recruitments: [] }]);
   mockGetRecruitmentPoolStudents.mockResolvedValue([]);
 });
 
@@ -151,10 +151,16 @@ describe("recruitment simulator loader", () => {
   });
 
   it("responds 404 when BAQL lacks the event's group", async () => {
-    mockGetRecruitmentGroupByUid.mockResolvedValue(null);
+    mockGetHistoricalGroups.mockResolvedValue([]);
 
     const error = await runLoader().catch((thrown: unknown) => thrown);
     expect((error as Response).status).toBe(404);
+  });
+
+  it("fails, and is not a 404, when the groups cannot be read", async () => {
+    mockGetHistoricalGroups.mockRejectedValue(new Error("BAQL unavailable"));
+
+    await expect(runLoader()).rejects.toThrow("BAQL unavailable");
   });
 
   it("simulates a forecast period of a page without a BAQL group", async () => {
@@ -189,7 +195,7 @@ describe("recruitment simulator loader", () => {
     mockBuildSnapshot.mockReturnValue(snapshot("2026-12-01T02:00:00.000Z", "fes"));
 
     await expect(runLoader()).resolves.toMatchObject({ ruleSet: "call_charge_v1" });
-    expect(mockGetRecruitmentGroupByUid).not.toHaveBeenCalled();
+    expect(mockGetHistoricalGroups).not.toHaveBeenCalled();
     expect(mockBuildSnapshot.mock.calls[0]?.[0]).toMatchObject({
       recruitmentGroup: {
         uid: "forecast-period-7",
@@ -212,16 +218,18 @@ describe("recruitment simulator loader", () => {
       nameKey: "featured-name gl_1 0 シミコ(マジカル)",
     };
     // A group with a student and a name (mixed).
-    mockGetRecruitmentGroupByUid.mockResolvedValue({
-      uid: "group-1",
-      recruitmentType: "limited",
-      startAt: "2026-12-09T02:00:00.000Z",
-      endAt: "2026-12-23T02:00:00.000Z",
-      recruitments: [
-        { ...named, rerun: false, studentName: "키사키(수영복)", student: { uid: "kisaki" }, nameKey: undefined },
-        named,
-      ],
-    });
+    mockGetHistoricalGroups.mockResolvedValue([
+      {
+        uid: "group-1",
+        recruitmentType: "limited",
+        startAt: "2026-12-09T02:00:00.000Z",
+        endAt: "2026-12-23T02:00:00.000Z",
+        recruitments: [
+          { ...named, rerun: false, studentName: "키사키(수영복)", student: { uid: "kisaki" }, nameKey: undefined },
+          named,
+        ],
+      },
+    ]);
     await expect(runLoader()).rejects.toMatchObject({ status: 404 });
 
     // A forecast period whose banner names its student only by name.
@@ -326,13 +334,15 @@ describe("recruitment simulator loader 픽업 외 모집 가능 students", () =>
   };
 
   it("builds the pool from the page row's list", async () => {
-    mockGetRecruitmentGroupByUid.mockResolvedValue({
-      uid: "group-1",
-      recruitmentType: "fes",
-      startAt: "2026-11-17T02:00:00Z",
-      endAt: "2026-11-24T02:00:00Z",
-      recruitments: [],
-    });
+    mockGetHistoricalGroups.mockResolvedValue([
+      {
+        uid: "group-1",
+        recruitmentType: "fes",
+        startAt: "2026-11-17T02:00:00Z",
+        endAt: "2026-11-24T02:00:00Z",
+        recruitments: [],
+      },
+    ]);
     mockGetRecruitmentPoolStudents.mockResolvedValue([kei]);
     jest
       .mocked(readPageRecruitments)

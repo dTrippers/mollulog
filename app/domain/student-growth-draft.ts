@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import type { StudentCalculatorState } from "./student-calculator";
 import { EQUIPMENT_LEVEL_MAX_LEVEL } from "./student-growth-state";
 
@@ -7,7 +8,7 @@ const stateRanges = {
   level: { min: 1, max: 90 },
   tier: { min: 1, max: 9 },
   bond: { min: 1, max: 100 },
-  skillEx: { min: 1, max: 5 },
+  skillEx: { min: 1, max: EX_SKILL_MAX_LEVEL },
   skillNormal: { min: 1, max: 10 },
   skillEnhanced: { min: 1, max: 10 },
   skillSub: { min: 1, max: 10 },

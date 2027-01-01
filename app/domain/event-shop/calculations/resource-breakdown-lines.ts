@@ -1,3 +1,5 @@
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/event-shop/resource-breakdown-lines";
 import type { ItemBreakdownResult } from "./types";
 
 export type BreakdownLine = {
@@ -27,7 +29,9 @@ export function buildResourceBreakdownLines(
   uid: string,
   overriddenRequiredQuantities: Record<string, number>,
   labels: ResourceBreakdownLabels = {},
+  language: SiteLanguage = "ko",
 ): ResourceBreakdownLines {
+  const text = messages[language];
   const {
     existing,
     fromFirstRun,
@@ -50,22 +54,22 @@ export function buildResourceBreakdownLines(
   const overrideValue = overriddenRequiredQuantities[uid];
   const hasOverride = overrideValue !== undefined;
   const actualRequired = overrideValue ?? requiredSubtotal;
-  const minigameRequiredLabel = labels.minigameRequired ?? "미니게임";
-  const minigameAcquiredLabel = labels.minigameAcquired ?? "미니게임";
+  const minigameRequiredLabel = labels.minigameRequired ?? text.minigame;
+  const minigameAcquiredLabel = labels.minigameAcquired ?? text.minigame;
 
   const requiredLines: BreakdownLine[] = !hasOverride
     ? [
-        toBuyCount > 0 && { label: "상점 구매", value: toBuyCount },
+        toBuyCount > 0 && { label: text.shopPurchases, value: toBuyCount },
         toPlayMinigameCount > 0 && { label: minigameRequiredLabel, value: toPlayMinigameCount },
       ].filter((line): line is BreakdownLine => line !== false)
     : [];
 
   const acquiredLines: BreakdownLine[] = [
-    existingCount > 0 && { label: "기존 보유", value: existingCount },
-    firstRunCount > 0 && { label: "스토리 / 초회 보상", value: firstRunCount },
+    existingCount > 0 && { label: text.owned, value: existingCount },
+    firstRunCount > 0 && { label: text.firstClear, value: firstRunCount },
     fromMinigameCount > 0 && { label: minigameAcquiredLabel, value: fromMinigameCount },
-    repeatedRunsCount > 0 && { label: "퀘스트", value: repeatedRunsCount },
-    fromShopCount > 0 && { label: "상점 구매", value: fromShopCount },
+    repeatedRunsCount > 0 && { label: text.quests, value: repeatedRunsCount },
+    fromShopCount > 0 && { label: text.shopPurchases, value: fromShopCount },
   ].filter((line): line is BreakdownLine => line !== false);
 
   return {

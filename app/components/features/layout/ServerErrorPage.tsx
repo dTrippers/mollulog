@@ -1,4 +1,6 @@
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages } from "~/messages/layout/server-error-page";
 
 type ServerErrorPageProps = {
   status: number;
@@ -7,6 +9,7 @@ type ServerErrorPageProps = {
 };
 
 export default function ServerErrorPage({ status, title, message }: ServerErrorPageProps) {
+  const t = messages[useSiteLanguage()];
   return (
     <div className="fixed inset-0 z-layer-modal bg-neutral-900 text-neutral-200 min-h-dvh w-screen flex flex-col items-center justify-center px-4">
       <p className="text-sm font-semibold text-neutral-400">{status}</p>
@@ -18,14 +21,14 @@ export default function ServerErrorPage({ status, title, message }: ServerErrorP
           to="/"
           className="px-4 py-2 bg-neutral-700 rounded-md cursor-pointer hover:bg-neutral-800 transition-colors"
         >
-          첫 화면으로
+          {t.home}
         </Link>
         <button
           type="button"
           className="px-4 py-2 bg-neutral-700 rounded-md cursor-pointer hover:bg-neutral-800 transition-colors"
           onClick={() => window.location.reload()}
         >
-          새로고침
+          {t.reload}
         </button>
       </div>
 
@@ -38,10 +41,11 @@ export default function ServerErrorPage({ status, title, message }: ServerErrorP
       />
 
       <p className="mt-4 text-sm text-center">
+        {t.contact.before || null}
         <Link to="/contact" className="underline text-blue-300">
-          문의 메일
+          {t.contact.link}
         </Link>
-        을 통해 상황을 알려주시면 빠르게 해결할 수 있어요.
+        {t.contact.after}
       </p>
     </div>
   );

@@ -1,16 +1,15 @@
 import { describe, expect, it } from "@jest/globals";
-import type { RaidPartyStudentMap } from "~/components/features/raids/toRaidPartyRow";
+import { buildRaidPartyStudentMap, isRepresentativeStudent, type RaidPartyStudentMap } from "~/domain/raid-party";
 import {
-  buildRaidPartyStudentMap,
-  isRepresentativeStudent,
-  toRaidPartyRow,
-} from "~/components/features/raids/toRaidPartyRow";
-import {
+  addExcludedStudentTier,
   buildRaidRankApiFilter,
   difficultyScoreRange,
   formationMatchesFilter,
   mergeFilteredStudents,
+  parseRaidRankStudentLinkParams,
+  RANKS_PER_PAGE,
   type RaidRankFilterState,
+  raidRankStudentParam,
 } from "~/domain/raid-rank-filter";
 import { Attack, Defense } from "~/graphql/graphql";
 
@@ -85,6 +84,30 @@ describe("rank API filter conversion", () => {
     expect(apiFilter.maxBorrowedSlots).toBe(1);
   });
 
+  it("asks for five stars without the exclusive weapon apart from the exclusive weapon levels", () => {
+    const apiFilter = buildRaidRankApiFilter({
+      filterState: {
+        ...baseState,
+        includeStudents: [{ uid: "owned", tiers: [5, 6] }],
+        excludeStudents: [{ uid: "unowned", tiers: [4, 5] }],
+      },
+      allStudents,
+      recruitedStudentTiers: {},
+      signedIn: false,
+    });
+
+    expect(apiFilter.includeStudents).toEqual([
+      {
+        uid: "owned",
+        tiers: [
+          [5, 0],
+          [5, 1],
+        ],
+      },
+    ]);
+    expect(apiFilter.excludeStudents).toEqual([{ uid: "unowned", tiers: [[4], [5, 0]] }]);
+  });
+
   it("keeps the request shape unchanged when assist mode is off", () => {
     const apiFilter = buildRaidRankApiFilter({
       filterState: {
@@ -117,34 +140,6 @@ describe("rank API filter conversion", () => {
     expect(apiFilter).not.toHaveProperty("maxBorrowedSlots");
     expect(apiFilter.showUnrecruitedStudents).toBe(false);
   });
-
-  it("marks an unowned rank slot only when borrow mode enables unrecruited display", () => {
-    const party = {
-      partyIndex: 0,
-      slots: [
-        {
-          slotIndex: 0,
-          tier: 5,
-          level: 85,
-          isAssist: false,
-          startingSkillOrder: 2,
-          studentUid: "unowned",
-        },
-      ],
-    };
-
-    const borrowedRow = toRaidPartyRow({
-      party,
-      allStudents,
-      maxLevel: 90,
-      recruitedStudentTiers: { owned: 5 },
-      showUnrecruitedStudents: true,
-    });
-    const regularRow = toRaidPartyRow({ party, allStudents, maxLevel: 90 });
-
-    expect(borrowedRow.slots[0]).toMatchObject({ grayscale: true, unrecruited: true, startingSkillOrder: 2 });
-    expect(regularRow.slots[0]).toMatchObject({ grayscale: false, unrecruited: false, startingSkillOrder: 2 });
-  });
 });
 
 describe("multi-form students in rank parties", () => {
@@ -161,44 +156,6 @@ describe("multi-form students in rank parties", () => {
       "10144": { ...swimsuitShun, name: "슈에링(수영복)", primaryUid: "10143", formIndex: 2 },
     },
   );
-  const party = (studentUid: string) => ({
-    partyIndex: 0,
-    slots: [{ slotIndex: 0, tier: 8, level: 90, isAssist: false, startingSkillOrder: null, studentUid }],
-  });
-
-  it("shows the deployed form's name and form number", () => {
-    const row = toRaidPartyRow({ party: party("10144"), allStudents: formStudents, maxLevel: 90 });
-
-    expect(row.slots[0]).toMatchObject({ uid: "10144", name: "슈에링(수영복)", formIndex: 2 });
-    expect(toRaidPartyRow({ party: party("10143"), allStudents: formStudents, maxLevel: 90 }).slots[0]).toMatchObject({
-      name: "슌(수영복)",
-      formIndex: 1,
-    });
-    expect(toRaidPartyRow({ party: party("owned"), allStudents: formStudents, maxLevel: 90 }).slots[0]).toMatchObject({
-      formIndex: undefined,
-    });
-  });
-
-  it("judges ownership of every form by the representative student", () => {
-    const owned = toRaidPartyRow({
-      party: party("10144"),
-      allStudents: formStudents,
-      maxLevel: 90,
-      recruitedStudentTiers: { "10143": 5 },
-      showUnrecruitedStudents: true,
-    });
-    const unowned = toRaidPartyRow({
-      party: party("10144"),
-      allStudents: formStudents,
-      maxLevel: 90,
-      recruitedStudentTiers: { owned: 5 },
-      showUnrecruitedStudents: true,
-    });
-
-    expect(owned.slots[0]).toMatchObject({ unrecruited: false });
-    expect(unowned.slots[0]).toMatchObject({ unrecruited: true });
-  });
-
   it("excludes other forms only when the representative student is not owned", () => {
     const filterFor = (recruitedStudentTiers: Record<string, number>) =>
       buildRaidRankApiFilter({
@@ -241,6 +198,20 @@ describe("merging a filtered student", () => {
     const one = mergeFilteredStudents([], { uid: "a", tiers: [8] });
     expect(one).toEqual([{ uid: "a", tiers: [8] }]);
     expect(mergeFilteredStudents(one, { uid: "a", tiers: [9] })).toEqual([{ uid: "a", tiers: [9] }]);
+  });
+});
+
+describe("excluding a tier of a student", () => {
+  it("keeps the tiers excluded before", () => {
+    const one = addExcludedStudentTier([], { uid: "a", tier: 7 });
+    expect(one).toEqual([{ uid: "a", tiers: [7] }]);
+    expect(addExcludedStudentTier(one, { uid: "a", tier: 8 })).toEqual([{ uid: "a", tiers: [7, 8] }]);
+    expect(addExcludedStudentTier(one, { uid: "a", tier: 7 })).toEqual(one);
+  });
+
+  it("does not narrow a student excluded at any tier", () => {
+    const any = [{ uid: "a", tiers: [] }];
+    expect(addExcludedStudentTier(any, { uid: "a", tier: 7 })).toEqual(any);
   });
 });
 
@@ -303,5 +274,50 @@ describe("popular formations under the rank filter", () => {
     expect(
       formationMatchesFilter({ parties: formation, filterState: notOwned, signedIn: false, partyCount: null }),
     ).toBe(true);
+  });
+});
+
+describe("students of a link to the ranks screen", () => {
+  const parse = (query: string) => parseRaidRankStudentLinkParams(new URLSearchParams(query));
+
+  it("reads the single uid of an existing link as any tier", () => {
+    expect(parse("exclude=10059")).toEqual({ includeStudents: [], excludeStudents: [{ uid: "10059", tiers: [] }] });
+    expect(parse("include=10059")).toEqual({ includeStudents: [{ uid: "10059", tiers: [] }], excludeStudents: [] });
+  });
+
+  it("reads repeated parameters and total tiers", () => {
+    expect(parse("include=10000&include=10001:4&include=10002:7&exclude=10059&exclude=10060:5")).toEqual({
+      includeStudents: [
+        { uid: "10000", tiers: [] },
+        { uid: "10001", tiers: [4] },
+        { uid: "10002", tiers: [7] },
+      ],
+      excludeStudents: [
+        { uid: "10059", tiers: [] },
+        { uid: "10060", tiers: [5] },
+      ],
+    });
+  });
+
+  it("merges the tiers of one student, and any tier wins over a tier", () => {
+    expect(parse("include=10001:4&include=10001:6&include=10001:4").includeStudents).toEqual([
+      { uid: "10001", tiers: [4, 6] },
+    ]);
+    expect(parse("include=10001:4&include=10001").includeStudents).toEqual([{ uid: "10001", tiers: [] }]);
+    expect(parse("include=10001&include=10001:4").includeStudents).toEqual([{ uid: "10001", tiers: [] }]);
+  });
+
+  it("skips a parameter that is neither a uid nor a uid with a total tier", () => {
+    expect(
+      parse("include=&include=10001:0&include=10001:10&include=10001:x&include=a:1:2&include=10002:3").includeStudents,
+    ).toEqual([{ uid: "10002", tiers: [3] }]);
+    expect(parse("")).toEqual({ includeStudents: [], excludeStudents: [] });
+  });
+
+  it("round-trips the parameter a link writes", () => {
+    expect(
+      parse(`include=${encodeURIComponent(raidRankStudentParam({ uid: "10001", tier: 7 }))}`).includeStudents,
+    ).toEqual([{ uid: "10001", tiers: [7] }]);
+    expect(RANKS_PER_PAGE).toBe(10);
   });
 });

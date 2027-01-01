@@ -1,10 +1,13 @@
 import { useEffect, useLayoutEffect, useRef } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import type { FeedbackTicket } from "~/models/feedback";
 import { formatInstant } from "~/lib/date-time";
 import { getV2LinkTransitionProps } from "~/components/v2/layout/screen-transition";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { messages as contactMessages } from "~/messages/contact/contact";
 import { ContactStatus } from "./ContactStatus";
 
 const HISTORY_SCROLL_KEY = "mollulog:contact-history-scroll";
@@ -12,6 +15,7 @@ const useIsomorphicLayoutEffect = typeof window === "undefined" ? useEffect : us
 
 export function ContactHistoryPanel({ tickets }: { tickets: FeedbackTicket[] }) {
   const timeZone = useDisplayTimeZone();
+  const text = contactMessages[useSiteLanguage()];
   const historyListRef = useRef<HTMLDivElement>(null);
 
   useIsomorphicLayoutEffect(() => {
@@ -29,7 +33,7 @@ export function ContactHistoryPanel({ tickets }: { tickets: FeedbackTicket[] }) 
   if (tickets.length === 0) {
     return (
       <StatusNotice tone="neutral">
-        <p className="font-medium">등록된 문의가 아직 없어요.</p>
+        <p className="font-medium">{text.empty}</p>
       </StatusNotice>
     );
   }
@@ -55,7 +59,9 @@ export function ContactHistoryPanel({ tickets }: { tickets: FeedbackTicket[] }) 
               className="flex min-h-v2-row-min min-w-0 items-center gap-3 rounded-md px-v2-row-x py-v2-row-y text-v2-fg hover:bg-v2-hover focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
             >
               <span className="min-w-0 flex-1">
-                <span className="block truncate text-sm font-medium">{ticket.title}</span>
+                <span className="block truncate text-sm font-medium">
+                  <ForeignText>{ticket.title}</ForeignText>
+                </span>
                 <span className="block text-xs tabular-nums text-v2-fg-tertiary">
                   {formatInstant(ticket.createdAt, { timeZone, format: "YYYY/MM/DD" })}
                 </span>

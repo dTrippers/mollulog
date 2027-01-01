@@ -10,10 +10,13 @@ import {
   XAxis,
   YAxis,
 } from "recharts";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
 import { useHaloMode } from "~/contexts/HaloModeContext";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getPyroxeneEventStatus, isTargetEventEntry } from "~/domain/pyroxene-planner-view";
 import type { Timeline } from "~/domain/pyroxene-timeline";
 import dayjs from "~/lib/dayjs";
+import { messages } from "~/messages/pyroxene-planner/balance-chart";
 import { getStudentPortraitPresentation } from "~/models/student-image-policy";
 import { formatAmount } from "./pyroxene-ui";
 
@@ -76,6 +79,7 @@ export function buildBalanceChartPoints(timeline: Timeline, markers: ReadonlyMap
 }
 
 function ChartTooltip({ active, payload }: { active?: boolean; payload?: { payload: ChartPoint }[] }) {
+  const t = messages[useSiteLanguage()];
   const point = payload?.[0]?.payload;
   if (!active || !point) return null;
   return (
@@ -83,13 +87,15 @@ function ChartTooltip({ active, payload }: { active?: boolean; payload?: { paylo
       <p className="font-semibold text-v2-fg">{dayjs(point.ts).tz("Asia/Seoul").format("MM/DD")}</p>
       {point.events.map((event) => (
         <p key={event.marker} className="whitespace-pre-line text-v2-fg-secondary">
-          {event.marker}. {event.name}
+          {event.marker}. <ForeignText>{event.name}</ForeignText>
         </p>
       ))}
-      <p className={point.balance < 0 ? "text-v2-danger" : "text-v2-fg"}>청휘석 {formatAmount(point.balance)}</p>
+      <p className={point.balance < 0 ? "text-v2-danger" : "text-v2-fg"}>
+        {t.pyroxene({ amount: formatAmount(point.balance) })}
+      </p>
       {point.range ? (
         <p className="text-v2-fg-tertiary">
-          예상 범위 (80%) {formatAmount(point.range[0])} ~ {formatAmount(point.range[1])}
+          {t.range({ low: formatAmount(point.range[0]), high: formatAmount(point.range[1]) })}
         </p>
       ) : null}
     </div>
@@ -165,15 +171,16 @@ export default function BalanceChart({
   timeline: Timeline;
   markers: ReadonlyMap<string, number>;
 }) {
+  const t = messages[useSiteLanguage()];
   const { haloMode } = useHaloMode();
   const points = useMemo(() => buildBalanceChartPoints(timeline, markers), [timeline, markers]);
   if (points.length < 2) {
-    return <p className="py-8 text-center text-sm text-v2-fg-tertiary">그래프로 볼 일정이 아직 없어요</p>;
+    return <p className="py-8 text-center text-sm text-v2-fg-tertiary">{t.empty}</p>;
   }
   const eventPoints = points.filter((point) => point.events.length > 0);
   const tuesdayTicks = getTuesdayTicks(points[0].ts, points[points.length - 1].ts);
   return (
-    <div className="h-56" role="img" aria-label="날짜별 예상 청휘석 그래프. 자세한 값은 아래 일정에 있어요.">
+    <div className="h-56" role="img" aria-label={t.label}>
       <ResponsiveContainer width="100%" height="100%">
         <ComposedChart data={points} margin={{ top: 20, right: 8, bottom: 0, left: 0 }}>
           <CartesianGrid stroke="var(--v2-divider)" vertical={false} />

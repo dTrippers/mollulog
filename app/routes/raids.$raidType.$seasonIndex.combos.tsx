@@ -18,6 +18,7 @@ import { RemovableChip } from "~/components/v2/primitives/RemovableChip";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { Switch } from "~/components/v2/primitives/Switch";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { raidTypeFromParam } from "~/domain/raid";
 import { buildExactPartiesPath, partiesContainExactParties } from "~/domain/raid-exact-parties";
 import { canClearWithRecruitedTiers } from "~/domain/raid-formation";
@@ -40,7 +41,9 @@ import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-event
 import { type ClearTimeDistribution, fetchClearTimeDistribution } from "~/lib/ranks/clear-time-distribution";
 import { fetchRaidOverview } from "~/lib/ranks/overview";
 import { fetchRangeStats, type RangeStats, type RangeStatsOftenUsedParty } from "~/lib/ranks/range-stats";
+import { parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/combos";
 import type { RaidType } from "~/models/content.d";
 import { getRaidDefenseTypeSetByQuery } from "~/models/raid";
 import { getKoreanRaidScheduleByTypeAndSeason } from "~/models/raid-season.server";
@@ -48,6 +51,7 @@ import { getRaidVideoParties } from "~/models/raid-videos";
 import { getRaidVideos } from "~/models/raid-videos.server";
 import { getRecruitedStudentTiers } from "~/models/recruited-student";
 import { getAllStudentsMap, getStudentForms } from "~/models/student";
+import { loadRaidStudentNaming } from "~/views/raid-names";
 import type { RaidPageContext } from "./raids.$raidType.$seasonIndex";
 import { ChoiceStripe, FilterChoiceRow } from "./raids.$raidType.$seasonIndex._components/FilterChoiceRow";
 import {
@@ -65,9 +69,10 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   assertRaidSeasonPageType(params.raidType);
   const { env, ctx } = context.cloudflare;
   const parsedSeasonIndex = Number.parseInt(params.seasonIndex ?? "", 10);
-  const [rawAllStudents, studentForms, sensei, currentRaid] = await Promise.all([
+  const [rawAllStudents, studentForms, nameStudents, sensei, currentRaid] = await Promise.all([
     getAllStudentsMap(env, true),
     getStudentForms(env),
+    loadRaidStudentNaming(env, parseSiteAddress(new URL(request.url).pathname).language),
     getActiveSensei(env, request),
     params.raidType && Number.isInteger(parsedSeasonIndex)
       ? getKoreanRaidScheduleByTypeAndSeason(env, raidTypeFromParam(params.raidType), parsedSeasonIndex)
@@ -108,7 +113,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   }
 
   return {
-    allStudents: buildRaidPartyStudentMap(rawAllStudents, studentForms),
+    allStudents: nameStudents(buildRaidPartyStudentMap(rawAllStudents, studentForms)),
     recruitedStudentTiers: sensei ? await getRecruitedStudentTiers(env, sensei.id) : {},
     hasRecruitedStudentData: sensei !== null,
     videoPartyLists,
@@ -139,6 +144,8 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
   const raidType = currentRaid.raidType as RaidType;
   const [searchParams, setSearchParams] = useSearchParams();
   const { showSignIn } = useSignIn();
+  const language = useSiteLanguage();
+  const text = messages[language];
 
   const requestedDifficulty = searchParams.get("difficulty");
   const partyCount = parsePartyCountParam(searchParams.get("partyCount"));
@@ -184,8 +191,12 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
     !hasRange && requestedDifficulty && difficulties.includes(requestedDifficulty) ? requestedDifficulty : null;
 
   const partyCountOptions = useMemo(
-    () => buildPartyCountOptions((seasonStats.data?.partyCounts ?? []).map((bucket) => bucket.partyCount)),
-    [seasonStats.data],
+    () =>
+      buildPartyCountOptions(
+        (seasonStats.data?.partyCounts ?? []).map((bucket) => bucket.partyCount),
+        language,
+      ),
+    [language, seasonStats.data],
   );
 
   const appliedFilterState: RaidRankFilterState = useMemo(
@@ -231,13 +242,13 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
     return [
       {
         key: "include",
-        label: "이 학생을 포함한 편성 탐색",
+        label: text.withStudent,
         Icon: INCLUDE_ACTION_ICON,
         to: seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { include: uid, scoreGte, scoreLt }),
       },
       {
         key: "exclude",
-        label: "이 학생을 제외한 편성 탐색",
+        label: text.withoutStudent,
         Icon: EXCLUDE_ACTION_ICON,
         to: seasonScreenPath(`${raidPath}/ranks`, defenseQuery, { exclude: uid, scoreGte, scoreLt }),
       },
@@ -255,12 +266,12 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
   const filterPanel = (
     <PanelSheet
       panelId={FILTER_PANEL_ID}
-      title="필터"
+      title={text.filter}
       Icon={FunnelIcon}
       headerAction={
         filtersApplied ? (
           <PanelAction variant="danger" onClick={resetFilters}>
-            필터 해제
+            {text.clearFilters}
           </PanelAction>
         ) : undefined
       }
@@ -268,12 +279,12 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
       <div className="flex flex-col gap-5">
         {difficulties.length > 1 && !hasRange ? (
           <FilterChoiceRow
-            title="난이도"
+            title={text.difficulty}
             choices={[
-              { value: "all", label: "전체" },
+              { value: "all", label: text.all },
               ...difficulties.map((item) => ({
                 value: item,
-                label: difficultyLabel(item),
+                label: difficultyLabel(item, language),
                 mark: <ChoiceStripe color={difficultyColor(item)} />,
               })),
             ]}
@@ -286,7 +297,7 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
         ) : null}
         {partyCountOptions.length > 2 ? (
           <FilterChoiceRow
-            title="파티 수"
+            title={text.partyCount}
             choices={partyCountOptions.map((option) => ({ value: option.key, label: option.label }))}
             value={selectedPartyKey}
             onChange={(key) => {
@@ -297,7 +308,7 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
           />
         ) : null}
         <div className="flex flex-col gap-2">
-          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">내 학생 기준</h3>
+          <h3 className="text-sm font-semibold text-v2-fg-tertiary sm:text-xs">{text.myStudents}</h3>
           <div className="relative">
             <Switch
               id="raid-combos-filter-not-owned"
@@ -308,13 +319,13 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
                 setFilterNotOwned(checked);
                 if (!checked) setAllowBorrowedStudent(false);
               }}
-              label="내가 모집하지 않은 학생 제외"
+              label={text.excludeNotOwned}
             />
             {!signedIn ? (
               <button
                 type="button"
                 onClick={showSignIn}
-                aria-label="로그인 후 내가 모집하지 않은 학생 제외 필터 사용"
+                aria-label={text.signInToExclude}
                 className={cn("absolute inset-0 cursor-pointer rounded-md", v2FocusRing)}
               />
             ) : null}
@@ -325,7 +336,7 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
               size="sm"
               checked={allowBorrowedStudent}
               onCheckedChange={setAllowBorrowedStudent}
-              label="조력자 1명 허용"
+              label={text.allowAssist}
             />
           ) : null}
         </div>
@@ -346,23 +357,23 @@ function RaidCombosContent({ page, season }: { page: RaidPageContext; season: nu
   return (
     <RaidSeasonFrame
       filterPanel={filterPanel}
-      mobilePanels={[{ panelId: FILTER_PANEL_ID, title: "필터", shortTitle: "필터", Icon: FunnelIcon }]}
+      mobilePanels={[{ panelId: FILTER_PANEL_ID, title: text.filter, shortTitle: text.filter, Icon: FunnelIcon }]}
     >
       <section aria-labelledby="raid-combos-title" className="flex flex-col gap-v2-block-gap">
         <h2 id="raid-combos-title" className="text-lg font-bold text-v2-fg">
-          인기 조합
+          {text.title}
         </h2>
         {hasRange ? (
           <div className="flex flex-wrap gap-1.5">
             <RemovableChip
-              label={`선택 구간 · ${formatScoreRangeLabel(scoreGte, scoreLt)}`}
-              ariaLabel="선택 구간 해제"
+              label={text.selectedRange({ range: formatScoreRangeLabel(scoreGte, scoreLt, language) })}
+              ariaLabel={text.clearRange}
               onRemove={() => updateParams({ scoreGte: null, scoreLt: null })}
             />
           </div>
         ) : null}
         {overview.status === "error" ? (
-          <StatusNotice tone="danger">{`인기 조합을 불러오지 못했어요: ${overview.message}`}</StatusNotice>
+          <StatusNotice tone="danger">{text.loadFailed({ message: overview.message })}</StatusNotice>
         ) : (
           <FormationList
             raidType={raidType}
@@ -439,6 +450,7 @@ function FormationList({
   videosPathOf: (parties: string[][]) => string;
   explorePath: string;
 }) {
+  const text = messages[useSiteLanguage()];
   // Without a range or a difficulty, a season with several difficulties lists each difficulty's formations apart.
   const groups: (string | null)[] =
     range || difficulty ? [difficulty] : difficulties.length > 1 ? difficulties : [null];
@@ -467,7 +479,7 @@ function FormationList({
   });
 
   if (stats.status === "error") {
-    return <StatusNotice tone="danger">{`인기 조합을 불러오지 못했어요: ${stats.message}`}</StatusNotice>;
+    return <StatusNotice tone="danger">{text.loadFailed({ message: stats.message })}</StatusNotice>;
   }
   if (!stats.data) {
     return <RaidPartyListSkeleton />;
@@ -483,9 +495,9 @@ function FormationList({
   if (sections.every((section) => section.formations.length === 0)) {
     return (
       <div className="flex flex-col items-center gap-3 rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
-        <p>{`조건에 맞는 인기 조합이 없어요. 인기 조합은 상위 ${TOP_FORMATIONS}개까지만 볼 수 있어요.`}</p>
+        <p>{text.empty({ limit: TOP_FORMATIONS })}</p>
         <Link to={explorePath} state={linkState} className={v2ButtonClassName({ variant: "secondary", size: "sm" })}>
-          상위권 편성 탐색에서 찾기 →
+          {text.findInRanks}
         </Link>
       </div>
     );
@@ -510,17 +522,19 @@ function FormationList({
                     <span className="flex items-baseline gap-2">
                       <span className="text-sm font-semibold text-v2-fg">{`#${index + 1}`}</span>
                       <span className="text-sm text-v2-fg-secondary tabular-nums">
-                        {`사용 비율 ${formatShare(section.sampleSize > 0 ? formation.count / section.sampleSize : 0)}`}
+                        {text.usageShare({
+                          share: formatShare(section.sampleSize > 0 ? formation.count / section.sampleSize : 0),
+                        })}
                       </span>
                     </span>
                   }
                   parties={forDisplay(parties)}
                   stats={[
                     {
-                      label: "최고 점수/시간",
+                      label: text.bestScoreTime,
                       value: <ScoreWithTime score={formation.maxScore} time={clearTimeOf(formation.maxScore)} />,
                     },
-                    { label: "최고 순위", value: `${formation.maxRank.toLocaleString()}위` },
+                    { label: text.bestRank, value: text.rank({ rank: formation.maxRank }) },
                   ]}
                   tierBadge={tierBadgeFor(parties)}
                   getStudentActions={getStudentActions}
@@ -533,7 +547,7 @@ function FormationList({
                           className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "gap-1" })}
                         >
                           <PlayIcon className="size-3.5" aria-hidden="true" />
-                          영상 보기
+                          {text.watch}
                         </Link>
                       ) : null}
                       <Link
@@ -541,7 +555,7 @@ function FormationList({
                         state={linkState}
                         className={v2ButtonClassName({ variant: "secondary", size: "sm" })}
                       >
-                        이 편성 순위 보기 →
+                        {text.viewRanks}
                       </Link>
                     </>
                   }
@@ -565,6 +579,7 @@ function FormationSection<T>({
   items: T[];
   render: (item: T) => React.ReactNode;
 }) {
+  const text = messages[useSiteLanguage()];
   const [expanded, setExpanded] = useState(false);
   const shown = expanded ? items : items.slice(0, FORMATIONS_SHOWN_FIRST);
   return (
@@ -577,7 +592,7 @@ function FormationSection<T>({
           onClick={() => setExpanded(true)}
           className={v2ButtonClassName({ variant: "secondary", size: "sm", className: "self-center" })}
         >
-          더 보기
+          {text.more}
         </button>
       ) : null}
     </div>

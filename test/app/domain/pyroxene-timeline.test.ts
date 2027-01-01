@@ -424,6 +424,20 @@ describe("buildTimeline collected sources", () => {
     expect(collectedTimeline.some((entry) => entry.source.uid === "main-story-no-reward")).toBe(false);
   });
 
+  it.each([
+    ["platinum", 1_850],
+    ["gold", 1_650],
+    ["silver", 1_450],
+    ["bronze", 1_250],
+  ] as const)("pays the %s total assault reward of %i pyroxene", (tier, pyroxene) => {
+    const timeline = buildTestTimeline({
+      scheduleItems: [raidItem({ uid: "raid-total", type: "total_assault", name: "비나" })],
+      options: { ...defaultOptions, raid: { tier } },
+    });
+
+    expect(timeline.find((entry) => entry.source.uid === "raid-total")?.resourceDelta.pyroxene).toBe(pyroxene);
+  });
+
   it("keeps existing raid and event reward behavior when sources are not collected", () => {
     const timeline = buildTestTimeline({
       initialResources: { pyroxene: 10_000, oneTimeTicket: 0, tenTimeTicket: 0 },

@@ -1,16 +1,26 @@
 import { Fragment } from "react";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { buildStoryOrder, formatEpisodeRange, type StoryOrderRow } from "~/domain/story";
 import type { UtcIsoString } from "~/lib/date-time";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { formatMainStorySeasonTitle, type MainStoryVolume } from "~/models/main-story";
-import { StoryDateCell, StoryName, StoryRowSkeleton, storyRowClassName } from "./StoryParts";
+import { StoryDateCell, StoryName, StoryRowSkeleton, StoryTitleText, storyRowClassName } from "./StoryParts";
 
 // The story order view: seasons, each volume one surface block, with a row per chapter, or a chapter heading and a row
 // per part when the chapter is split.
 
-export function MainStoryStoryOrder({ volumes, now }: { volumes: MainStoryVolume[]; now: UtcIsoString }) {
-  const seasons = buildStoryOrder(volumes);
+export function MainStoryStoryOrder({
+  volumes,
+  now,
+}: {
+  volumes: MainStoryVolume<GameText | null>[];
+  now: UtcIsoString;
+}) {
+  const language = useSiteLanguage();
+  const seasons = buildStoryOrder(volumes, language);
   return (
     <div>
       {seasons.map((season, index) => (
@@ -19,11 +29,13 @@ export function MainStoryStoryOrder({ volumes, now }: { volumes: MainStoryVolume
             id={`story-season-${season.season}`}
             className={cn("mb-2.5 text-base font-bold text-v2-fg", index > 0 && "mt-6")}
           >
-            {formatMainStorySeasonTitle(season.season)}
+            {formatMainStorySeasonTitle(season.season, language)}
           </h2>
           {season.volumes.map((volume) => (
             <section key={volume.uid} className="mb-3 rounded-lg bg-v2-surface p-v2-block-p">
-              <h3 className="mb-2 px-2 text-base leading-normal font-semibold text-v2-fg">{volume.title}</h3>
+              <h3 className="mb-2 px-2 text-base leading-normal font-semibold text-v2-fg">
+                <StoryTitleText title={volume.title} />
+              </h3>
               <StoryOrderRows rows={volume.rows} now={now} />
             </section>
           ))}
@@ -34,32 +46,39 @@ export function MainStoryStoryOrder({ volumes, now }: { volumes: MainStoryVolume
 }
 
 function StoryOrderRows({ rows, now }: { rows: StoryOrderRow[]; now: UtcIsoString }) {
+  const language = useSiteLanguage();
   // A chapter starts a group; rows of one chapter sit 2px apart, and chapters 6px.
   return (
     <div>
       {rows.map((row, index) => {
         const startsChapter = row.kind !== "part";
         const spacing = index === 0 ? undefined : startsChapter ? "mt-1.5" : "mt-0.5";
-        return <Fragment key={row.key}>{renderRow(row, now, spacing)}</Fragment>;
+        return <Fragment key={row.key}>{renderRow(row, now, spacing, language)}</Fragment>;
       })}
     </div>
   );
 }
 
-function renderRow(row: StoryOrderRow, now: UtcIsoString, spacing: string | undefined) {
+function renderRow(row: StoryOrderRow, now: UtcIsoString, spacing: string | undefined, language: SiteLanguage) {
   switch (row.kind) {
     case "chapter":
       return (
         <div className={cn(storyRowClassName, "min-h-8", spacing)}>
-          <span className="font-semibold text-v2-fg">{row.chapterTitle}</span>
+          <span className="font-semibold text-v2-fg">
+            <StoryTitleText title={row.chapterTitle} />
+          </span>
         </div>
       );
     case "chapter-part":
       return (
         <div className={cn(storyRowClassName, spacing)}>
           <StoryName
-            name={<span className="font-semibold text-v2-fg">{row.chapterTitle}</span>}
-            episodes={formatEpisodeRange(row.part.episodeStart, row.part.episodeEnd)}
+            name={
+              <span className="font-semibold text-v2-fg">
+                <StoryTitleText title={row.chapterTitle} />
+              </span>
+            }
+            episodes={formatEpisodeRange(row.part.episodeStart, row.part.episodeEnd, language)}
           />
           <StoryDateCell releasedAt={row.part.koreanRelease?.releasedAt ?? null} now={now} />
         </div>
@@ -69,8 +88,14 @@ function renderRow(row: StoryOrderRow, now: UtcIsoString, spacing: string | unde
         <div className={cn(storyRowClassName, spacing)}>
           <StoryName
             className="pl-3.5"
-            name={row.part.name ? <span className="text-v2-fg">{row.part.name}</span> : null}
-            episodes={formatEpisodeRange(row.part.episodeStart, row.part.episodeEnd)}
+            name={
+              row.part.name ? (
+                <span lang={gameTextLang(row.part.name)} className="text-v2-fg">
+                  {gameTextValue(row.part.name)}
+                </span>
+              ) : null
+            }
+            episodes={formatEpisodeRange(row.part.episodeStart, row.part.episodeEnd, language)}
           />
           <StoryDateCell releasedAt={row.part.koreanRelease?.releasedAt ?? null} now={now} />
         </div>

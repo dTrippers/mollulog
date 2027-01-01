@@ -1,10 +1,14 @@
+import type { ChatAnswerFeedback } from "~/domain/chat-feedback";
+import { formatShare } from "~/domain/format-share";
 import {
   type Answer,
+  type AnswerBlock,
   type AnswerSource,
   type AnswerStatus,
   type FailureCode,
   type HistoryMessage,
   parseAnswerBlocks,
+  parseAnswerLinks,
   parseSourceSubject,
   REQUEST_LIMITS,
   type SourceKind,
@@ -17,10 +21,11 @@ export const CHAT_TITLE_CODE_POINTS = 100;
 // lost its request and is interrupted.
 export const CHAT_PENDING_STALE_MS = 3 * 60 * 1000;
 
-// Error codes the chat action can return. Every code from `rate_limited` down to `consent_required` can also be
+// Error codes the chat action can return. `ChatMessageFailureCode` lists the ones that can also be
 // stored on a message; `network` exists only on the client.
 export type ChatErrorCode =
   | "rate_limited"
+  | "weekly_quota_exceeded"
   | "service_unavailable"
   | FailureCode
   | "member_data_unavailable"
@@ -33,7 +38,7 @@ export type ChatErrorCode =
 
 export type ChatMessageFailureCode = Exclude<
   ChatErrorCode,
-  "rate_limited" | "session_expired" | "conversation_not_found" | "conversation_busy" | "network"
+  "rate_limited" | "weekly_quota_exceeded" | "session_expired" | "conversation_not_found" | "conversation_busy" | "network"
 >;
 
 export type ChatMessageStatus = "pending" | AnswerStatus | "failed";
@@ -47,6 +52,8 @@ export type ChatMessage = {
   answer: Answer | null;
   progress: ChatProgressStep[] | null;
   failureCode: ChatMessageFailureCode | null;
+  // What the account said about the answer. An answer nobody rated has none.
+  feedback?: ChatAnswerFeedback;
   createdAt: Date;
   updatedAt: Date;
 };
@@ -89,6 +96,11 @@ export type ChatMessageOutcome =
   | { status: AnswerStatus; answer: Answer; runId: string; progress?: ChatProgressStep[] }
   | { status: "failed"; failureCode: ChatMessageFailureCode; runId: string | null; progress?: ChatProgressStep[] };
 
+// A finished message as the page needs it, live from the stream or read from the store.
+export type StoredChatOutcome =
+  | { ok: true; result: { status: AnswerStatus; answer: Answer } }
+  | { ok: false; code: ChatErrorCode };
+
 const answerStatuses = new Set<string>(["answered", "needs_clarification", "insufficient_evidence"]);
 const messageStatuses = new Set<string>(["pending", "failed", ...answerStatuses]);
 const sourceKinds = new Set<string>(["knowledge", "student", "schedule", "raid_stats", "member", "content"]);
@@ -109,11 +121,41 @@ export function chatConversationTitle(question: string): string {
   return [...question.trim().replace(/\s+/g, " ")].slice(0, CHAT_TITLE_CODE_POINTS).join("");
 }
 
+// The words the party cards show for a student without a name.
+const UNKNOWN_STUDENT_NAME = "알 수 없는 학생";
+
+// Kept here, not beside the card's other functions: `api/` bundles this file, and those import the ranks client, which only `web/` can load.
+/** The formation of a raid party card in words, for the copy of an answer. */
+export function raidPartyCopyText(block: Extract<AnswerBlock, { type: "raid_party" }>): string {
+  const lines = block.parties.map((party, index) => {
+    const students = party.flatMap((student) =>
+      student === null
+        ? []
+        : [
+            `${student.name ?? UNKNOWN_STUDENT_NAME} ${student.studentTier}성${student.weaponTier > 0 ? `·전용무기 ${student.weaponTier}성` : ""}${student.isAssist ? "(조력)" : ""}`,
+          ],
+    );
+    return `- ${index + 1}파티: ${students.join(", ")}`;
+  });
+  return [`${block.rank.toLocaleString("ko-KR")}위 기록 (점수 ${block.score.toLocaleString("ko-KR")}점)`, ...lines].join("\n");
+}
+
+/** A popular formation in words, for the copy of an answer. */
+export function raidComboCopyText(block: Extract<AnswerBlock, { type: "raid_combo" }>): string {
+  const lines = block.parties.map((party, index) => {
+    const names = party.flatMap((student) => (student === null ? [] : [student.name ?? UNKNOWN_STUDENT_NAME]));
+    return `- ${index + 1}파티: ${names.join(", ")}`;
+  });
+  return [`인기 조합 #${block.place} (사용 비율 ${formatShare(block.count / block.sampleSize)})`, ...lines].join("\n");
+}
+
 export function chatAnswerCopyText(answer: Answer): string {
   if (answer.blocks.length === 1 && answer.blocks[0]?.type === "plaintext") return answer.text;
   return answer.blocks.map((block) => {
     if (block.type === "plaintext") return block.text;
     if (block.type === "markdown") return block.text.replace(/\*\*(\S(?:[^\n]*?\S)?)\*\*/g, "$1").replace(/__(.*?)__/gs, "$1");
+    if (block.type === "raid_party") return raidPartyCopyText(block);
+    if (block.type === "raid_combo") return raidComboCopyText(block);
     const all = block.series.flatMap((series) => series.values).filter((value): value is number => value !== null);
     const pcts = all.map((value) => block.unit === "fraction" ? value * 100 : value);
     const decimal = pcts.some((value) => Math.round(value * 10) % 10 !== 0);
@@ -212,7 +254,7 @@ export function parseChatAnswer(value: unknown): Answer | null {
       ...(subject === undefined ? {} : { subject }),
     };
   });
-  return { text: answer.text, blocks: parseAnswerBlocks(answer.blocks, answer.text), sources, limitations: answer.limitations as string[] };
+  return { text: answer.text, blocks: parseAnswerBlocks(answer.blocks, answer.text), sources, limitations: answer.limitations as string[], ...parseAnswerLinks(answer.links) };
 }
 
 export function parseChatProgress(value: unknown): ChatProgressStep[] | null {

@@ -1,3 +1,4 @@
+import { readStudentExSkillWriteError } from "~/models/student";
 import { and, desc, eq, gt, isNotNull, isNull } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { nanoid } from "nanoid/non-secure";
@@ -633,6 +634,8 @@ export async function registerApiRecruitedStudent(
           if (existing?.recruitedStudentUid != null && existing.deletedAt == null) {
             return { kind: "already_recruited" };
           }
+          const exSkillError = await readStudentExSkillWriteError(env, studentUid, patch.skillEx);
+          if (exSkillError) throw new ApiInputError(exSkillError, [{ field: "skillEx", message: exSkillError }]);
           const merged = mergeAndValidateApiStudentState(
             existing ? fromStateRow(existing) : emptyApiStudentState,
             patch,
@@ -676,6 +679,8 @@ export async function patchApiRecruitedStudent(
           const existing = await getCurrentRow(stateTx, userId, studentUid);
           if (!existing?.recruitedStudentUid || existing.deletedAt != null) return { kind: "not_recruited" };
           const before = fromStateRow(existing);
+          const exSkillError = await readStudentExSkillWriteError(env, studentUid, patch.skillEx);
+          if (exSkillError) throw new ApiInputError(exSkillError, [{ field: "skillEx", message: exSkillError }]);
           const merged = mergeAndValidateApiStudentState(before, patch);
           const changed = !isApiStudentStateNoop(before, merged);
           if (changed) {

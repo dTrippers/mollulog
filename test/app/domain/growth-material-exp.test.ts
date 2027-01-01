@@ -3,6 +3,7 @@ import {
   allocateWeaponExpMaterials,
   calculateEquipmentTierUpExp,
   calculateWeaponLevelUpExp,
+  EQUIPMENT_EXP_STONES,
   EQUIPMENT_TIER_TOTAL_EXP,
   getWeaponExpBonusFamily,
   getWeaponExpMaterial,
@@ -13,6 +14,12 @@ describe("equipment tier-up EXP", () => {
     expect(calculateEquipmentTierUpExp(7, 8)).toBe(40231);
     expect(calculateEquipmentTierUpExp(1, 10)).toBe(246680 - 381);
     expect(Object.values(EQUIPMENT_TIER_TOTAL_EXP).reduce((sum, exp) => sum + exp, 0)).toBe(246680);
+  });
+
+  it("gives four times the EXP for each step up in enhancement stone", () => {
+    const [lowest, ...rest] = EQUIPMENT_EXP_STONES.map((stone) => stone.exp);
+    expect(lowest).toBe(90);
+    expect(rest).toEqual([1, 2, 3].map((step) => lowest * 4 ** step));
   });
 
   it("needs no EXP when the target is not above the current tier", () => {
@@ -29,6 +36,12 @@ describe("unique-weapon level-up EXP", () => {
     expect(calculateWeaponLevelUpExp(1, 50)).toBe(26280);
     expect(calculateWeaponLevelUpExp(1, 60)).toBe(49605);
     expect(calculateWeaponLevelUpExp(40, 50)).toBe(26280 - 11755);
+  });
+
+  it("never needs less EXP for a level than for the one before", () => {
+    const perLevel = Array.from({ length: 59 }, (_, index) => calculateWeaponLevelUpExp(index + 1, index + 2));
+    expect(perLevel.every((exp) => exp > 0)).toBe(true);
+    expect(perLevel).toEqual([...perLevel].sort((left, right) => left - right));
   });
 
   it("treats a locked weapon (level 0 or unset) as Lv1", () => {

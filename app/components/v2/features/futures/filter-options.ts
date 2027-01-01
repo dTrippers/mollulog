@@ -1,3 +1,5 @@
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import type { EventType, RaidType } from "~/models/content.d";
 
 export type FilterChipOption = {
@@ -6,19 +8,25 @@ export type FilterChipOption = {
 };
 
 // Event chips toggle a group of types together, as in the 1.x filter panel.
-export const eventFilterOptions: FilterChipOption[] = [
-  { label: "메인 이벤트", types: ["event", "immortal_event", "fes", "collab"] },
-  { label: "미니 이벤트", types: ["mini_event"] },
-  { label: "스토리", types: ["main_story", "mini_story", "ko_voice"] },
-  { label: "캠페인", types: ["campaign"] },
-  { label: "종합전술시험", types: ["joint_firing_drill"] },
-  { label: "픽업 모집", types: ["pickup"] },
-  { label: "공식 방송", types: ["live"] },
-];
+export function eventFilterOptions(language: SiteLanguage): FilterChipOption[] {
+  const t = futuresMessages[language];
+  return [
+    { label: t.mainEvents, types: ["event", "immortal_event", "fes", "collab"] },
+    { label: t.miniEvents, types: ["mini_event"] },
+    { label: t.stories, types: ["main_story", "mini_story", "ko_voice"] },
+    { label: t.campaigns, types: ["campaign"] },
+    { label: t.jointFiringDrill, types: ["joint_firing_drill"] },
+    { label: t.pickupRecruitment, types: ["pickup"] },
+    { label: t.livestreams, types: ["live"] },
+  ];
+}
 
-export const raidFilterOptions: FilterChipOption[] = [
-  { label: "총력전", types: ["total_assault"] },
-  { label: "대결전", types: ["elimination"] },
-  { label: "제약해제결전", types: ["unlimit"] },
-  { label: "연합작전", types: ["allied"] },
-];
+export function raidFilterOptions(language: SiteLanguage): FilterChipOption[] {
+  const t = futuresMessages[language];
+  return [
+    { label: t.totalAssault, types: ["total_assault"] },
+    { label: t.grandAssault, types: ["elimination"] },
+    { label: t.finalRestriction, types: ["unlimit"] },
+    { label: t.alliedOperation, types: ["allied"] },
+  ];
+}

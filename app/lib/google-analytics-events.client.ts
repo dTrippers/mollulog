@@ -71,7 +71,7 @@ const eventRules = {
     filter: filterKeys,
   },
   share: {
-    content_type: ["timeline", "post", "student_growth", "security_campaign", "page"],
+    content_type: ["timeline", "post", "student_growth", "page"],
     method: ["native", "copy"],
   },
   error_shown: { kind: ["not_found", "server", "other"] },
@@ -118,7 +118,7 @@ const eventRules = {
   },
   calculator_used: { tool: ["raidscore", "relationship_item", "ap"] },
   futures_spoiler_toggled: { state: ["revealed", "hidden"] },
-  halo_mode_toggled: { state: ["on", "off"], source: ["navigation", "more"] },
+  halo_mode_toggled: { state: ["on", "off"], source: ["navigation"] },
   raid_video_opened: { raid_type: ["total_assault", "elimination", "unlimit", "allied", "raid"] },
   coupon_code_copied: { code_type: ["coupon", "member_code"] },
   coupon_marked: { state: ["used", "unused"] },

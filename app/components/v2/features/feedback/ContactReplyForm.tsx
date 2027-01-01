@@ -2,6 +2,8 @@ import { useEffect, useRef } from "react";
 import { useFetcher, useRevalidator } from "react-router";
 import { Button } from "~/components/v2/primitives/Button";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as contactMessages } from "~/messages/contact/contact";
 
 type ReplyActionData = {
   success?: boolean;
@@ -12,6 +14,7 @@ export function ContactReplyForm() {
   const fetcher = useFetcher<ReplyActionData>();
   const formRef = useRef<HTMLFormElement>(null);
   const revalidator = useRevalidator();
+  const text = contactMessages[useSiteLanguage()];
 
   useEffect(() => {
     if (fetcher.state === "idle" && fetcher.data?.success) {
@@ -24,18 +27,18 @@ export function ContactReplyForm() {
 
   return (
     <section className="rounded-lg bg-v2-surface p-v2-block-p">
-      <h2 className="text-sm font-semibold text-v2-fg">답글/추가 문의 남기기</h2>
+      <h2 className="text-sm font-semibold text-v2-fg">{text.replyHeading}</h2>
 
       <fetcher.Form method="post" ref={formRef} className="mt-v2-block-gap flex flex-col gap-v2-block-gap">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="contact-reply-content" className="text-sm font-medium text-v2-fg">
-            내용
+            {text.content}
           </label>
           <textarea
             id="contact-reply-content"
             name="content"
             rows={4}
-            placeholder="추가로 전달하고 싶은 내용을 적어주세요"
+            placeholder={text.replyPlaceholder}
             required
             aria-invalid={Boolean(contentError)}
             aria-describedby={contentError ? "contact-reply-content-error" : undefined}
@@ -49,7 +52,7 @@ export function ContactReplyForm() {
         </div>
         <div className="flex justify-end">
           <Button type="submit" variant="primary" disabled={fetcher.state === "submitting"}>
-            {fetcher.state === "submitting" ? "등록 중..." : "답글 등록하기"}
+            {fetcher.state === "submitting" ? text.replying : text.reply}
           </Button>
         </div>
       </fetcher.Form>

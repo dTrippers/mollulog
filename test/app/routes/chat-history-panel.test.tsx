@@ -59,4 +59,28 @@ describe("chat history time zone rendering", () => {
     expect(screen.getByText(/18:30 · 질문 2개/)).toBeTruthy();
     expect(screen.getByText("답변 중")).toBeTruthy();
   });
+
+  it("keeps conversation titles at normal weight, the selected one too, and spins the 답변 중 icon only when motion is safe", () => {
+    const { container } = render(
+      <MemoryRouter>
+        <TimeZoneProvider timeZone="Asia/Seoul" resolved>
+          <V2Page width="wide">
+            <ChatHistoryPanel
+              conversations={conversations}
+              selectedUid="conversation-1"
+              loadedAt={loadedAt}
+              onNewConversation={() => {}}
+            />
+          </V2Page>
+        </TimeZoneProvider>
+      </MemoryRouter>,
+    );
+
+    const title = screen.getByText("미카 생일");
+    expect(title.className).toContain("font-normal");
+    expect(title.className).not.toMatch(/font-(?:medium|semibold|bold)/);
+    const spinner = container.querySelector("svg.motion-safe\\:animate-spin");
+    expect(spinner).not.toBeNull();
+    expect(container.querySelector("svg.animate-spin")).toBeNull();
+  });
 });

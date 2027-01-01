@@ -14,6 +14,7 @@ export const NAVIGATION_MENU_IDS = [
   "products",
   "coupons",
   "ai-question",
+  "timeline-extractor",
   "integrated-planner",
   "pyroxene-planner",
   "ap-planner",

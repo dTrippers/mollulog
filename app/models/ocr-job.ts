@@ -237,7 +237,7 @@ export async function createOcrJob(
       rows.map(async (image) => ({
         imageUid: image.uid,
         filename: image.filename,
-        uploadUrl: await createR2Url(env, image.objectKey, "PUT", OCR_UPLOAD_EXPIRES_SECONDS),
+        uploadUrl: await createR2UploadUrl(env, image.objectKey, image.byteSize),
       })),
     ),
   };
@@ -307,7 +307,7 @@ async function createStudentVideoOcrJob(
     video: {
       inputUid,
       filename: input.video.filename,
-      uploadUrl: await createR2Url(env, objectKey, "PUT", OCR_UPLOAD_EXPIRES_SECONDS),
+      uploadUrl: await createR2UploadUrl(env, objectKey, input.video.byteSize),
     },
   };
 }
@@ -560,7 +560,7 @@ export async function reserveOcrLiveFrame(
       status: image.status,
       uploadUrl:
         image.status === "pending_upload"
-          ? await createR2Url(env, image.objectKey, "PUT", OCR_UPLOAD_EXPIRES_SECONDS)
+          ? await createR2UploadUrl(env, image.objectKey, image.byteSize)
           : null,
       existing: reserved.existing,
     },
@@ -2713,6 +2713,11 @@ function assertR2PresignConfig(
   if (!env.OCR_R2_ACCOUNT_ID || !env.OCR_R2_ACCESS_KEY_ID || !env.OCR_R2_SECRET_ACCESS_KEY || !env.OCR_R2_BUCKET_NAME) {
     throw new Error("OCR 이미지 저장소 설정이 완료되지 않았어요");
   }
+}
+
+/** A user upload URL that accepts only a body of the declared size; browsers send Content-Length themselves. */
+function createR2UploadUrl(env: Env, key: string, byteSize: number): Promise<string> {
+  return createR2Url(env, key, "PUT", OCR_UPLOAD_EXPIRES_SECONDS, { "content-length": String(byteSize) });
 }
 
 function createR2Url(

@@ -21,6 +21,14 @@ describe("normalizeRouteError", () => {
     });
   });
 
+  it("writes the English text on an English page", () => {
+    const normalized = normalizeRouteError(new Response("Not Found", { status: 404 }), "en");
+
+    expect(normalized.status).toBe(404);
+    expect(`${normalized.title}${normalized.message}`).toMatch(/\S/);
+    expect(`${normalized.title}${normalized.message}`).not.toMatch(/[가-힣]/);
+  });
+
   it("keeps structured public error messages and codes", () => {
     const normalized = normalizeRouteError(
       routeErrorResponse(404, {

@@ -328,6 +328,29 @@ export async function unlinkDiscordConnection(
 }
 
 /**
+ * A first connection starts with every notification on. It applies only to a user who has no channel row and no
+ * stored preference row of any kind; whoever has either keeps exactly what is stored. `effective_at` is now, so
+ * nothing planned before the connection is sent.
+ */
+async function seedNotificationPreferences(client: Pick<Client, "query">, userId: number, now: Date): Promise<void> {
+  const stored = await client.query("select 1 from notification_preferences where user_id = $1 limit 1", [userId]);
+  if (stored.rows.length > 0) return;
+  const values: unknown[] = [];
+  const rowsSql = PREFERENCE_KEYS.map(({ type }, index) => {
+    const offset = index * 2 + 3;
+    values.push(type, now);
+    return `($1, $${offset}, true, $2, $${offset + 1}, $${offset + 1}, $${offset + 1})`;
+  });
+  await client.query(
+    `insert into notification_preferences
+       (user_id, notification_type, enabled, lead_hours, effective_at, created_at, updated_at)
+     values ${rowsSql.join(", ")}
+     on conflict (user_id, notification_type) do nothing`,
+    [userId, DISCORD_NOTIFICATION_DEFAULTS.leadHours, ...values],
+  );
+}
+
+/**
  * Creates the Discord login identity and pending notification channel
  * together, or resets the existing channel in the same ownership transaction.
  * The Discord ID remains server-side throughout this operation.
@@ -357,6 +380,7 @@ export async function upsertPendingDiscordConnection(
           [userId],
         );
         const uid = String(existingChannel.rows[0]?.uid ?? nanoid(16));
+        if (existingChannel.rows.length === 0) await seedNotificationPreferences(client, userId, now);
         await client.query(
           `insert into auth_identities (sensei_id, provider, provider_user_id)
            values ($1, 'discord', $2)

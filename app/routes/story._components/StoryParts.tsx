@@ -1,20 +1,44 @@
 import type { ReactNode } from "react";
 import { LoadFailureState } from "~/components/v2/features/students/LoadFailureState";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
-import { isUpcomingRelease } from "~/domain/story";
+import { isUpcomingRelease, type StoryTitle } from "~/domain/story";
 import { formatInstant, type UtcIsoString } from "~/lib/date-time";
+import { type GameText, gameTextLang, gameTextValue } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages as storyMessages } from "~/messages/story/story";
 
 // Parts the three story screens share: the rows' date cell, the list block, and the loading, failure and empty states.
 // The screens lay their rows out against the content width: `@min-[32rem]` is the wide row, narrower is the stacked
 // (390) row of the approved design.
 
+/** A title of MolluLog's words and a game name; a name in another language than the page's is marked. */
+export function StoryTitleText({ title }: { title: StoryTitle }) {
+  if (typeof title === "string") return title;
+  return (
+    <>
+      {title.prefix} <span lang={title.name.language}>{title.name.value}</span>
+    </>
+  );
+}
+
+/** A game name on its own. */
+export function StoryGameName({ name, className }: { name: GameText | null; className: string }) {
+  const unavailable = storyMessages[useSiteLanguage()].titleUnavailable;
+  return (
+    <span lang={gameTextLang(name)} className={className}>
+      {name === null ? unavailable : gameTextValue(name)}
+    </span>
+  );
+}
+
 /** The status label of a story not yet released. */
 export function UpcomingLabel() {
+  const t = storyMessages[useSiteLanguage()];
   return (
     <span className="inline-flex h-5 shrink-0 items-center rounded-sm bg-v2-accent-subtle px-1.5 text-xs font-semibold whitespace-nowrap text-v2-accent">
-      예정
+      {t.upcoming}
     </span>
   );
 }

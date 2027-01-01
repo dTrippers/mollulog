@@ -1,11 +1,6 @@
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { describe, expect, it } from "@jest/globals";
 import type { StoredRaidVideo } from "~/db/postgres/raid-videos";
-import { fetchRaidVideos } from "~/lib/ranks/videos";
 import { toRaidVideoItem } from "~/models/raid-videos.server";
-
-afterEach(() => {
-  jest.restoreAllMocks();
-});
 
 const stored: StoredRaidVideo = {
   youtubeId: "abc123",
@@ -39,50 +34,81 @@ const stored: StoredRaidVideo = {
   rankHint: null,
 };
 
-/** The same video as ranks' GET /v1/videos returned it. */
-function asRanksJson(video: StoredRaidVideo) {
-  return {
-    youtubeId: video.youtubeId,
-    title: video.title,
-    channelTitle: video.channelTitle,
-    thumbnailUrl: video.thumbnailUrl,
-    publishedAt: video.publishedAt,
-    raidType: video.raidType,
-    boss: video.boss,
-    defenseType: video.defenseType,
-    ...(video.score === null ? {} : { score: video.score }),
-    // ranks left sourceParties out of a video without any.
-    ...(video.sourceParties.length === 0
-      ? {}
-      : {
-          sourceParties: video.sourceParties.map(({ source, parties }) => ({
-            source,
-            parties: parties.map((party) => ({ students: party.map((uid) => ({ uid })) })),
-          })),
-        }),
-    ...(video.rankMatch ? { rankMatch: video.rankMatch } : {}),
-    ...(video.rankHint ? { rankHint: video.rankHint } : {}),
-  };
-}
+const sourceSlot = (studentUid: string, slotIndex: number) => ({
+  slotIndex,
+  tier: null,
+  level: null,
+  isAssist: null,
+  studentUid,
+});
 
-async function viaRanks(video: StoredRaidVideo) {
-  jest
-    .spyOn(globalThis, "fetch")
-    .mockResolvedValue(new Response(JSON.stringify({ videos: [asRanksJson(video)], total: 1, hasMore: false })));
-  const { videos } = await fetchRaidVideos({ raidType: video.raidType, boss: video.boss });
-  return videos[0];
-}
+const emptySlot = (slotIndex: number) => ({ slotIndex, tier: null, level: null, isAssist: null, studentUid: null });
+
+/** The item of `stored`, in the shape ranks' GET /v1/videos gave the screen. */
+const storedItem = {
+  title: stored.title,
+  channelTitle: stored.channelTitle,
+  score: 39480562,
+  youtubeId: "abc123",
+  thumbnailUrl: stored.thumbnailUrl,
+  publishedAt: stored.publishedAt,
+  defenseType: "light",
+  sourceParties: [
+    { source: "description", parties: [{ partyIndex: 0, slots: ["1", "2", "3", "4", "5", "6"].map(sourceSlot) }] },
+    {
+      source: "tl_search",
+      parties: [
+        { partyIndex: 0, slots: ["10085", "10123"].map(sourceSlot) },
+        { partyIndex: 1, slots: ["10086"].map(sourceSlot) },
+      ],
+    },
+  ],
+  rankMatch: {
+    rank: 123,
+    finalRank: 120,
+    parties: [
+      {
+        partyIndex: 0,
+        slots: [
+          // 5 stars and exclusive weapon level 4 make the total tier 9.
+          { slotIndex: 0, tier: 9, level: 90, isAssist: false, studentUid: "10085" },
+          ...[1, 2, 3, 4, 5].map(emptySlot),
+        ],
+      },
+    ],
+  },
+};
 
 describe("toRaidVideoItem", () => {
-  it.each([
-    ["an exact match", stored],
-    ["a hint without a match", { ...stored, rankMatch: null, rankHint: { rank: 55 } }],
-    [
-      "no score, unknown defense type and no parties",
-      { ...stored, score: null, defenseType: "unknown", sourceParties: [], rankMatch: null },
-    ],
-  ])("gives the item ranks' mapper gave for %s", async (_name, video) => {
-    expect(toRaidVideoItem(video)).toEqual(await viaRanks(video));
+  it("maps an exact match with its parties", () => {
+    expect(toRaidVideoItem(stored)).toEqual(storedItem);
+  });
+
+  it("maps a hint without a match", () => {
+    expect(toRaidVideoItem({ ...stored, rankMatch: null, rankHint: { rank: 55 } })).toEqual({
+      ...storedItem,
+      rankMatch: undefined,
+      rankHint: { rank: 55 },
+    });
+  });
+
+  it("leaves out a missing score, an unknown defense type and missing parties", () => {
+    const item = toRaidVideoItem({
+      ...stored,
+      score: null,
+      defenseType: "unknown",
+      sourceParties: [],
+      rankMatch: null,
+    });
+
+    expect(item).toEqual({
+      title: stored.title,
+      channelTitle: stored.channelTitle,
+      youtubeId: "abc123",
+      thumbnailUrl: stored.thumbnailUrl,
+      publishedAt: stored.publishedAt,
+    });
+    expect(item).not.toHaveProperty("defenseType");
   });
 
   it("gives an approximate score apart from the exact one", () => {

@@ -1,6 +1,6 @@
+import { useHaloMode } from "~/contexts/HaloModeContext";
 import { cn } from "~/lib/utils";
 import { getStudentPortraitPresentation } from "~/models/student-image-policy";
-import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSourceImageState } from "../../../media/use-source-image-state";
 import StudentHalo from "./StudentHalo";
 
@@ -8,6 +8,8 @@ type StudentPortraitProps = {
   uid: string | null;
   imageUid?: string | null;
   alt?: string;
+  // The language of `alt`, when it is not the page's.
+  lang?: string;
   className: string;
   haloAboveBand?: boolean;
   haloScale?: "72%" | "80%";
@@ -18,6 +20,7 @@ export default function StudentPortrait({
   uid,
   imageUid,
   alt = "",
+  lang,
   className,
   haloAboveBand = false,
   haloScale = "80%",
@@ -34,6 +37,7 @@ export default function StudentPortrait({
         ref={image.ref}
         src={presentation.src}
         alt={alt}
+        lang={lang}
         className={className}
         loading={loading}
         decoding="async"
@@ -75,7 +79,7 @@ export default function StudentPortrait({
 
   if (alt) {
     return (
-      <span className={frameClassName} role="img" aria-label={alt}>
+      <span className={frameClassName} role="img" aria-label={alt} lang={lang}>
         {frameContent}
       </span>
     );

@@ -296,6 +296,33 @@ describe("PostgreSQL OCR control plane", () => {
     );
   });
 
+  it("signs the declared size on image and video upload URLs", async () => {
+    const images = await createOcrJob(
+      createEnv(),
+      7,
+      {
+        images: [{ filename: "inventory.png", contentType: "image/png", byteSize: 12, sha256: "a".repeat(64) }],
+        trainingConsent: false,
+      },
+      { createClient: () => createClient(() => []).client },
+    );
+    const video = await createOcrJob(
+      createEnv(),
+      7,
+      {
+        jobKind: "student_detail_video_v1",
+        video: { filename: "students.mp4", contentType: "video/mp4", byteSize: 1024, sha256: "b".repeat(64) },
+        trainingConsent: false,
+      },
+      { createClient: () => createClient(() => []).client },
+    );
+    if (!("images" in images) || !("video" in video)) throw new Error("unexpected upload job shape");
+
+    for (const uploadUrl of [images.images[0].uploadUrl, video.video.uploadUrl]) {
+      expect(new URL(uploadUrl).searchParams.get("X-Amz-SignedHeaders")).toBe("content-length;host");
+    }
+  });
+
   it("exposes newly created jobs for seven days and purges them after a three-day grace period", async () => {
     jest.useFakeTimers().setSystemTime(new Date("2026-07-21T00:00:00Z"));
     const { client, query } = createClient(() => []);

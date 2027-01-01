@@ -247,6 +247,61 @@ export function mergeEventShopStateChanges(
   return normalized;
 }
 
+function recordSaveBase(
+  confirmed: Record<string, unknown>,
+  unconfirmed: Record<string, unknown>[],
+  next: Record<string, unknown>,
+): Record<string, unknown> {
+  const base = { ...confirmed };
+  for (const key of new Set([confirmed, next, ...unconfirmed].flatMap((record) => Object.keys(record)))) {
+    const differs = (record: Record<string, unknown>) => JSON.stringify(record[key]) !== JSON.stringify(next[key]);
+    let source: Record<string, unknown> | undefined;
+    if (Object.hasOwn(next, key)) {
+      // The confirmed value already marks a change. Where it does not, the server may hold what was sent since.
+      if (!differs(confirmed)) source = unconfirmed.find(differs);
+    } else {
+      // A removal applies only where the base equals what the server holds: the value sent last.
+      source = [...unconfirmed].reverse().find((record) => Object.hasOwn(record, key));
+    }
+    if (!source) continue;
+    if (Object.hasOwn(source, key)) base[key] = source[key];
+    else delete base[key];
+  }
+  return base;
+}
+
+/**
+ * The base of a save that follows or overtakes saves the server has not acknowledged (`unconfirmed`, oldest first). The
+ * server applies what differs from the base, so the base must differ from `next` wherever the server may hold another
+ * value: without this, a value put back to the confirmed one while an earlier save runs would not be written.
+ */
+export function eventShopSaveBase(
+  confirmed: EventShopState,
+  unconfirmed: EventShopState[],
+  next: EventShopState,
+): EventShopState {
+  if (unconfirmed.length === 0) return confirmed;
+  const normalize = (state: EventShopState) => {
+    const normalized = normalizeEventShopState(state);
+    if (!normalized) throw new Error("상점 계획 내용을 확인해주세요");
+    return normalized as unknown as Record<string, unknown>;
+  };
+  const states = [normalize(confirmed), ...unconfirmed.map(normalize)];
+  const [confirmedState, ...sentStates] = states;
+  const nextState = normalize(next);
+  const base = recordSaveBase(confirmedState, sentStates, nextState);
+  // Records are merged by key on the server, so their base is chosen by key too.
+  for (const key of Object.keys(nextState)) {
+    if (!isRecord(nextState[key])) continue;
+    base[key] = recordSaveBase(
+      confirmedState[key] as Record<string, unknown>,
+      sentStates.map((state) => state[key] as Record<string, unknown>),
+      nextState[key] as Record<string, unknown>,
+    );
+  }
+  return base as unknown as EventShopState;
+}
+
 export function eventShopStatesEqual(left: unknown, right: unknown): boolean {
   const a = normalizeEventShopState(left);
   const b = normalizeEventShopState(right);

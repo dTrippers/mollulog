@@ -19,8 +19,33 @@ import { graphql } from "~/graphql";
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import { runQuery } from "~/lib/baql";
 import { cacheKey, fetchSourceCached } from "~/lib/cache";
+import { GAME_TEXT_LANGUAGES, type GameText, toGameText } from "~/lib/game-text";
+import type { TranslatedLanguage } from "~/lib/site-language";
 
 const ITEM_CATALOG_RESOURCES_CACHE_KEY = cacheKey("source", "item-catalog", 1, "user-resource-inventory");
+
+const translatedItemCatalogNamesQuery = graphql(`
+  query TranslatedItemCatalogNames($languages: [Language!]!) {
+    items {
+      uid type
+      localizedName(languages: $languages) { language value }
+      japaneseName: localizedName(languages: [ja]) { language value }
+    }
+    equipments {
+      uid type
+      localizedName(languages: $languages) { language value }
+      japaneseName: localizedName(languages: [ja]) { language value }
+    }
+  }
+`);
+
+/** The names of one item or equipment for a translated site. */
+export type TranslatedItemCatalogName = {
+  /** The official name in the language of the site, else the Japanese one, else null. */
+  name: GameText | null;
+  /** Read by search only. */
+  japaneseName: string | null;
+};
 
 const itemCatalogQuery = graphql(`
   query UserResourceInventoryCatalog {
@@ -88,6 +113,39 @@ export async function getItemCatalogResources(env: Env, forceRefresh = false): P
       ].sort((a, b) => Number(a.uid) - Number(b.uid));
     },
     forceRefresh,
+  );
+}
+
+/** The English names of every item and equipment, by `type:uid`. An item and an equipment can have the same uid. */
+export async function getTranslatedItemCatalogNames(
+  env: Env, language: TranslatedLanguage,
+  forceRefresh = false,
+): Promise<Record<string, TranslatedItemCatalogName>> {
+  return fetchSourceCached(
+    env,
+    cacheKey("source", "item-catalog", 1, `user-resource-inventory:${language}`),
+    async () => {
+      const { data, error } = await runQuery(translatedItemCatalogNamesQuery, {
+        languages: GAME_TEXT_LANGUAGES[language],
+      });
+      if (error || !data) {
+        throw error ?? new Error("BAQL returned no item names");
+      }
+      return Object.fromEntries(
+        [...data.items, ...data.equipments].map((resource) => {
+          const name = toGameText(resource.localizedName, language);
+          return [
+            `${resource.type}:${resource.uid}`,
+            {
+              name: typeof name === "string" ? name.replaceAll("\n", " ") : name,
+              japaneseName: resource.japaneseName?.value.replaceAll("\n", " ").trim() || null,
+            },
+          ];
+        }),
+      );
+    },
+    forceRefresh,
+    { rejectOnForcedRefresh: true },
   );
 }
 

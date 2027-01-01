@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef } from "react";
 import { useFetcher } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getRelationshipLevelValidationError } from "~/domain/relationship-level";
+import { getCurrentExSkillMaxLevel } from "~/domain/student-skill-configuration";
 import { isStaleStudentStateActionResult } from "~/domain/student-state-errors";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import {
@@ -268,6 +270,7 @@ export function useGrowthRow({
   writeMode: "legacy" | "nullable";
   onStudentUpdate: (s: GrowthStudent) => void;
 }) {
+  const language = useSiteLanguage();
   const fetcher = useFetcher<GrowthActionResult>();
   // Keyed by content, not by the student object: a move or a resource update hands the row a new object with the same
   // values, and that must not resync the drafts or drop a pending tier save.
@@ -654,7 +657,13 @@ export function useGrowthRow({
     saveTimerRef.current = setTimeout(() => {
       saveTimerRef.current = null;
       if (staleWriteBlockedRef.current) return;
-      const validationError = getClientValidationError(values, tierDraft, targetTier);
+      const validationError = getClientValidationError(
+        values,
+        tierDraft,
+        targetTier,
+        student.exSkillMaxLevel,
+        language,
+      );
       if (validationError) {
         dispatchRow({ type: "setGrowthError", error: validationError });
         dispatchRow({ type: "setPendingSave", pending: false });
@@ -678,6 +687,7 @@ export function useGrowthRow({
           targetLevel: values.relationshipTargetLevel,
         },
         writeMode === "nullable",
+        language,
       );
       if (validationError) {
         dispatchRow({ type: "setRelationshipError", error: validationError });
@@ -730,7 +740,11 @@ export function useGrowthRow({
       if (isFieldDisabledByTier(key, tierDraft)) {
         continue;
       }
-      newValues[key] = getFieldMax(key, max, tierDraft);
+      const fieldMax = getFieldMax(key, max, tierDraft, student.exSkillMaxLevel);
+      if (fieldMax == null) continue;
+      // Never lower an explicit EX level above the GL shortcut.
+      newValues[key] =
+        key === "skillEx" ? Math.max(newValues.skillEx ?? 0, getCurrentExSkillMaxLevel(fieldMax)) : fieldMax;
     }
     const draftRevision = nextGrowthDraftRevision();
     dispatchRow({ type: "setDraftValues", values: newValues, draftRevision });
@@ -739,7 +753,13 @@ export function useGrowthRow({
       clearTimeout(saveTimerRef.current);
       saveTimerRef.current = null;
     }
-    const validationError = getClientValidationError(newValues, tierDraft, targetTierDraft);
+    const validationError = getClientValidationError(
+      newValues,
+      tierDraft,
+      targetTierDraft,
+      student.exSkillMaxLevel,
+      language,
+    );
     if (!validationError) {
       dispatchRow({ type: "setGrowthError", error: null });
       dispatchRow({ type: "setPendingSave", pending: true });
@@ -758,7 +778,8 @@ export function useGrowthRow({
       if (isFieldDisabledByTier(targetKey, effectiveTargetTier)) {
         continue;
       }
-      newValues[targetKey] = getFieldMax(targetKey, max, effectiveTargetTier);
+      const fieldMax = getFieldMax(targetKey, max, effectiveTargetTier, student.exSkillMaxLevel);
+      if (fieldMax != null) newValues[targetKey] = fieldMax;
     }
     const draftRevision = nextGrowthDraftRevision();
     dispatchRow({ type: "setDraftValues", values: newValues, draftRevision });

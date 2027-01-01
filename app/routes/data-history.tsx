@@ -1,5 +1,5 @@
 import { ClockIcon, ExclamationCircleIcon } from "@heroicons/react/24/outline";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { HeadersFunction, LoaderFunctionArgs, MetaFunction } from "react-router";
 import { data, redirect, useFetcher, useLoaderData, useNavigate, useNavigation, useRevalidator } from "react-router";
 import { getActiveSensei } from "~/auth/authenticator.server";
@@ -7,17 +7,26 @@ import { Button } from "~/components/v2/primitives/Button";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { API_AUDIT_HISTORY_FILTERS, type ApiAuditHistoryFilter } from "~/domain/api-audit-history";
 import type { ApiScope } from "~/domain/mollulog-api-spec";
+import type { GameText } from "~/lib/game-text";
 import { hideAlways, type PageShareHandle } from "~/lib/page-share";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
+import { metaSiteLanguage, SITE_NAMES } from "~/lib/seo";
+import { parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/data-connection/history";
 import type { ApiAuditEvent } from "~/models/mollulog-api";
 import { getDataHistoryView } from "~/views/data-history.server";
 import { ConnectStateMessage } from "./connect._components/ConnectStateMessage";
 import { ConnectScreenLayout } from "./connect._components/connect-navigation";
 import HistoryList from "./data-history._components/HistoryList";
+import { NamesUnavailableNotice } from "./students.$id._components/NamesUnavailableNotice";
 
-export const meta: MetaFunction = () => [{ title: "데이터 변경 이력 | 몰루로그" }];
+export const meta: MetaFunction = ({ matches }) => {
+  const language = metaSiteLanguage(matches);
+  return [{ title: `${messages[language].title} | ${SITE_NAMES[language]}` }];
+};
 
 const privateHeaders = { "Cache-Control": "private, no-store" };
 export const headers: HeadersFunction = ({ parentHeaders }) => {
@@ -26,13 +35,6 @@ export const headers: HeadersFunction = ({ parentHeaders }) => {
   return responseHeaders;
 };
 
-const filterLabels: Record<ApiAuditHistoryFilter, string> = {
-  all: "전체",
-  direct: "웹에서 수정",
-  data: "데이터 반영",
-  recruitment: "모집 결과 기록",
-  api: "API",
-};
 const historyFilters = API_AUDIT_HISTORY_FILTERS;
 
 // The signed-in person's own data change history.
@@ -52,6 +54,7 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
     const history = await getDataHistoryView(env, sensei.id, {
       cursor: url.searchParams.get("cursor"),
       filter,
+      language: parseSiteAddress(url.pathname).language,
       ctx,
     });
     return data({ ...history, loadError: false }, { headers: privateHeaders });
@@ -62,9 +65,10 @@ export async function loader({ context, request }: LoaderFunctionArgs) {
         events: [] as ApiAuditEvent[],
         nextCursor: null,
         filter,
-        studentsByUid: {} as Record<string, string>,
-        itemNamesByUid: {} as Record<string, string>,
-        inventoryNamesByKey: {} as Record<string, string>,
+        studentsByUid: {} as Record<string, GameText>,
+        itemNamesByUid: {} as Record<string, GameText>,
+        inventoryNamesByKey: {} as Record<string, GameText>,
+        namesFailed: false,
         apiKeysByUid: {} as Record<
           string,
           { scopes: ApiScope[]; createdAt: string; expiresAt: string; revokedAt: string | null }
@@ -85,8 +89,9 @@ type HistoryKeyMetadata = {
 
 export default function DataHistory() {
   const { filter } = useLoaderData<typeof loader>();
+  const t = messages[useSiteLanguage()];
   return (
-    <ConnectScreenLayout current="history" title="데이터 변경 이력" description="최근 1년간의 이력을 확인할 수 있어요.">
+    <ConnectScreenLayout current="history" title={t.title} description={t.description}>
       {/* Keyed by the filter, so the pages loaded for one filter never carry over to another. */}
       <HistoryContent key={filter} />
     </ConnectScreenLayout>
@@ -94,6 +99,7 @@ export default function DataHistory() {
 }
 
 function HistoryContent() {
+  const t = messages[useSiteLanguage()];
   const first = useLoaderData<typeof loader>();
   const navigate = useNavigate();
   const navigation = useNavigation();
@@ -104,34 +110,48 @@ function HistoryContent() {
   const nextCursor = lastPage.nextCursor;
   const filter = first.filter;
   const switchingFilter =
-    navigation.state === "loading" && navigation.location?.pathname === "/data-history" && !navigation.formData;
+    navigation.state === "loading" &&
+    parseSiteAddress(navigation.location.pathname).sitePath === "/data-history" &&
+    !navigation.formData;
 
-  // The fetcher returns the page that follows the last one shown. It is added once, and a failed page is not added.
+  // The fetcher returns the page that follows the last one shown, or a page read again for its names. A page is shown
+  // once, and a failed page is not added.
   useEffect(() => {
     const page = fetcher.data;
     if (fetcher.state !== "idle" || !page || page.loadError) return;
-    setOlderPages((pages) =>
-      pages.some((entry) => entry.nextCursor === page.nextCursor && entry.events[0]?.id === page.events[0]?.id)
-        ? pages
-        : [...pages, page],
-    );
+    setOlderPages((pages) => {
+      const shown = pages.findIndex(
+        (entry) => entry.nextCursor === page.nextCursor && entry.events[0]?.id === page.events[0]?.id,
+      );
+      return shown < 0 ? [...pages, page] : pages.map((entry, index) => (index === shown ? page : entry));
+    });
   }, [fetcher.data, fetcher.state]);
 
   const loadingOlder = fetcher.state !== "idle";
   const olderFailed = fetcher.state === "idle" && Boolean(fetcher.data?.loadError);
-  const loadOlder = () => {
-    if (!nextCursor) return;
-    fetcher.load(`/data-history?${new URLSearchParams({ filter, cursor: nextCursor })}`);
+  const requestedCursor = useRef<string | null>(null);
+  const loadPage = (cursor: string | null) => {
+    if (!cursor) return;
+    requestedCursor.current = cursor;
+    fetcher.load(`/data-history?${new URLSearchParams({ filter, cursor })}`);
   };
+  const loadOlder = () => loadPage(nextCursor);
 
   const pages = [first, ...olderPages];
+  // Reads the pages without names again: the first page with the route, an older one by the cursor that led to it.
+  const retryNames = () => {
+    if (first.namesFailed) revalidator.revalidate();
+    const older = olderPages.findIndex((page) => page.namesFailed);
+    if (older >= 0) loadPage(pages[older].nextCursor);
+  };
   const events = pages.flatMap((page) => page.events);
-  const studentsByUid = Object.assign({}, ...pages.map((page) => page.studentsByUid)) as Record<string, string>;
-  const itemNamesByUid = Object.assign({}, ...pages.map((page) => page.itemNamesByUid)) as Record<string, string>;
+  const studentsByUid = Object.assign({}, ...pages.map((page) => page.studentsByUid)) as Record<string, GameText>;
+  const itemNamesByUid = Object.assign({}, ...pages.map((page) => page.itemNamesByUid)) as Record<string, GameText>;
   const inventoryNamesByKey = Object.assign({}, ...pages.map((page) => page.inventoryNamesByKey)) as Record<
     string,
-    string
+    GameText
   >;
+  const namesFailed = pages.some((page) => page.namesFailed);
   const apiKeysByUid = Object.assign({}, ...pages.map((page) => page.apiKeysByUid)) as Record<
     string,
     HistoryKeyMetadata
@@ -139,7 +159,7 @@ function HistoryContent() {
 
   return (
     <div className="flex flex-col gap-v2-block-gap">
-      <fieldset className="m-0 min-w-0 border-0 p-0 flex flex-wrap items-center gap-1.5" aria-label="변경 경로">
+      <fieldset className="m-0 min-w-0 border-0 p-0 flex flex-wrap items-center gap-1.5" aria-label={t.filtersLabel}>
         {historyFilters.map((value) => (
           <ToggleChip
             key={value}
@@ -148,10 +168,11 @@ function HistoryContent() {
               if (filter !== value) navigate(`/data-history?filter=${value}`);
             }}
           >
-            {filterLabels[value]}
+            {t.filters[value]}
           </ToggleChip>
         ))}
       </fieldset>
+      {namesFailed ? <NamesUnavailableNotice onRetry={retryNames} retrying={loadingOlder} /> : null}
       {switchingFilter ? (
         <HistorySkeleton />
       ) : first.loadError ? (
@@ -159,7 +180,7 @@ function HistoryContent() {
           <ConnectStateMessage
             Icon={ExclamationCircleIcon}
             role="alert"
-            title="데이터 변경 이력을 불러오지 못했어요"
+            title={t.loadFailed}
             action={
               <Button
                 type="button"
@@ -167,18 +188,14 @@ function HistoryContent() {
                 disabled={revalidator.state !== "idle"}
                 onClick={() => revalidator.revalidate()}
               >
-                {revalidator.state === "idle" ? "다시 시도" : "불러오는 중…"}
+                {revalidator.state === "idle" ? t.retry : t.loading}
               </Button>
             }
           />
         </div>
       ) : events.length === 0 ? (
         <div className="rounded-lg bg-v2-surface">
-          <ConnectStateMessage
-            Icon={ClockIcon}
-            title="표시할 데이터 변경 이력이 없어요"
-            description="최근 1년간 선택한 경로로 변경한 내역이 없어요."
-          />
+          <ConnectStateMessage Icon={ClockIcon} title={t.empty} description={t.emptyDescription} />
         </div>
       ) : (
         <>
@@ -195,19 +212,19 @@ function HistoryContent() {
                 tone="danger"
                 boxed
                 action={
-                  <Button type="button" size="sm" onClick={loadOlder}>
-                    다시 시도
+                  <Button type="button" size="sm" onClick={() => loadPage(requestedCursor.current ?? nextCursor)}>
+                    {t.retry}
                   </Button>
                 }
               >
-                이전 이력을 불러오지 못했어요.
+                {t.olderFailed}
               </StatusNotice>
             </div>
           ) : null}
           {nextCursor && !olderFailed ? (
             <div className="flex justify-center">
               <Button type="button" variant="secondary" disabled={loadingOlder} onClick={loadOlder}>
-                {loadingOlder ? "불러오는 중…" : "이전 이력 보기"}
+                {loadingOlder ? t.loading : t.older}
               </Button>
             </div>
           ) : null}
@@ -218,8 +235,9 @@ function HistoryContent() {
 }
 
 function HistorySkeleton() {
+  const t = messages[useSiteLanguage()];
   return (
-    <div role="status" aria-label="데이터 변경 이력을 불러오는 중" className="flex flex-col gap-v2-block-gap">
+    <div role="status" aria-label={t.loadingHistory} className="flex flex-col gap-v2-block-gap">
       {[0, 1].map((group) => (
         <div key={group} className="flex flex-col gap-1">
           <Skeleton className="h-4 w-20" />

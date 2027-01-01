@@ -1,15 +1,19 @@
 import { PlayIcon } from "@heroicons/react/24/outline";
 import type { ReactNode, RefObject } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { buildExactPartiesPath, compactExactParties } from "~/domain/raid-exact-parties";
 import { type PartySlotView, partySlotsFromRank, type RaidPartyStudentMap } from "~/domain/raid-party";
 import { trackGoogleAnalyticsEventIfAllowed } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raids/raid-videos-screen";
 import { getRaidVideoParties, type RaidVideoItem, raidVideoScoreLabel } from "~/models/raid-videos";
 import { v2FocusRing } from "../../layout/styles";
 import { v2ButtonClassName } from "../../primitives/Button";
 import { Skeleton } from "../../primitives/Skeleton";
+import { CreateTimelineLink } from "../timeline-extraction/CreateTimelineLink";
 import { RaidPartySlots } from "./RaidPartyCard";
+import { writtenTextLang } from "./raid-text";
 
 export type RaidVideosScreenProps = {
   videos: RaidVideoItem[];
@@ -24,6 +28,8 @@ export type RaidVideosScreenProps = {
   // The badge a video's formation earns, such as the one of a formation the Sensei can clear.
   tierBadgeFor?: (parties: PartySlotView[][]) => ReactNode;
   emptyText?: string;
+  // Adds "타임라인 만들기" to each video, which goes to the path this gives.
+  createTimelinePath?: (youtubeId: string) => string;
 };
 
 export function RaidVideosScreen({
@@ -36,8 +42,10 @@ export function RaidVideosScreen({
   ranksPath,
   raidType,
   tierBadgeFor,
-  emptyText = "공략 영상을 준비 중이에요",
+  emptyText,
+  createTimelinePath,
 }: RaidVideosScreenProps) {
+  const text = messages[useSiteLanguage()];
   return (
     <div className="flex flex-col gap-v2-block-gap">
       {videos.length > 0 ? (
@@ -51,6 +59,7 @@ export function RaidVideosScreen({
                 ranksPath={ranksPath}
                 raidType={raidType}
                 tierBadgeFor={tierBadgeFor}
+                createTimelinePath={createTimelinePath?.(video.youtubeId)}
               />
             </li>
           ))}
@@ -58,7 +67,9 @@ export function RaidVideosScreen({
       ) : isLoading || hasMore ? (
         <VideosSkeleton />
       ) : (
-        <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">{emptyText}</p>
+        <p className="rounded-lg bg-v2-surface p-v2-block-p text-center text-sm text-v2-fg-secondary">
+          {emptyText ?? text.preparing}
+        </p>
       )}
       {hasMore ? (
         <div ref={loadingRef} className="flex justify-center py-6">
@@ -85,6 +96,7 @@ function VideoCard({
   ranksPath,
   raidType,
   tierBadgeFor,
+  createTimelinePath,
 }: {
   video: RaidVideoItem;
   allStudents: RaidPartyStudentMap;
@@ -92,19 +104,22 @@ function VideoCard({
   ranksPath: string;
   raidType: string;
   tierBadgeFor?: (parties: PartySlotView[][]) => ReactNode;
+  createTimelinePath?: string;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const { title, channelTitle, youtubeId, thumbnailUrl, publishedAt, rankMatch, rankHint } = video;
   const parties = getRaidVideoParties(video);
   const slots = parties.map((party) => partySlotsFromRank(party.slots, allStudents, recruitedStudentTiers));
   const exactParties = compactExactParties(parties.map((party) => party.slots.map((slot) => slot.studentUid)));
   const recordLabel = rankMatch
     ? rankMatch.finalRank > 0
-      ? `종합 ${rankMatch.finalRank.toLocaleString()}위`
-      : "순위 정보 없음"
+      ? text.finalRank({ rank: rankMatch.finalRank })
+      : text.noRank
     : rankHint && rankHint.rank > 0
-      ? `편성 최고 ${rankHint.rank.toLocaleString()}위`
+      ? text.bestRank({ rank: rankHint.rank })
       : null;
-  const scoreLabel = raidVideoScoreLabel(video);
+  const scoreLabel = raidVideoScoreLabel(video, language);
   const publishedDateLabel = publishedAt ? publishedAt.slice(0, 10).replaceAll("-", "/") : null;
 
   return (
@@ -117,7 +132,7 @@ function VideoCard({
         target="_blank"
         rel="noopener noreferrer"
         className={cn("group grid gap-3 rounded-md @min-[22rem]:grid-cols-[10rem_minmax(0,1fr)]", v2FocusRing)}
-        aria-label={`${title} 영상 보기`}
+        aria-label={text.watch({ title })}
       >
         <div className="relative aspect-video self-start overflow-hidden rounded-md bg-v2-inset">
           <img src={thumbnailUrl} alt="" className="size-full object-cover" loading="lazy" decoding="async" />
@@ -128,8 +143,15 @@ function VideoCard({
           </span>
         </div>
         <div className="flex min-w-0 flex-col gap-1">
-          <h3 className="line-clamp-2 text-sm font-semibold break-words text-v2-fg group-hover:underline">{title}</h3>
-          <p className="line-clamp-1 text-xs text-v2-fg-secondary">{channelTitle}</p>
+          <h3
+            lang={writtenTextLang(title, language)}
+            className="line-clamp-2 text-sm font-semibold break-words text-v2-fg group-hover:underline"
+          >
+            {title}
+          </h3>
+          <p lang={writtenTextLang(channelTitle, language)} className="line-clamp-1 text-xs text-v2-fg-secondary">
+            {channelTitle}
+          </p>
           {recordLabel || scoreLabel || publishedDateLabel ? (
             <p className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-xs text-v2-fg-secondary tabular-nums">
               {recordLabel ? <span className="font-semibold text-v2-fg">{recordLabel}</span> : null}
@@ -144,21 +166,31 @@ function VideoCard({
           {tierBadgeFor ? <div className="flex min-h-5 items-center">{tierBadgeFor(slots)}</div> : null}
           {slots.map((party, index) => (
             // biome-ignore lint/suspicious/noArrayIndexKey: Parties keep their recorded order.
-            <RaidPartySlots key={index} slots={party} label={`${parties[index].partyIndex + 1}파티`} />
+            <RaidPartySlots key={index} slots={party} label={text.party({ number: parties[index].partyIndex + 1 })} />
           ))}
-          {exactParties.length > 0 ? (
-            <div className="mt-auto flex justify-end pt-1">
-              <Link
-                to={buildExactPartiesPath(ranksPath, exactParties)}
-                className={v2ButtonClassName({ variant: "secondary", size: "sm" })}
-              >
-                이 편성 순위 보기 →
-              </Link>
+          {exactParties.length > 0 || createTimelinePath ? (
+            <div className="mt-auto flex flex-wrap justify-end gap-2 pt-1">
+              {createTimelinePath ? <CreateTimelineLink to={createTimelinePath} /> : null}
+              {exactParties.length > 0 ? (
+                <Link
+                  to={buildExactPartiesPath(ranksPath, exactParties)}
+                  className={v2ButtonClassName({ variant: "secondary", size: "sm" })}
+                >
+                  {text.viewRanks}
+                </Link>
+              ) : null}
             </div>
           ) : null}
         </div>
       ) : (
-        <p className="text-sm text-v2-fg-tertiary">편성 정보가 없어요</p>
+        <>
+          <p className="text-sm text-v2-fg-tertiary">{text.noTeams}</p>
+          {createTimelinePath ? (
+            <div className="mt-auto flex justify-end pt-1">
+              <CreateTimelineLink to={createTimelinePath} />
+            </div>
+          ) : null}
+        </>
       )}
     </article>
   );

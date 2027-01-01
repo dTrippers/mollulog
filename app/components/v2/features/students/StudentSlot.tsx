@@ -1,5 +1,7 @@
 import { useRef } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getFavoriteLabelState, isNewRecruitment } from "~/domain/futures/futures-view-model";
+import { messages as quickPanelMessages } from "~/messages/students/quick-panel";
 import { useV2Page } from "../../layout/V2Page";
 import { Popover } from "../../primitives/Popover";
 import { Sheet } from "../../primitives/Sheet";
@@ -35,12 +37,14 @@ export function StudentSlot({
   reserveVariantLine?: boolean;
 }) {
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
   const triggerRef = useRef<HTMLButtonElement>(null);
   // The whole slot, thumbnail and name, is the popover's anchor. The trigger alone is kept for focus return.
   const slotRef = useRef<HTMLDivElement>(null);
   // Set when a sheet closes for the sign-in prompt, so its exit leaves focus with the prompt.
   const skipSheetFocusReturnRef = useRef(false);
   const { name, variant } = splitVisibleStudentName(entry.studentName);
+  const fullName = variant ? quickPanelMessages[language].fullName({ name, variant }) : name;
   // Own state is not read while it is pending, so the label shows the public count alone.
   const ownStateKnown = signedIn && !entry.viewerPending && !entry.viewerUnavailable;
   const favorite = getFavoriteLabelState({
@@ -48,6 +52,7 @@ export function StudentSlot({
     favorited: entry.favorited && ownStateKnown,
     completed: entry.completed && ownStateKnown,
     signedIn: ownStateKnown,
+    language,
   });
   const panelOpen = open && !stacked;
   const sheetOpen = open && stacked;
@@ -83,6 +88,7 @@ export function StudentSlot({
         studentUid={entry.studentUid}
         name={name}
         variant={variant}
+        nameLanguage={entry.studentNameLanguage}
         recruitmentLabel={entry.recruitmentLabel}
         isNew={isNewRecruitment({ recruitmentType: entry.recruitmentType, rerun: entry.rerun })}
         favorite={favorite}
@@ -95,7 +101,7 @@ export function StudentSlot({
       />
       <Popover
         open={panelOpen}
-        label={`${name} 빠른 보기`}
+        label={quickPanelMessages[language].panelLabel({ name })}
         onClose={() => onOpenChange(false)}
         returnFocusRef={triggerRef}
         anchorRef={slotRef}
@@ -112,7 +118,7 @@ export function StudentSlot({
       </Popover>
       <Sheet
         open={sheetOpen}
-        title={variant ? `${name}(${variant})` : name}
+        title={entry.studentNameLanguage ? <span lang={entry.studentNameLanguage}>{fullName}</span> : fullName}
         description={
           hasAttributes ? (
             <AttributeStripes

@@ -1,3 +1,5 @@
+import { readStudentExSkillWriteError } from "~/models/student";
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
 import { drizzle, type NodePgDatabase } from "drizzle-orm/node-postgres";
 import { nanoid } from "nanoid/non-secure";
@@ -72,7 +74,7 @@ export class RecruitedStudentValidationError extends Error {
 
 const currentStateRanges = {
   level: { label: "레벨", min: 1, max: 90 },
-  skillEx: { label: "EX 스킬", min: 1, max: 5 },
+  skillEx: { label: "EX 스킬", min: 1, max: EX_SKILL_MAX_LEVEL },
   skillNormal: { label: "기본 스킬", min: 1, max: 10 },
   skillEnhanced: { label: "강화 스킬", min: 1, max: 10 },
   skillSub: { label: "서브 스킬", min: 1, max: 10 },
@@ -422,6 +424,8 @@ export async function updateRecruitedStudentCurrentState(
   input: Partial<RecruitedStudentCurrentStateInput>,
 ) {
   validateRecruitedStudentCurrentStateInput(input);
+  const exSkillError = await readStudentExSkillWriteError(env, studentUid, input.skillEx);
+  if (exSkillError) throw new RecruitedStudentValidationError(exSkillError);
   await withDb(env, async (db) => {
     await db.transaction(async (tx) => {
       await withStudentStateProjection(

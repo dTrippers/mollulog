@@ -18,6 +18,7 @@ import {
   API_PUBLIC_ERRORS,
   API_ROUTE_GROUPS,
   API_ROUTES,
+  API_EX_SKILL_MAX_LEVEL_NOTE,
   API_STUDENT_STATE_FIELD_SPECS,
   createApiErrorDocsUrl,
 } from "~/domain/mollulog-api-spec";
@@ -579,6 +580,17 @@ function rowNamed(scope: Element | null | undefined, name: string) {
 const STACKED_STICKY_OFFSET = "var(--v2-toolbar-sticky-height,var(--spacing-v2-row-min))";
 
 describe("developers API documentation review fixes", () => {
+  it("explains the per-student EX cap once in each current and goal field row", () => {
+    const main = docsMain(renderDocsDom());
+    for (const id of ["patch-me-students-studentuid", "patch-goals-students-studentuid"]) {
+      const rows = Array.from(main.querySelectorAll(`#${id} tr`)).filter((row) =>
+        row.querySelector("td code")?.textContent?.endsWith("skillEx"),
+      );
+      expect(rows.length).toBeGreaterThan(0);
+      for (const row of rows) expect(row.textContent?.split(API_EX_SKILL_MAX_LEVEL_NOTE)).toHaveLength(2);
+    }
+  });
+
   it("sizes a scrolling field table so the whole description shows beside the sticky name column", () => {
     const card = docsMain(renderDocsDom()).querySelector("#post-me-students");
     for (const [label, breakpoint] of [

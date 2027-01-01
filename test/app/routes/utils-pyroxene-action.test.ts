@@ -18,7 +18,8 @@ const mockDeleteCollectedSource = jest.fn<AsyncMock>();
 const mockUpdateCollectedSources = jest.fn<AsyncMock>();
 const mockDeletePyroxeneTimelineItem = jest.fn<AsyncMock>();
 const mockGetPyroxenePlannerContents = jest.fn<AsyncMock>();
-const mockSetRecruitmentResultCompletion = jest.fn<AsyncMock>();
+const mockCompleteRecruitmentResultWithStudents = jest.fn<AsyncMock>();
+const mockGetUserFavoritedStudents = jest.fn<AsyncMock>();
 const mockGetRecruitmentResultsByRecruitmentGroupUids = jest.fn<AsyncMock>();
 const mockDeleteRecruitmentResult = jest.fn<AsyncMock>();
 const mockLoggerError = jest.fn();
@@ -46,10 +47,11 @@ jest.mock("~/models/pyroxene-planner", () => {
 });
 jest.mock("~/views/pyroxene", () => ({ getPyroxenePlannerContents: mockGetPyroxenePlannerContents }));
 jest.mock("~/models/recruitment-result.server", () => ({
+  completeRecruitmentResultWithStudents: mockCompleteRecruitmentResultWithStudents,
   deleteRecruitmentResult: mockDeleteRecruitmentResult,
   getRecruitmentResultsByRecruitmentGroupUids: mockGetRecruitmentResultsByRecruitmentGroupUids,
-  setRecruitmentResultCompletion: mockSetRecruitmentResultCompletion,
 }));
+jest.mock("~/models/favorite-students", () => ({ getUserFavoritedStudents: mockGetUserFavoritedStudents }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: mockGetLogger }));
 
 import { action, PYROXENE_GUEST_IMPORT_HREF } from "~/routes/utils.pyroxene";
@@ -145,7 +147,8 @@ beforeEach(() => {
   mockDeleteCollectedSource.mockResolvedValue(undefined);
   mockDeletePyroxeneTimelineItem.mockResolvedValue(undefined);
   mockGetPyroxenePlannerContents.mockResolvedValue([]);
-  mockSetRecruitmentResultCompletion.mockResolvedValue(undefined);
+  mockCompleteRecruitmentResultWithStudents.mockResolvedValue(undefined);
+  mockGetUserFavoritedStudents.mockResolvedValue([]);
   mockGetRecruitmentResultsByRecruitmentGroupUids.mockResolvedValue([{ uid: "result-1" }]);
   mockDeleteRecruitmentResult.mockResolvedValue(undefined);
 });
@@ -664,36 +667,116 @@ describe("Pyroxene action dispatch", () => {
     );
   });
 
-  it("passes pickup completion fields through the owned-resource handler", async () => {
+  const completeEvent = (eventUid: string, favorites: { contentId: string; studentId: string }[]) => {
+    mockGetUserFavoritedStudents.mockResolvedValue(favorites);
+    return action(
+      actionArgs(
+        "save-owned-resources",
+        { resources: { pyroxene: 1, oneTimeTicket: 0, tenTimeTicket: 0 }, eventUid },
+        "POST",
+      ),
+    );
+  };
+
+  it("records only the pickups that are 관심 학생 when completing an event", async () => {
     mockGetPyroxenePlannerContents.mockResolvedValue([
       {
         kind: "event",
         uid: "event-1",
         recruitmentGroupUid: "group-1",
         recruitments: [
-          {
-            pickup: true,
-            student: { uid: "student-1", initialTier: 2 },
-          },
+          { pickup: true, student: { uid: "student-1", initialTier: 2 } },
+          { pickup: true, student: { uid: "student-2", initialTier: 3 } },
+          { pickup: false, student: { uid: "student-3", initialTier: 1 } },
         ],
       },
     ]);
 
-    await action(
+    const response = await completeEvent("event-1", [
+      { contentId: "event-1", studentId: "student-1" },
+      { contentId: "event-1", studentId: "student-3" },
+      { contentId: "other-event", studentId: "student-2" },
+    ]);
+
+    expect(response).toEqual({ success: true, savedAt: expect.any(String) });
+    expect(mockGetUserFavoritedStudents).toHaveBeenCalledWith(env, 1, undefined, { ctx });
+    expect(mockCompleteRecruitmentResultWithStudents).toHaveBeenCalledWith(env, 1, {
+      recruitmentGroupUid: "group-1",
+      contentUid: "event-1",
+      recruitedStudents: [{ studentUid: "student-1", tier: 2, pickup: true }],
+    });
+  });
+
+  it("matches a merged group entry's pickups against the favorites of the event each pickup came from", async () => {
+    mockGetPyroxenePlannerContents.mockResolvedValue([
+      {
+        kind: "event",
+        uid: "group:group-1",
+        recruitmentGroupUid: "group-1",
+        recruitments: [
+          { pickup: true, student: { uid: "student-1", initialTier: null }, sourceContentUid: "rerun" },
+          { pickup: true, student: { uid: "student-2", initialTier: 3 }, sourceContentUid: "permanent" },
+        ],
+      },
+    ]);
+
+    await completeEvent("group:group-1", [
+      { contentId: "rerun", studentId: "student-1" },
+      { contentId: "group:group-1", studentId: "student-2" },
+    ]);
+
+    expect(mockCompleteRecruitmentResultWithStudents).toHaveBeenCalledWith(env, 1, {
+      recruitmentGroupUid: "group-1",
+      contentUid: "group:group-1",
+      recruitedStudents: [{ studentUid: "student-1", tier: 3, pickup: true }],
+    });
+  });
+
+  it("saves the completion without students when no pickup is a 관심 학생", async () => {
+    mockGetPyroxenePlannerContents.mockResolvedValue([
+      {
+        kind: "event",
+        uid: "event-1",
+        recruitmentGroupUid: "group-1",
+        recruitments: [{ pickup: true, student: { uid: "student-1", initialTier: 2 } }],
+      },
+    ]);
+
+    const response = await completeEvent("event-1", []);
+
+    expect(response).toEqual({ success: true, savedAt: expect.any(String) });
+    expect(mockCompleteRecruitmentResultWithStudents).toHaveBeenCalledWith(env, 1, {
+      recruitmentGroupUid: "group-1",
+      contentUid: "event-1",
+      recruitedStudents: [],
+    });
+  });
+
+  it("writes nothing when the completion cannot be resolved", async () => {
+    mockGetPyroxenePlannerContents.mockResolvedValue([
+      {
+        kind: "event",
+        uid: "event-1",
+        recruitmentGroupUid: "group-1",
+        recruitments: [{ pickup: true, student: { uid: "student-1", initialTier: 2 } }],
+      },
+    ]);
+    mockGetUserFavoritedStudents.mockRejectedValue(new Error("PostgreSQL timeout details"));
+
+    const response = await action(
       actionArgs(
         "save-owned-resources",
-        {
-          resources: { pyroxene: 1, oneTimeTicket: 0, tenTimeTicket: 0 },
-          eventUid: "event-1",
-        },
+        { resources: { pyroxene: 1, oneTimeTicket: 0, tenTimeTicket: 0 }, eventUid: "event-1" },
         "POST",
       ),
     );
 
-    expect(mockSetRecruitmentResultCompletion).toHaveBeenCalledWith(env, 1, "group-1", true, {
-      contentUid: "event-1",
-      recruitedStudents: [{ studentUid: "student-1", tier: 2, pickup: true }],
+    expect(response).toMatchObject({
+      data: { success: false, error: "보유 재화를 저장하지 못했어요" },
+      init: { status: 500 },
     });
+    expect(mockCreatePyroxeneOwnedResource).not.toHaveBeenCalled();
+    expect(mockCompleteRecruitmentResultWithStudents).not.toHaveBeenCalled();
   });
 
   it("returns a meaningful error and hides internal owned-resource failures", async () => {

@@ -4,11 +4,12 @@ import {
   getFurnitureCatalogProgress,
   getFurnitureInventoryStatus,
 } from "~/domain/furniture-catalog";
+import type { GameText } from "~/lib/game-text";
 import type { FurnitureCatalogSource } from "~/models/furniture-catalog";
 
 export type FurnitureCatalogViewItem = FurnitureCatalogItem;
 
-export type FurnitureCatalogViewTheme = FurnitureCatalogSource["themes"][number] & {
+export type FurnitureCatalogViewTheme = FurnitureCatalogSource<GameText | null>["themes"][number] & {
   items: FurnitureCatalogViewItem[];
   progress: FurnitureCatalogProgress;
 };
@@ -20,7 +21,7 @@ export type FurnitureCatalogView = {
 };
 
 export function buildFurnitureCatalogView(
-  source: FurnitureCatalogSource,
+  source: FurnitureCatalogSource<GameText | null>,
   ownedQuantities: Record<string, number>,
 ): FurnitureCatalogView {
   const themeUidsByFurniture = new Map<string, string[]>();

@@ -23,6 +23,7 @@ import { PanelAction } from "~/components/v2/layout/PanelAction";
 import { PanelSheet } from "~/components/v2/layout/PanelSheet";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { V2Page } from "~/components/v2/layout/V2Page";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { Pagination } from "~/components/v2/primitives/Pagination";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -40,6 +41,8 @@ import { canonicalLink, socialMeta } from "~/lib/seo";
 import { cn } from "~/lib/utils";
 import { defenseTypeShortLocale, difficultyLocale, terrainLocale } from "~/locales/ko";
 import { getTacticVideosPage } from "~/views/tactic-videos.server";
+import { offersTimelineExtraction } from "./timeline-extractor._components/entry-access.server";
+import { createTimelinePath } from "./timeline-extractor._components/extraction-view";
 
 const PAGE_TITLE = "공략/택틱 영상";
 const FILTER_PANEL_ID = "timeline-filter";
@@ -51,10 +54,10 @@ const SORT_OPTIONS: { value: RaidFormationSort; label: string }[] = [
   { value: "score", label: "최고 점수순" },
 ];
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const description = "보스와 지형, 방어 타입, 난이도에 맞는 편성의 공략과 택틱 영상을 찾아보세요.";
   return [
-    { title: `${PAGE_TITLE} | 몰루로그` },
+    { title: pageDocumentTitle(`${PAGE_TITLE} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title: PAGE_TITLE, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
@@ -69,6 +72,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
   const searchParams = new URL(request.url).searchParams;
   const sort = parseRaidFormationSort(searchParams.get("sort"));
   const pageIndex = Math.max(0, Number.parseInt(searchParams.get("page") ?? "1", 10) - 1 || 0);
+  const canCreateTimeline = await offersTimelineExtraction(env, ctx, request, sensei);
   const page = await getTacticVideosPage(env, {
     ctx,
     sensei,
@@ -88,7 +92,7 @@ export const loader = async ({ context, request }: LoaderFunctionArgs) => {
       recruitedOnly: searchParams.get("recruited") === "1",
     },
   });
-  return { ...page, pageIndex, sort, signedIn: sensei !== null };
+  return { ...page, pageIndex, sort, signedIn: sensei !== null, canCreateTimeline };
 };
 
 function FilterSignInPrompt() {
@@ -152,6 +156,7 @@ export default function WalkthroughTimelineCatalogPage() {
     recruitedStudentUids,
     signedIn,
     earlierPartiesPath,
+    canCreateTimeline,
   } = useLoaderData<typeof loader>();
   const [searchParams, setSearchParams] = useSearchParams();
   const [showUnrecruitedStudents, setShowUnrecruitedStudents] = useState(true);
@@ -406,6 +411,7 @@ export default function WalkthroughTimelineCatalogPage() {
               isUnrecruited={isUnrecruited}
               showNames={showStudentNames}
               videoQuery={videoQuery}
+              createTimelinePath={canCreateTimeline ? createTimelinePath : undefined}
             />
           ) : null}
           <Pagination currentPage={pageIndex + 1} totalPages={pageCount} getHref={pageHref} />

@@ -1,13 +1,17 @@
 import { useEffect, useMemo, useRef } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { StudentDirectoryFilterState } from "~/domain/student-directory";
 import {
   clearStudentDirectoryFilters,
   getStudentDirectoryAppliedFilters,
   hasStudentDirectoryFilters,
 } from "~/domain/student-directory";
+import { gameTextValue } from "~/lib/game-text";
+import { messages } from "~/messages/students/result-summary";
 import { terrainAdaptationIconUrl } from "~/models/assets";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
 import { Button } from "../../primitives/Button";
+import { GameTextSpan } from "../../primitives/GameTextSpan";
 import { RemovableChip } from "../../primitives/RemovableChip";
 import { StarTierLabel } from "./StarTierLabel";
 
@@ -22,7 +26,12 @@ export function ResultSummary({
   count: number;
   onChange: React.Dispatch<React.SetStateAction<StudentDirectoryFilterState>>;
 }) {
-  const chips = useMemo(() => getStudentDirectoryAppliedFilters(students, state), [students, state]);
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const chips = useMemo(
+    () => getStudentDirectoryAppliedFilters(students, state, language),
+    [students, state, language],
+  );
   const summaryRef = useRef<HTMLSpanElement>(null);
   const nextFocusIndex = useRef<number | null>(null);
   useEffect(() => {
@@ -51,7 +60,8 @@ export function ResultSummary({
         aria-live="polite"
         className="mr-1 text-sm tabular-nums text-v2-fg-secondary"
       >
-        {count}명
+        {count}
+        {t.countUnit({ count })}
       </span>
       {chips.map((chip, index) => (
         <RemovableChip
@@ -59,7 +69,9 @@ export function ResultSummary({
           label={
             chip.terrainRank ? (
               <span className="inline-flex items-center gap-1">
-                <span>{chip.label}</span>
+                <span>
+                  <GameTextSpan text={chip.label} />
+                </span>
                 <img
                   src={terrainAdaptationIconUrl(chip.terrainRank)}
                   alt=""
@@ -70,10 +82,10 @@ export function ResultSummary({
             ) : chip.tier !== undefined ? (
               <StarTierLabel tier={chip.tier} />
             ) : (
-              chip.label
+              <GameTextSpan text={chip.label} />
             )
           }
-          ariaLabel={chip.ariaLabel ? `${chip.ariaLabel} 해제` : undefined}
+          ariaLabel={t.remove({ filter: chip.ariaLabel ?? gameTextValue(chip.label) })}
           onRemove={() => {
             nextFocusIndex.current = index;
             onChange((current) => chip.remove(current));
@@ -88,7 +100,7 @@ export function ResultSummary({
           className="min-h-8 shrink-0 px-0 bg-transparent hover:bg-transparent active:bg-transparent sm:min-h-7 v2-interaction-transition"
         >
           <span className="inline-flex min-h-8 items-center rounded-md bg-v2-danger-subtle px-3 text-xs text-v2-danger sm:min-h-7">
-            초기화
+            {t.reset}
           </span>
         </Button>
       ) : null}

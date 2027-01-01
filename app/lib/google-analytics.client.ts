@@ -1,3 +1,5 @@
+import { DEFAULT_SITE_LANGUAGE, localizedPath, type SiteLanguage } from "./site-language";
+
 export const GOOGLE_ANALYTICS_MEASUREMENT_ID = "G-RX943CRJBV";
 export const GOOGLE_ANALYTICS_ORIGIN = "https://mollulog.net";
 
@@ -9,6 +11,8 @@ type GoogleAnalyticsWindow = Window & {
 };
 
 export type GoogleAnalyticsPageView = {
+  /** Reported as the address prefix of the page, so the languages are separate pages in the reports. */
+  language?: SiteLanguage;
   routePattern: string;
   contentGroup: string;
   contentId?: string;
@@ -54,8 +58,17 @@ export function configureGoogleAnalytics(gtag: Gtag, initializedAt: Date) {
   });
 }
 
-function safePageReferrer(referrer: string | undefined, previousRoutePattern: string | undefined) {
-  if (previousRoutePattern) return `${GOOGLE_ANALYTICS_ORIGIN}${previousRoutePattern}`;
+function localizedRoutePattern(routePattern: string, language: SiteLanguage = DEFAULT_SITE_LANGUAGE) {
+  return localizedPath(routePattern, language);
+}
+
+function safePageReferrer({
+  referrer,
+  previousRoutePattern,
+  language,
+}: Pick<GoogleAnalyticsPageView, "referrer" | "previousRoutePattern" | "language">) {
+  // A language change loads the document again, so the previous page of this document has the same language.
+  if (previousRoutePattern) return `${GOOGLE_ANALYTICS_ORIGIN}${localizedRoutePattern(previousRoutePattern, language)}`;
   if (!referrer) return undefined;
   try {
     const url = new URL(referrer);
@@ -67,10 +80,11 @@ function safePageReferrer(referrer: string | undefined, previousRoutePattern: st
 }
 
 export function setGoogleAnalyticsPageContext(page: Omit<GoogleAnalyticsPageView, "loggedIn">) {
-  const pageReferrer = safePageReferrer(page.referrer, page.previousRoutePattern);
+  const pageReferrer = safePageReferrer(page);
+  const routePattern = localizedRoutePattern(page.routePattern, page.language);
   analyticsEventPageContext = {
-    page_location: `${GOOGLE_ANALYTICS_ORIGIN}${page.routePattern}`,
-    page_title: page.routePattern,
+    page_location: `${GOOGLE_ANALYTICS_ORIGIN}${routePattern}`,
+    page_title: routePattern,
     page_referrer: pageReferrer ?? "",
   };
 }
@@ -86,13 +100,14 @@ export function getGoogleAnalyticsEventPageParameters() {
 export function trackGoogleAnalyticsPageView(gtag: Gtag, page: GoogleAnalyticsPageView) {
   setGoogleAnalyticsPageContext(page);
   applyGoogleAnalyticsPageContext(gtag);
+  const routePattern = localizedRoutePattern(page.routePattern, page.language);
   const pageParameters: Record<string, string | boolean> = {
-    page_location: `${GOOGLE_ANALYTICS_ORIGIN}${page.routePattern}`,
-    page_title: page.routePattern,
+    page_location: `${GOOGLE_ANALYTICS_ORIGIN}${routePattern}`,
+    page_title: routePattern,
     content_group: page.contentGroup,
     logged_in: page.loggedIn,
   };
-  const pageReferrer = safePageReferrer(page.referrer, page.previousRoutePattern);
+  const pageReferrer = safePageReferrer(page);
   if (pageReferrer) pageParameters.page_referrer = pageReferrer;
   if (page.contentId) pageParameters.content_id = page.contentId;
 

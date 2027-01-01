@@ -57,6 +57,29 @@ describe("buildFormUsageItems", () => {
     ).toEqual([{ studentUid: "10144", label: "슈에링(수영복)", ratio: 1, current: true, percent: "100%" }]);
   });
 
+  it.each([
+    ["en", "Form 1", "Form 2"],
+    ["ko", "폼 1", "폼 2"],
+  ] as const)("numbers the forms in %s when their names and roles match", (language, first, second) => {
+    const items = buildFormUsageItems({
+      forms: [
+        { uid: "10143", name: "Shun (Swimsuit)", tacticRole: "attacker" },
+        { uid: "10144", name: "Shun (Swimsuit)", tacticRole: "attacker" },
+      ],
+      usage: [
+        { studentUid: "10143", partyCount: 1, ratio: 0.016 },
+        { studentUid: "10144", partyCount: 9, ratio: 0.984 },
+      ],
+      currentStudentUid: "10143",
+      language,
+    });
+
+    expect(items.map(({ label, percent }) => [label, percent])).toEqual([
+      [first, "1.6%"],
+      [second, "98.4%"],
+    ]);
+  });
+
   it("hides the row when no forms were used", () => {
     expect(
       buildFormUsageItems({

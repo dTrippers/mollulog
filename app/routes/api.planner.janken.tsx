@@ -28,6 +28,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
     typeof body.shopStateUid !== "string" ||
     !body.shopStateUid.trim() ||
     !(body.base === null || isRecord(body.base)) ||
+    !(body.unconfirmed === undefined || isRecord(body.unconfirmed)) ||
     !isRecord(body.entry)
   ) {
     return data({ success: false, error: t.invalidSaveInput }, { status: 400 });
@@ -39,7 +40,7 @@ export async function action({ context, request }: ActionFunctionArgs) {
       body.shopStateUid,
       body.entry as never,
       body.base as never,
-      { ctx },
+      { ctx, unconfirmed: body.unconfirmed as never },
     );
     return data({ success: true, entry });
   } catch (error) {

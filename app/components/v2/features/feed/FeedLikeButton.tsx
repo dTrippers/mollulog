@@ -3,8 +3,10 @@ import { HeartIcon as HeartOutlineIcon } from "@heroicons/react/24/outline";
 import { useEffect, useRef, useState } from "react";
 import { useFetcher } from "react-router";
 import { useSignIn } from "~/contexts/SignInProvider";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { LikeChangedActionResult } from "~/domain/like";
 import { cn } from "~/lib/utils";
+import { messages as feedMessages } from "~/messages/feed/feed";
 import type { CommunityEngagementFailedActionResult } from "~/models/community-engagement";
 import { v2FocusRing } from "../../layout/styles";
 import type { FeedPostVariant } from "./FeedAttachments";
@@ -30,6 +32,7 @@ export function FeedLikeButton({
   onFailedChange?: (failed: boolean) => void;
 }) {
   const { showSignIn } = useSignIn();
+  const t = feedMessages[useSiteLanguage()];
   const fetcher = useFetcher<LikeChangedActionResult | CommunityEngagementFailedActionResult>();
   const [liked, setLiked] = useState(initialLiked);
   const [likeCount, setLikeCount] = useState(initialLikeCount);
@@ -84,7 +87,7 @@ export function FeedLikeButton({
       type="button"
       onClick={toggle}
       aria-disabled={saving || undefined}
-      aria-label={`좋아요 ${likeCount}개`}
+      aria-label={t.likeCount({ count: likeCount })}
       aria-pressed={liked}
       className={cn(
         "cursor-pointer tabular-nums v2-interaction-transition",

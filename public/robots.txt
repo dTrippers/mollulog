@@ -5,5 +5,10 @@ Disallow: /edit/*
 Disallow: /signin
 Disallow: /signout
 Disallow: /register
+Disallow: /en/auth/*
+Disallow: /en/edit/*
+Disallow: /en/signin
+Disallow: /en/signout
+Disallow: /en/register
 
 Sitemap: https://mollulog.net/sitemap.xml

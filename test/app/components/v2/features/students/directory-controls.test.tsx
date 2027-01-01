@@ -21,7 +21,7 @@ import { ResultSummary } from "~/components/v2/features/students/ResultSummary";
 import { SortControl } from "~/components/v2/primitives/SortControl";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { Select } from "~/components/v2/primitives/Select";
-import { defaultStudentDirectoryFilterState, getStudentDirectoryVisibleState, studentDirectoryDisplayOptions, type StudentDirectoryFilterState, type StudentDirectoryPersonalState } from "~/domain/student-directory";
+import { defaultStudentDirectoryFilterState, getStudentDirectoryVisibleState, getStudentDirectoryDisplayOptions, type StudentDirectoryFilterState, type StudentDirectoryPersonalState } from "~/domain/student-directory";
 import type { StudentDirectoryStudent } from "~/models/student-directory";
 import { useStudentDirectoryFilterState } from "~/routes/students._components/use-student-directory-filter-state";
 import { readStudentDirectoryFilterStateFromCookie } from "~/routes/students._components/student-directory-cookie";
@@ -114,7 +114,7 @@ describe("student directory controls", () => {
       expect(icon?.className).toContain("size-4");
       expect(icon?.className).toContain("sm:size-3.5");
     }
-    expect(studentDirectoryDisplayOptions.slice(0, 2)).toEqual([
+    expect(getStudentDirectoryDisplayOptions("ko").slice(0, 2)).toEqual([
       { value: "none", label: "없음" },
       { value: "sortValue", label: "정렬 값" },
     ]);
@@ -205,7 +205,7 @@ describe("student directory controls", () => {
     render(
       <>
         <SortControl sort="release" direction="desc" personalStatus="signed-out" onChange={jest.fn()} onRequestSignIn={jest.fn()} />
-        <Select label="표시할 정보" value="none" options={studentDirectoryDisplayOptions} onChange={jest.fn()} />
+        <Select label="표시할 정보" value="none" options={getStudentDirectoryDisplayOptions("ko")} onChange={jest.fn()} />
       </>,
     );
 
@@ -250,6 +250,7 @@ describe("student directory controls", () => {
         defaultStudentDirectoryFilterState,
         [],
         true,
+        "ko",
       );
       const visibleState = getStudentDirectoryVisibleState(state, "signed-out");
       return (
@@ -274,7 +275,7 @@ describe("student directory controls", () => {
       sort: "release",
       direction: "asc",
     });
-    expect(readStudentDirectoryFilterStateFromCookie(document.cookie, cookieName, []).direction).toBe("asc");
+    expect(readStudentDirectoryFilterStateFromCookie(document.cookie, cookieName, [], "ko").direction).toBe("asc");
   });
 
   it("keeps focus after removing a chip and after resetting filters while preserving view choices", async () => {

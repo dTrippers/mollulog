@@ -1,5 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages as screenNavigationMessages } from "~/messages/layout/screen-navigation";
 import { useScreenNavigationFocus } from "./screen-navigation-focus";
 import type { ScreenTabItem } from "./screen-navigation-item";
 import { ScreenNavigationItemRenderer } from "./screen-navigation-item";
@@ -16,7 +18,8 @@ export type ScreenTabsProps = { items: ScreenTabItem[]; compact?: boolean; stand
 // padding (px-3, or px-2 when compact) on both sides, so it spans the text and icon area.
 type IndicatorState = { visible: boolean; x: number; width: number };
 
-export function ScreenTabs({ items, compact = false, standalone = false, ariaLabel = "화면 탐색" }: ScreenTabsProps) {
+export function ScreenTabs({ items, compact = false, standalone = false, ariaLabel }: ScreenTabsProps) {
+  const { label } = screenNavigationMessages[useSiteLanguage()];
   const scopeFocus = useScreenNavigationFocus();
   const focus = standalone ? null : scopeFocus;
   const listRef = useRef<HTMLDivElement>(null);
@@ -89,7 +92,7 @@ export function ScreenTabs({ items, compact = false, standalone = false, ariaLab
   return (
     <nav
       ref={focus ? (element) => focus.registerNavigation("horizontal", element) : undefined}
-      aria-label={ariaLabel}
+      aria-label={ariaLabel ?? label}
       className="v2-tabs min-w-0"
       data-compact={compact ? "true" : undefined}
       data-standalone={standalone ? "true" : undefined}

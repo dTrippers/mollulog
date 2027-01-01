@@ -2,6 +2,7 @@ import { QuestionMarkCircleIcon } from "@heroicons/react/24/outline";
 import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { annotateKnowledgeDescriptionParts, annotateKnowledgeText } from "~/domain/knowledge-annotation";
 import type { KnowledgeAnnotationSegment, PublicKnowledgeEntry } from "~/models/knowledge-entry";
 
@@ -24,13 +25,14 @@ export function KnowledgeAnnotatedDescription({
   parts: readonly { key: string; text: string; dynamic: boolean; emphasized: boolean }[];
   entries: readonly PublicKnowledgeEntry[];
 }) {
+  const language = useSiteLanguage();
   const annotatedParts = annotateKnowledgeDescriptionParts(parts, entries);
   return (
     <>
       {annotatedParts.map((part) =>
         part.dynamic ? (
           <span key={part.key} className={part.emphasized ? "font-semibold text-v2-fg" : "text-v2-fg"}>
-            {part.segments[0]?.text}
+            {language === "en" ? part.segments[0]?.text.replace(/(\d) (sec|seconds?|times?)\b/g, "$1\u00a0$2") : part.segments[0]?.text}
           </span>
         ) : (
           <span key={part.key}>{renderAnnotatedSegments(part.segments, part.key)}</span>
@@ -138,6 +140,8 @@ function KnowledgeTermTrigger({ termText, entry }: { termText: string; entry: Pu
   const closeTimerRef = useRef<number | null>(null);
   const suppressReturnFocusOpenRef = useRef(false);
   const popoverId = useId();
+  // Term explanations are written in Korean on both sites.
+  const entryLang = useSiteLanguage() === "ko" ? undefined : "ko";
   const [open, setOpen] = useState(false);
 
   useEffect(() => () => {
@@ -204,6 +208,7 @@ function KnowledgeTermTrigger({ termText, entry }: { termText: string; entry: Pu
       <Popover
         open={open}
         label={entry.title}
+        lang={entryLang}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         className="w-[min(18rem,calc(100vw-1.5rem))]"

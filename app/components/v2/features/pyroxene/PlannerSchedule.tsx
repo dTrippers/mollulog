@@ -1,9 +1,12 @@
 import { ChevronDownIcon, ChevronUpIcon, TrashIcon } from "@heroicons/react/16/solid";
 import { type Ref, useId, useState } from "react";
+import { ForeignText } from "~/components/v2/primitives/ForeignText";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PyroxenePickupChance } from "~/domain/pyroxene-planner";
 import type { PlannerIncomeRow, PlannerTimelineRow } from "~/domain/pyroxene-planner-view";
 import type { RecruitmentOwnedSnapshot } from "~/domain/pyroxene-recruitment-goal";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/pyroxene-planner/planner-schedule";
 import { v2FocusRing } from "../../layout/styles";
 import { IconButton } from "../../primitives/IconButton";
 import { Switch } from "../../primitives/Switch";
@@ -58,6 +61,11 @@ function ResourceDeltas({
   );
 }
 
+// English words are too long for the narrow content column, so the name takes the rest of its line and the numbers go
+// below it, in their own columns.
+const ENGLISH_NARROW_LABEL_CLASS_NAME = "@max-md:col-span-4";
+const ENGLISH_NARROW_DELTA_CLASS_NAME = "@max-md:col-start-3";
+
 function IncomeRowView({
   row,
   expanded,
@@ -69,6 +77,10 @@ function IncomeRowView({
   onToggle: () => void;
   handlers: ScheduleIncomeHandlers;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
+  const labelClassName = language === "en" ? ENGLISH_NARROW_LABEL_CLASS_NAME : undefined;
+  const deltaPlacement = language === "en" ? ENGLISH_NARROW_DELTA_CLASS_NAME : undefined;
   const breakdownId = useId();
   const breakdown = row.type === "aggregate" ? (row.breakdown ?? []) : [];
   return (
@@ -78,7 +90,7 @@ function IncomeRowView({
           {row.type === "aggregate" ? <span className="font-normal text-v2-fg-tertiary">~</span> : null}
           {row.date.tz(KST).format("MM/DD")}
         </span>
-        <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5">
+        <span className={cn("flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-0.5", labelClassName)}>
           {breakdown.length > 0 ? (
             <button
               type="button"
@@ -90,7 +102,7 @@ function IncomeRowView({
                 v2FocusRing,
               )}
             >
-              {row.label}
+              <ForeignText>{row.label}</ForeignText>
               {expanded ? (
                 <ChevronUpIcon className="size-3.5" aria-hidden="true" />
               ) : (
@@ -98,21 +110,23 @@ function IncomeRowView({
               )}
             </button>
           ) : (
-            <span className="min-w-0 break-keep whitespace-pre-line text-v2-fg">{row.label}</span>
+            <span className="min-w-0 break-keep whitespace-pre-line text-v2-fg">
+              <ForeignText>{row.label}</ForeignText>
+            </span>
           )}
           {row.collected ? (
             <span className="shrink-0 rounded bg-v2-inset px-1.5 text-xs font-medium text-v2-fg-secondary">
-              보상 받음
+              {t.collected}
             </span>
           ) : null}
         </span>
-        <ResourceDeltas delta={row.delta} muted={row.collected} />
+        <ResourceDeltas delta={row.delta} muted={row.collected} className={deltaPlacement} />
         <span className="text-right text-v2-fg-secondary tabular-nums">{formatAmount(row.balance)}</span>
         <span className="-my-1.5 flex justify-end">
           {row.itemUid ? (
             <IconButton
               icon={TrashIcon}
-              label={`${row.label} 삭제`}
+              label={t.delete({ label: row.label })}
               onClick={() => handlers.onDeleteItem(row.itemUid as string)}
             />
           ) : null}
@@ -130,8 +144,10 @@ function IncomeRowView({
                 )}
               >
                 <span />
-                <span className="min-w-0 pl-3">{item.label}</span>
-                <ResourceDeltas delta={item.delta} subtle className="font-medium" />
+                <span className={cn("min-w-0 pl-3", labelClassName)}>
+                  <ForeignText>{item.label}</ForeignText>
+                </span>
+                <ResourceDeltas delta={item.delta} subtle className={cn("font-medium", deltaPlacement)} />
                 <span />
                 <span />
               </li>
@@ -174,6 +190,8 @@ export type PlannerScheduleProps = {
   recruitedStudentUids: ReadonlySet<string>;
   ownedSnapshot: RecruitmentOwnedSnapshot | undefined;
   canRecordCompletion: boolean;
+  // A 관심 학생 change is still being saved; a completion records the saved 관심 학생, so it waits.
+  favoritesSaving: boolean;
   // The 모집 기록 editor link of each completed event, by event uid.
   recordEditLinks: ReadonlyMap<string, string>;
   eventHandlers: EventCardHandlers;
@@ -193,10 +211,12 @@ export function PlannerSchedule({
   recruitedStudentUids,
   ownedSnapshot,
   canRecordCompletion,
+  favoritesSaving,
   recordEditLinks,
   eventHandlers,
   incomeHandlers,
 }: PlannerScheduleProps) {
+  const t = messages[useSiteLanguage()];
   const [expanded, setExpanded] = useState<ReadonlySet<string>>(new Set());
   const switchId = useId();
   const toggle = (key: string) =>
@@ -211,8 +231,8 @@ export function PlannerSchedule({
     <section aria-labelledby={`${switchId}-title`} className="@container flex flex-col gap-2">
       <div className="flex flex-wrap items-center gap-2">
         <h2 id={`${switchId}-title`} className="mr-auto text-base font-semibold text-v2-fg">
-          일정
-          {pending ? <span className="ml-2 text-xs font-normal text-v2-fg-tertiary">계산 중…</span> : null}
+          {t.schedule}
+          {pending ? <span className="ml-2 text-xs font-normal text-v2-fg-tertiary">{t.calculating}</span> : null}
         </h2>
         <Switch
           id={switchId}
@@ -220,24 +240,22 @@ export function PlannerSchedule({
           layout="inline"
           checked={hideUntargeted}
           onCheckedChange={onHideUntargetedChange}
-          label="관심 학생 없는 이벤트 숨기기"
+          label={t.hideUntargeted}
         />
       </div>
       {selectedEventMissing ? (
         <p role="status" className="rounded-md bg-v2-inset px-3 py-2 text-sm text-v2-fg-secondary">
-          선택한 이벤트를 지금 일정에서 찾을 수 없어요.
+          {t.selectedMissing}
         </p>
       ) : null}
       {!pending && rows.length === 0 ? (
-        <p className="rounded-lg bg-v2-surface px-3 py-6 text-center text-sm text-v2-fg-secondary">
-          표시할 일정이 없어요. 미래시에서 관심 학생을 등록하거나 수급 계획을 추가해주세요.
-        </p>
+        <p className="rounded-lg bg-v2-surface px-3 py-6 text-center text-sm text-v2-fg-secondary">{t.empty}</p>
       ) : null}
       <div className={cn(SCHEDULE_GRID_CLASS_NAME, "hidden px-4 text-xs font-medium text-v2-fg-tertiary @2xl:grid")}>
-        <span>날짜</span>
-        <span>내용</span>
-        <span className="text-right">재화 증감</span>
-        <span className="text-right">남은 재화</span>
+        <span>{t.date}</span>
+        <span>{t.content}</span>
+        <span className="text-right">{t.change}</span>
+        <span className="text-right">{t.remaining}</span>
         <span />
       </div>
       <div className="flex flex-col gap-1.5">
@@ -279,6 +297,7 @@ export function PlannerSchedule({
               recruitedStudentUids={recruitedStudentUids}
               ownedSnapshot={ownedSnapshot}
               canRecordCompletion={canRecordCompletion}
+              favoritesSaving={favoritesSaving}
               recordEditLink={recordEditLinks.get(uid)}
               selected={selected}
               handlers={eventHandlers}

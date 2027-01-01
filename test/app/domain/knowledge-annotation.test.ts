@@ -30,6 +30,16 @@ describe("knowledge annotation", () => {
     expect(originalText(segments)).toBe(source);
   });
 
+  // Japanese has no spaces, so a tail running to the next one would keep a whole clause on one line.
+  it("keeps no Japanese text on the term's line", () => {
+    expect(annotateKnowledgeText("CC状態の敵を攻撃", [crowdControl])[0]).toEqual({
+      kind: "term",
+      text: "CC",
+      noWrapTailLength: 0,
+      entry: crowdControl,
+    });
+  });
+
   it("prefers the longest matching alias and accepts registered spacing variants", () => {
     const segments = annotateKnowledgeText("군중 제어를 설명하고 CC 효과", [crowdControl]);
 

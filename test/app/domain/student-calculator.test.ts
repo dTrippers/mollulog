@@ -43,6 +43,25 @@ const emptyState = {
 };
 
 describe("student calculator", () => {
+  it.each([5, 6])("resolves the EX level against its catalog cap of %i", (maxLevel) => {
+    const skills = [
+      {
+        uid: "skill-ex",
+        skillType: StudentSkillTypeEnum.Ex,
+        name: "EX",
+        iconUrl: null,
+        maxLevel,
+        levels: [],
+        description: null,
+        additionalSkillUids: [],
+        selectableSkills: [],
+      },
+    ];
+    const student = { ...createStudent(), skills };
+    expect(resolveStudentCalculatorState(student, { ...emptyState, skillEx: 5 }).skillEx).toBe(5);
+    expect(resolveStudentCalculatorState(student, { ...emptyState, skillEx: 6 }).skillEx).toBe(maxLevel);
+  });
+
   it("uses the minimum calculable values for missing state", () => {
     expect(resolveStudentCalculatorState({ initialTier: 3 }, emptyState)).toMatchObject({
       level: 1,
@@ -80,6 +99,37 @@ describe("student calculator", () => {
 
     expect(stats.find(({ stat }) => stat === "MAX_HP")?.value).toBe(1_198);
     expect(stats.find(({ stat }) => stat === "DEFENSE_POWER")?.value).toBe(50);
+  });
+
+  describe("with 심층상담 steps", () => {
+    const input = { ...emptyState, level: 90, tier: 3, bond: 2, equip1: 1, abilityHp: 25 };
+    const hp = (modifiers: Parameters<typeof calculateStudentStats>[5]) =>
+      calculateStudentStats(createStudent(), createCatalog(), input, [], false, modifiers).find(
+        ({ stat }) => stat === "MAX_HP",
+      )?.value;
+    const amount = { stat: StudentCatalogStat.MaxHp, kind: StudentCatalogStatModifierKind.Base, value: 100 };
+    const percent = { stat: StudentCatalogStat.MaxHp, kind: StudentCatalogStatModifierKind.Coefficient, value: 500 };
+
+    it("changes nothing without steps", () => {
+      expect(hp([])).toBe(1_198);
+      expect(hp(undefined)).toBe(1_198);
+    });
+
+    it("adds an amount like an equipment's amount", () => {
+      expect(hp([amount])).toBe(1_298);
+    });
+
+    it("applies a percentage to the stat with every amount in, not to the finished number", () => {
+      expect(hp([percent])).toBe(1_198 + 60);
+      // 1,298 with the amount, then 5 % of that: 65. Adding 100 and 5 % of 1,198 to the finished number would be 1,358.
+      expect(hp([amount, percent])).toBe(1_363);
+      expect(hp([percent, amount])).toBe(1_363);
+    });
+
+    it("leaves the other stats as they are", () => {
+      const stats = calculateStudentStats(createStudent(), createCatalog(), input, [], false, [amount, percent]);
+      expect(stats.find(({ stat }) => stat === "DEFENSE_POWER")?.value).toBe(50);
+    });
   });
 
   it("defaults missing equipment levels to the selected tier maximum", () => {

@@ -82,3 +82,25 @@ describe("possible raid scores", () => {
     expect(isPossibleEliminationTotalScore("binah", 230000000)).toBe(false);
   });
 });
+
+describe("raid score tables", () => {
+  // The difficulty score, the boss HP score by battle time limit, and the time score per second left of the hour.
+  it.each([
+    ["normal", 250_000, 229_000, 277_000, 304_700, 120],
+    ["hard", 500_000, 458_000, 554_000, 609_400, 240],
+    ["very_hard", 1_000_000, 916_000, 1_108_000, 1_218_800, 480],
+    ["hardcore", 2_000_000, 1_832_000, 2_216_000, 2_437_600, 960],
+    ["extreme", 4_000_000, 5_392_000, 6_160_000, 6_578_880, 1_440],
+    ["insane", 6_800_000, 12_449_600, 14_216_000, 14_941_016, 1_920],
+    ["torment", 12_200_000, 18_876_000, 19_508_000, 20_302_000, 2_400],
+    ["lunatic", 17_710_000, 25_525_000, 26_315_000, 26_954_000, 2_880],
+  ] as const)("scores a %s clear", (difficulty, base, hp180, hp240, hp270, perSecond) => {
+    for (const [boss, hp] of [
+      ["binah", hp180],
+      ["hod", hp240],
+      ["yesod", hp270],
+    ] as const) {
+      expect(raidClearScoreRange(difficulty, boss)).toEqual({ min: base + hp, max: base + hp + 3_600 * perSecond });
+    }
+  });
+});

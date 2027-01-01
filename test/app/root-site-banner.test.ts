@@ -26,7 +26,9 @@ const banner: SiteBanner = {
 };
 
 jest.mock("~/views/site-banner", () => ({
-  getSiteBanner: jest.fn(async () => banner),
+  getSiteBanner: jest.fn(async (_env: unknown, language: string) =>
+    language === "en" ? { ...banner, uid: "banner-en" } : banner,
+  ),
 }));
 
 const env = { SESSION_SECRET: "test-secret" } as Env;
@@ -35,13 +37,16 @@ const ctx = {
   tracing: { enterSpan: (_name: string, run: (activeSpan: typeof span) => unknown) => run(span) },
 } as unknown as ExecutionContext;
 
-async function loadSiteBanner(cookie?: string) {
-  const data = await loader({
-    request: new Request("https://mollulog.net/news", { headers: cookie ? { Cookie: cookie } : {} }),
+async function loadRoot(cookie?: string, path = "/news") {
+  return loader({
+    request: new Request(`https://mollulog.net${path}`, { headers: cookie ? { Cookie: cookie } : {} }),
     context: { cloudflare: { env, ctx } },
     params: {},
   } as never);
-  return data.siteBanner;
+}
+
+async function loadSiteBanner(cookie?: string, path?: string) {
+  return (await loadRoot(cookie, path)).siteBanner;
 }
 
 describe("root loader site banner", () => {
@@ -59,5 +64,22 @@ describe("root loader site banner", () => {
     const cookie = await serializePreference(env, { dismissedSiteBannerUids: ["banner-0"] });
 
     expect(await loadSiteBanner(cookie)).toEqual(banner);
+  });
+
+  it("loads the banner of the page's language, and dismissing one language keeps the other", async () => {
+    expect((await loadSiteBanner(undefined, "/en/students"))?.uid).toBe("banner-en");
+
+    const cookie = await serializePreference(env, { dismissedSiteBannerUids: ["banner-1"] });
+    expect(await loadSiteBanner(cookie, "/students")).toBeNull();
+    expect((await loadSiteBanner(cookie, "/en/students"))?.uid).toBe("banner-en");
+  });
+});
+
+describe("root loader site language choice", () => {
+  it("tells the page whether the visitor settled the language", async () => {
+    const cookie = await serializePreference(env, { siteLanguageSettled: true });
+
+    expect((await loadRoot()).siteLanguageSettled).toBe(false);
+    expect((await loadRoot(cookie)).siteLanguageSettled).toBe(true);
   });
 });

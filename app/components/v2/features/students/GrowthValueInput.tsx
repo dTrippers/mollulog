@@ -1,7 +1,9 @@
 import { type ReactNode, useEffect, useState } from "react";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import type { NumberInputFlowNavigationInputProps } from "~/components/v2/primitives/use-number-input-flow-navigation";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/growth-value-input";
 
 // One value segment of a field box. It keeps the 1.x planner input's behavior: an empty field is no value, a typed value
 // is clamped to the range at once, and the step buttons stop at the range ends. "− / + / 최대 버튼 표시" adds the step
@@ -11,6 +13,7 @@ export function GrowthValueInput({
   value,
   min,
   max,
+  maxShortcut = max,
   showSteps,
   flowProps,
   onChange,
@@ -23,20 +26,22 @@ export function GrowthValueInput({
   value: number | null;
   min: number;
   max: number;
+  // The MAX label and shortcut may use a lower level than explicit input and step buttons.
+  maxShortcut?: number;
   showSteps: boolean;
   flowProps: NumberInputFlowNavigationInputProps;
   onChange: (value: number | null) => void;
   // A decorative mark right before the number, such as the 인연 heart. The mark and the number center together.
   leading?: ReactNode;
-  // Shown instead of the number while the value is at the maximum and the field is not focused, such as "MAX" for a
-  // skill. A focused field shows the number for editing.
+  // A focused field always shows the number for editing.
   maxText?: string;
   // The id of text that says more about the value, such as a legend for a highlighted value.
   describedBy?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   const [text, setText] = useState(value == null ? "" : String(value));
   const [focused, setFocused] = useState(false);
-  const showsMaxText = maxText != null && !focused && value === max;
+  const showsMaxText = maxText != null && !focused && value === maxShortcut;
   useEffect(() => {
     setText(value == null ? "" : String(value));
   }, [value]);
@@ -102,7 +107,7 @@ export function GrowthValueInput({
     >
       {showSteps ? (
         <StepButton
-          label={`${label} 감소`}
+          label={t.decrease({ label })}
           disabled={value != null && value <= min}
           onClick={() => commit(clamp((value ?? min) - 1))}
         >
@@ -113,14 +118,19 @@ export function GrowthValueInput({
       {showSteps ? (
         <>
           <StepButton
-            label={`${label} 증가`}
+            label={t.increase({ label })}
             disabled={value != null && value >= max}
             onClick={() => commit(clamp((value ?? min) + 1))}
           >
             +
           </StepButton>
-          <StepButton label={`${label} 최대`} disabled={value === max} onClick={() => commit(max)} wide>
-            최대
+          <StepButton
+            label={t.maximize({ label })}
+            disabled={value != null && value >= maxShortcut && value <= max}
+            onClick={() => commit(maxShortcut)}
+            wide
+          >
+            {t.max}
           </StepButton>
         </>
       ) : null}

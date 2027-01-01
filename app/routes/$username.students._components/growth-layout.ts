@@ -1,4 +1,5 @@
 import type { StudentGrowthEditField } from "~/domain/student-growth-edit";
+import { isTranslatedLanguage, type SiteLanguage, type TranslatedLanguage } from "~/lib/site-language";
 
 // One cell of the growth table. A field cell is one stored value; an equipment cell (read-only table) shows one
 // slot's image, tier and level together.
@@ -132,6 +133,82 @@ export const EDIT_TABS: GrowthTab[] = [
     groups: [{ key: "ability", label: "능력 개방", headers: ["체력", "공격력", "치유력"], rows: [abilities] }],
   },
 ];
+
+// The translated names of the groups, columns and tabs, by their Korean label, which stays their key. The columns use the
+// short words of the growth planner.
+const TRANSLATED_GROUP_LABELS: Record<TranslatedLanguage, Record<string, string>> = {
+  en: {
+    "기본 정보": "Basics",
+    스킬: "Skills",
+    장비: "Equipment",
+    "장비 티어": "Equipment Tier",
+    "장비 Lv": "Equipment Lv",
+    애용품: "Unique Item",
+    "능력 개방": "Talent Unlock",
+  },
+  ja: {
+    "기본 정보": "基本情報",
+    스킬: "スキル",
+    장비: "装備",
+    "장비 티어": "装備Tier",
+    "장비 Lv": "装備Lv",
+    애용품: "愛用品",
+    "능력 개방": "能力解放",
+  },
+};
+const TRANSLATED_HEADERS: Record<TranslatedLanguage, Record<string, string>> = {
+  en: {
+    성급: "Star",
+    고유무기: "Wpn",
+    인연: "Bond",
+    기본: "Basic",
+    강화: "Enh.",
+    서브: "Sub",
+    애용품: "Unique Item",
+    체력: "HP",
+    공격력: "ATK",
+    치유력: "Heal",
+  },
+  ja: {
+    성급: "★",
+    고유무기: "固有",
+    인연: "絆",
+    기본: "NS",
+    강화: "PS",
+    서브: "SS",
+    애용품: "愛用品",
+    체력: "HP",
+    공격력: "攻撃力",
+    치유력: "治癒力",
+  },
+};
+// Four tabs share a phone's width.
+const TRANSLATED_TAB_LABELS: Record<TranslatedLanguage, Record<string, string>> = {
+  en: {
+    basic: "Basics",
+    skill: "Skills",
+    equipment: "Equipment",
+    ability: "Talents",
+  },
+  ja: {
+    basic: "基本情報",
+    skill: "スキル",
+    equipment: "装備",
+    ability: "能力解放",
+  },
+};
+
+export function getGrowthGroupLabel(label: string, language: SiteLanguage): string {
+  return isTranslatedLanguage(language) ? (TRANSLATED_GROUP_LABELS[language][label] ?? label) : label;
+}
+
+export function getGrowthHeaderLabel(header: string, language: SiteLanguage): string {
+  return isTranslatedLanguage(language) ? (TRANSLATED_HEADERS[language][header] ?? header) : header;
+}
+
+export function getGrowthTabLabel(tab: GrowthTab, language: SiteLanguage): string {
+  return isTranslatedLanguage(language) ? (TRANSLATED_TAB_LABELS[language][tab.key] ?? tab.label) : tab.label;
+}
 
 export function getGrowthFieldLabel(group: GrowthGroup, columnIndex: number): string {
   return group.headers[columnIndex] ?? "";

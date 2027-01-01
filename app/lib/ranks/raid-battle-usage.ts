@@ -3,8 +3,8 @@ import type { Defense } from "~/graphql/graphql";
 import type { RaidType } from "~/models/content.d";
 import { fetchProtobufBytes, RANK_API_BASE_URL } from "./base";
 
-// Server-only, like overview-student-usage.ts: these decoders need protobufjs synchronously, and they read only the
-// fields the raid index needs, so a battle's full response never has to be built as objects.
+// Server-only: these decoders need protobufjs synchronously, and they read only the fields the raid index needs, so a
+// battle's full response never has to be built as objects.
 
 export type RaidBattleUsage = {
   // Platinum clears by difficulty, as /v1/overview's clear_levels map names them ("lunatic", "torment", ...).

@@ -1,7 +1,9 @@
 import { ChevronRightIcon, LockClosedIcon } from "@heroicons/react/24/outline";
 import { Link } from "react-router";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/guide/guide-stage-section";
 import { GuideDiagram } from "./GuideDiagram";
 import { type GuideCard, type GuideStage, guideStageAnchorId } from "./guide-content";
 
@@ -16,6 +18,7 @@ const cardClassName = cn(
 );
 
 function GuideCardContent({ card, signInShown }: { card: GuideCard; signInShown: boolean }) {
+  const t = messages[useSiteLanguage()];
   return (
     <>
       <GuideDiagram
@@ -34,7 +37,7 @@ function GuideCardContent({ card, signInShown }: { card: GuideCard; signInShown:
           {signInShown ? (
             <span className="inline-flex items-center gap-0.75 text-xs whitespace-nowrap text-v2-fg-tertiary">
               <LockClosedIcon aria-hidden="true" className="size-3" />
-              로그인 필요
+              {t.signInRequired}
             </span>
           ) : null}
         </span>

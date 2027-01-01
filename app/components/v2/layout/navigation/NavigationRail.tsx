@@ -1,11 +1,14 @@
 import { MagnifyingGlassIcon, MegaphoneIcon, StarIcon as StarOutlineIcon } from "@heroicons/react/24/outline";
 import { StarIcon as StarSolidIcon } from "@heroicons/react/24/solid";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { NavigationDot } from "~/domain/navigation-menu-badges";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { cn } from "~/lib/utils";
+import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
+import { messages } from "~/messages/layout/navigation-rail";
 import { v2FocusRing } from "../styles";
-import { NAVIGATION_DOT_LABELS, NavigationDotMark } from "./NavigationDotMark";
+import { NavigationDotMark  } from "./NavigationDotMark";
 import { getNavigationGroupBadgeSummary, type NavigationGroup, type NavigationItem } from "./navigation-menu";
 
 export type NavigationRailGroup = Omit<
@@ -47,6 +50,7 @@ export function NavigationRail({
   notificationControl,
   accountFooter,
 }: NavigationRailProps) {
+  const t = messages[useSiteLanguage()];
   return (
     <div data-navigation-variant="rail" className="flex h-full min-h-0 min-w-0 flex-1 flex-col">
       <div className="flex shrink-0 flex-col items-center gap-2 px-2 pt-3 pb-2">
@@ -56,11 +60,11 @@ export function NavigationRail({
             "flex h-10 w-full items-center justify-center rounded-md hover:opacity-80 v2-interaction-transition",
             v2FocusRing,
           )}
-          aria-label="몰루로그 홈으로 이동"
+          aria-label={t.goHome}
         >
           <img
             src={darkMode ? "/mollulog-rectangle-dark.png" : "/mollulog-rectangle-light.png"}
-            alt="몰루로그"
+            alt={t.logo}
             className="h-7 w-14 object-contain"
           />
         </Link>
@@ -70,7 +74,7 @@ export function NavigationRail({
             "inline-flex size-10 items-center justify-center rounded-md text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
             v2FocusRing,
           )}
-          aria-label="검색 열기"
+          aria-label={t.openSearch}
           aria-expanded={activeFlyoutId === "search"}
           aria-controls={activeFlyoutId === "search" ? "navigation-flyout-search" : undefined}
           onClick={(event) => onOpenSearch(event.currentTarget)}
@@ -85,7 +89,7 @@ export function NavigationRail({
               "inline-flex size-10 items-center justify-center rounded-md text-v2-fg-secondary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
               v2FocusRing,
             )}
-            aria-label="사이트 배너 열기"
+            aria-label={t.openBanner}
             aria-expanded={activeFlyoutId === "site-banner"}
             aria-controls={activeFlyoutId === "site-banner" ? "navigation-flyout-site-banner" : undefined}
             onClick={(event) => onOpenBanner(event.currentTarget)}
@@ -96,17 +100,17 @@ export function NavigationRail({
       </div>
 
       <nav
-        aria-label="주요 메뉴"
+        aria-label={t.mainMenu}
         className="no-scrollbar flex min-h-0 flex-1 flex-col items-center gap-1.5 overflow-y-auto px-1.5 py-2"
       >
-        <RailMenuLink item={homeItem} label="홈" />
+        <RailMenuLink item={homeItem} label={homeItem.name} />
         <RailMenuLink item={guideItem} label={guideItem.railLabel ?? guideItem.name} />
 
         <RailGroupButton
           group={{
             id: "favorites",
-            name: "즐겨찾기",
-            shortName: "즐겨찾기",
+            name: t.favorites,
+            shortName: t.favorites,
             OutlineIcon: StarOutlineIcon,
             SolidIcon: StarSolidIcon,
             items: favoriteItems,
@@ -146,8 +150,9 @@ export function NavigationRail({
 
 // A menu that sits on the rail by itself, outside the groups: 홈 and 가이드.
 function RailMenuLink({ item, label }: { item: NavigationItem; label: string }) {
+  const dotLabels = navigationDotMessages[useSiteLanguage()];
   const Icon = item.isActive ? item.SolidIcon : item.OutlineIcon;
-  const accessibleName = [item.name, item.badgeLabel, item.dot ? NAVIGATION_DOT_LABELS[item.dot] : null]
+  const accessibleName = [item.name, item.badgeLabel, item.dot ? dotLabels[item.dot] : null]
     .filter(Boolean)
     .join(", ");
   return (
@@ -186,8 +191,9 @@ function RailGroupButton({
   expanded: boolean;
   onOpen: (group: NavigationRailGroup, trigger: HTMLButtonElement) => void;
 }) {
+  const dotLabels = navigationDotMessages[useSiteLanguage()];
   const Icon = active ? group.SolidIcon : group.OutlineIcon;
-  const accessibleName = dot ? `${group.name}, ${NAVIGATION_DOT_LABELS[dot]}` : group.name;
+  const accessibleName = dot ? `${group.name}, ${dotLabels[dot]}` : group.name;
 
   return (
     <button

@@ -5,6 +5,7 @@ import type {
   RaidFormationSort,
   RaidFormationVideosData,
 } from "~/domain/raid-formation";
+import { isExtractableRaidType } from "~/domain/timeline-extraction";
 import { cn } from "~/lib/utils";
 import {
   FormationBossBand,
@@ -46,11 +47,22 @@ type CardProps = {
   showNames: boolean;
   /** The page's filters and sort, which the card's next videos follow. */
   videoQuery: URLSearchParams;
+  /** Adds "타임라인 만들기" to each video, which goes to the path this gives. */
+  createTimelinePath?: (youtubeId: string) => string;
 };
 
 // A formation's card. It opens in place: the parties past the second, the guides' list, and the next videos each open
 // at the Sensei's request, and the card grows to hold them.
-function FormationCard({ card, sort, signedIn, studentName, isUnrecruited, showNames, videoQuery }: CardProps) {
+function FormationCard({
+  card,
+  sort,
+  signedIn,
+  studentName,
+  isUnrecruited,
+  showNames,
+  videoQuery,
+  createTimelinePath,
+}: CardProps) {
   const guidesId = useId();
   const [partiesOpen, setPartiesOpen] = useState(false);
   const [guidesOpen, setGuidesOpen] = useState(false);
@@ -135,7 +147,13 @@ function FormationCard({ card, sort, signedIn, studentName, isUnrecruited, showN
           <FormationVideosHeader videoCount={videoCount} newestAt={card.videos[0]?.publishedAt ?? null} sort={sort} />
           <div className="flex flex-col gap-4">
             {videos.map((video) => (
-              <FormationVideoRow key={video.youtubeId} video={video} />
+              <FormationVideoRow
+                key={video.youtubeId}
+                video={video}
+                createTimelinePath={
+                  isExtractableRaidType(video.raidType) ? createTimelinePath?.(video.youtubeId) : undefined
+                }
+              />
             ))}
           </div>
           {nextCursor ? (

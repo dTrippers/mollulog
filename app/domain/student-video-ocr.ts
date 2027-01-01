@@ -1,4 +1,5 @@
 import { OCR_ALLOWED_VIDEO_CONTAINERS, type OcrResultEnvelope, OcrTaskResultRejectedError } from "~/domain/ocr";
+import { KOREAN_EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 
 export const STUDENT_VIDEO_RESULT_SCHEMA_VERSION = "student-detail-video-result.v1";
 
@@ -70,7 +71,7 @@ const fieldRanges: Record<StudentVideoFieldName, readonly [number, number]> = {
   abilityHp: [0, 25],
   abilityAtk: [0, 25],
   abilityHeal: [0, 25],
-  skillEx: [1, 5],
+  skillEx: [1, KOREAN_EX_SKILL_MAX_LEVEL],
   skillNormal: [1, 10],
   skillEnhanced: [1, 10],
   skillSub: [1, 10],

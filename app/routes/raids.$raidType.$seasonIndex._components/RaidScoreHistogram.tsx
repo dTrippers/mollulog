@@ -4,6 +4,7 @@ import { DifficultyDot } from "~/components/v2/features/raids/DifficultyDot";
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { SegmentedControl } from "~/components/v2/primitives/SegmentedControl";
 import { Skeleton } from "~/components/v2/primitives/Skeleton";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { Attack, Defense } from "~/graphql/graphql";
 import {
   type ClearTimeDifficultyBand,
@@ -12,6 +13,7 @@ import {
 } from "~/lib/ranks/clear-time-distribution";
 import type { RangeStats } from "~/lib/ranks/range-stats";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/raid-score-histogram";
 import type { RaidType, Role } from "~/models/content.d";
 import type { RaidChartRecordContextView } from "~/views/raid-records";
 import { RaidChartRecordLine, RaidChartSaveToast, RaidChartServerChoice } from "./RaidChartMyRecord";
@@ -101,7 +103,6 @@ type PendingFocus = { from: Element; targets: (() => HTMLElement | null)[] };
 const reportedDifficultyBandStatsMismatches = new Set<string>();
 // Range stats wait this long after the range settles, so a quick series of changes sends one request.
 const RANGE_STATS_DELAY = 250;
-const HISTOGRAM_TITLE = "점수 · 클리어 시간 분포";
 const HISTOGRAM_TITLE_ID = "raid-clear-time-title";
 const CHART_SKELETON_BARS = [
   { key: "bar-1", heightClassName: "h-1/3" },
@@ -471,11 +472,12 @@ export default function RaidScoreHistogram({
 }
 
 function RaidScoreHistogramSkeleton() {
+  const text = messages[useSiteLanguage()];
   return (
     <div className="flex flex-col gap-v2-block-gap" aria-hidden="true">
       <section className="rounded-lg bg-v2-surface p-v2-block-p">
         <div className="flex flex-wrap items-center justify-between gap-3 max-md:flex-col max-md:items-start max-md:gap-2">
-          <h2 className="text-base font-semibold text-v2-fg">{HISTOGRAM_TITLE}</h2>
+          <h2 className="text-base font-semibold text-v2-fg">{text.title}</h2>
           <Skeleton className="h-7 w-44" />
         </div>
         <Skeleton className="mt-2 h-4 w-48" />
@@ -508,6 +510,7 @@ function HistogramChart({
   onHighlightDifficulty: (difficulty: string | null) => void;
   children: ReactNode;
 }) {
+  const text = messages[useSiteLanguage()];
   const difficultyBandStats = useMemo(
     () =>
       buildDifficultyBandStats({
@@ -523,7 +526,7 @@ function HistogramChart({
       {/* On mobile the difficulty switcher sits under the title, as in the approved prototype. */}
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2 max-md:flex-col max-md:items-start">
         <h2 id={HISTOGRAM_TITLE_ID} tabIndex={-1} className="text-base font-semibold text-v2-fg">
-          {HISTOGRAM_TITLE}
+          {text.title}
         </h2>
         {difficultyBandStats.length > 1 ? (
           <DifficultySwitcher
@@ -558,16 +561,18 @@ function MyScoreInput({
   recordLine: ReactNode;
 }) {
   const coarsePointer = useCoarsePointer();
+  const language = useSiteLanguage();
+  const text = messages[language];
   // P5: outside a zoom the difficulty and time stay and only the line goes; outside the selected difficulty says so.
   let helper: { text: string; position: boolean } | null = null;
   if (marker) {
     if (!marker.band) {
-      helper = { text: "범위 밖의 점수예요", position: false };
+      helper = { text: text.outOfRange, position: false };
     } else if (marker.x === null && !dragView) {
-      helper = { text: "선택한 난이도 밖의 점수예요", position: false };
+      helper = { text: text.outOfDifficulty, position: false };
     } else {
       helper = {
-        text: `${formatDifficulty(marker.band.difficulty)} · ${formatClockMilliseconds(marker.timeSec)}`,
+        text: `${formatDifficulty(marker.band.difficulty, language)} · ${formatClockMilliseconds(marker.timeSec)}`,
         position: true,
       };
     }
@@ -579,14 +584,14 @@ function MyScoreInput({
         <div className="flex flex-wrap items-center gap-1.5">
           {before}
           <label htmlFor="raid-clear-time-my-score" className="text-sm font-medium text-v2-fg-secondary">
-            내 점수
+            {text.myScore}
           </label>
           <input
             id="raid-clear-time-my-score"
             inputMode="numeric"
             autoComplete="off"
             value={value}
-            placeholder="점수 입력"
+            placeholder={text.scorePlaceholder}
             onChange={(event) => onChange(event.target.value)}
             className={cn(
               "min-h-v2-control-min w-36 rounded-md border border-v2-control-border bg-v2-surface px-2.5 text-right text-sm font-medium text-v2-fg tabular-nums placeholder:font-normal placeholder:text-v2-fg-tertiary focus:border-v2-control-border-strong",
@@ -605,10 +610,10 @@ function MyScoreInput({
           </p>
         ) : null}
         <p className="ml-auto text-xs whitespace-nowrap text-v2-fg-tertiary">
-          {coarsePointer ? "막대를 가로로 드래그해 구간 확대" : "막대를 드래그해 구간 확대"}
+          {coarsePointer ? text.touchZoomHint : text.zoomHint}
         </p>
       </div>
-      {helper?.position ? <p className="text-xs text-v2-fg-tertiary">일본 서버 기록 기준 위치예요</p> : null}
+      {helper?.position ? <p className="text-xs text-v2-fg-tertiary">{text.positionBasis}</p> : null}
       {recordLine}
     </div>
   );
@@ -648,6 +653,8 @@ function DifficultySwitcher({
   onSelectBand: (bandKey: string) => void;
   onHighlightDifficulty: (difficulty: string | null) => void;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   // Hovering with a mouse or focusing by keyboard previews a difficulty's bars; 전체 previews nothing. A tap fires
   // pointerover and focus but nothing to undo them, so a touch or a pointer focus would leave the preview on.
   const highlightFrom = (target: EventTarget) => {
@@ -686,11 +693,11 @@ function DifficultySwitcher({
       }}
     >
       <SegmentedControl
-        label="난이도"
+        label={text.difficulty}
         size="sm"
         options={[
-          { value: "all", label: "전체" },
-          ...stats.map((stat) => ({ value: stat.difficulty, label: formatDifficulty(stat.difficulty) })),
+          { value: "all", label: text.all },
+          ...stats.map((stat) => ({ value: stat.difficulty, label: formatDifficulty(stat.difficulty, language) })),
         ]}
         value={bandKey}
         onChange={onSelectBand}
@@ -707,6 +714,7 @@ function DifficultyLegend({
   stats: DifficultyBandStat[];
   visibleDifficulties: Set<string>;
 }) {
+  const language = useSiteLanguage();
   if (stats.length === 0) {
     return null;
   }
@@ -718,7 +726,7 @@ function DifficultyLegend({
           <li key={stat.difficulty} className="inline-flex items-center gap-1.5">
             <DifficultyDot difficulty={stat.difficulty} className={visible ? undefined : "opacity-45"} />
             <span className={visible ? "text-v2-fg-secondary" : "text-v2-fg-tertiary"}>
-              {formatDifficulty(stat.difficulty)}
+              {formatDifficulty(stat.difficulty, language)}
             </span>
             <span className={cn("tabular-nums", visible ? "font-medium text-v2-fg" : "text-v2-fg-tertiary")}>
               {formatRatio(stat.ratio)}

@@ -1,15 +1,15 @@
-import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import type { CacheRefreshTaskName, CacheRefreshTaskResult } from "~/domain/cache-refresh";
 import type { CacheRefreshScope } from "~/lib/cache/refresh-scope";
 import { runInCacheRefreshScope } from "~/lib/cache/refresh-scope.server";
 import { getLogger } from "~/lib/observability.server";
 import { syncEventContentsList } from "~/models/event-content";
-import { getFurnitureCatalogSource } from "~/models/furniture-catalog";
+import { getTranslatedFurnitureCatalogSource, getFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData } from "~/models/growth-resource";
 import { getItemCatalogResources } from "~/models/item-catalog";
-import { getMainStories } from "~/models/main-story";
+import { getTranslatedMainStories, getMainStories } from "~/models/main-story";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
 import { getRecruitTicketSource } from "~/models/recruit-ticket";
+import { warmRecruitmentPagesCache } from "~/models/recruitment-pages.server";
 import { getAllStudentsFavoriteItems } from "~/models/resource";
 import { getCampaignFarmingStages } from "~/models/stage";
 import { getAllStudents, getStudentSkillItemsBatch, syncRawStudents } from "~/models/student";
@@ -19,6 +19,7 @@ import { getEventList, warmActiveUpcomingEventContent } from "~/views/events";
 import { getFutureContents } from "~/views/futures";
 import { refreshIndexContents } from "~/views/home";
 import { getNavigationBarContentsRaw, refreshNavigationNowCardSources } from "~/views/navigation";
+import { TRANSLATED_LANGUAGES } from "~/lib/site-language";
 
 const SAFE_TASK_ERROR = "작업을 완료하지 못했어요. 로그에서 job ID를 확인해주세요.";
 
@@ -38,6 +39,7 @@ async function executeCacheRefreshTask(env: Env, ctx: ExecutionContext, name: Ca
       return;
     case "getMainStories":
       await getMainStories(env, true);
+      for (const language of TRANSLATED_LANGUAGES) await getTranslatedMainStories(env, language, true);
       return;
     case "getAllStudentsFavoriteItems":
       await getAllStudentsFavoriteItems(env, true);
@@ -66,6 +68,7 @@ async function executeCacheRefreshTask(env: Env, ctx: ExecutionContext, name: Ca
       return;
     case "getFurnitureCatalogSource":
       await getFurnitureCatalogSource(env, true);
+      for (const language of TRANSLATED_LANGUAGES) await getTranslatedFurnitureCatalogSource(env, language, true);
       return;
     case "getCampaignFarmingStages":
       await getCampaignFarmingStages(env, true);

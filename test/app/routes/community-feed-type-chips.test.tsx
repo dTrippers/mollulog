@@ -235,4 +235,29 @@ describe("FeedTypeChips on a narrow row", () => {
     fireEvent.click(screen.getByRole("button", { name: "모집 결과" }));
     expect(row.scrollLeft).toBe(200);
   });
+
+  it.each(["/", "/en"])("keeps a first press that is still loading when a second follows, under %s", async (basename) => {
+    let finishLoading = () => {};
+    const loading = new Promise<null>((resolve) => {
+      finishLoading = () => resolve(null);
+    });
+    const router = createMemoryRouter(
+      [
+        {
+          path: "/community",
+          element: <Page />,
+          loader: ({ request }) => (new URL(request.url).search ? loading : null),
+          HydrateFallback: () => null,
+        },
+      ],
+      { basename, initialEntries: [basename === "/" ? "/community" : "/en/community"] },
+    );
+    render(<RouterProvider router={router} />);
+    fireEvent.click(await screen.findByRole("button", { name: "영상 컨텐츠" }));
+    expect(pressed("영상 컨텐츠")).toBe("true");
+    fireEvent.click(screen.getByRole("button", { name: "학생 평가" }));
+    await act(async () => finishLoading());
+
+    expect(url()).toBe("/community?type=student_review&type=youtube_video");
+  });
 });

@@ -8,6 +8,7 @@ jest.mock("~/models/recruited-student", () => ({
 
 import {
   addPostgresRecruitedStudentToResult,
+  completePostgresRecruitmentResultWithStudents,
   removePostgresRecruitedStudentFromResult,
   upsertPostgresRecruitmentResult,
 } from "~/db/postgres/recruitment-results";
@@ -205,5 +206,94 @@ it("does not project when removing a student", async () => {
     removePostgresRecruitedStudentFromResult(env, 10, "group-1", "student-1", { createClient: () => client }),
   ).resolves.toBeTruthy();
 
+  expect(projection).not.toHaveBeenCalled();
+});
+
+function resultRow(recruited: unknown[], exchanged: unknown[]) {
+  const at = new Date("2026-08-01T00:00:00.000Z");
+  return [1, "result-1", 10, "group-1", "content-1", null, recruited, exchanged, null, null, null, null, at, at];
+}
+
+function completionClient(existingRow: unknown[] | null) {
+  const writes: unknown[][] = [];
+  let selects = 0;
+  const query = jest.fn(async (config: { text: string } | string, params?: unknown[]) => {
+    const text = typeof config === "string" ? config : config.text;
+    if (text.includes('insert into "recruitment_results"')) {
+      writes.push(params ?? []);
+      return { rows: [], rowCount: 1 };
+    }
+    if (text.includes('from "recruitment_results"')) {
+      // The first read finds the stored result; the read after the write returns the saved row.
+      selects += 1;
+      const row = selects === 1 ? existingRow : (existingRow ?? resultRow([], []));
+      return row ? { rows: [row], rowCount: 1 } : { rows: [], rowCount: 0 };
+    }
+    return { rows: [], rowCount: 0 };
+  });
+  const client = {
+    connect: jest.fn(async () => undefined),
+    end: jest.fn(async () => undefined),
+    query,
+  } as unknown as Client;
+  // The insert and its conflict update each carry the recruited and exchanged student lists; take the insert's.
+  const savedStudents = () =>
+    writes.map((values) =>
+      values
+        .filter((value) => typeof value === "string" && value.startsWith("["))
+        .slice(0, 2)
+        .map((value) => JSON.parse(value as string)),
+    );
+  return { client, savedStudents };
+}
+
+it("adds completion students to the stored ones without replacing them", async () => {
+  const { client, savedStudents } = completionClient(
+    resultRow(
+      [{ studentUid: "student-1", tier: 5, pickup: true }],
+      [{ studentUid: "exchange-1", tier: 3, pickup: true }],
+    ),
+  );
+  projection.mockClear();
+  projection.mockResolvedValue(undefined);
+
+  await completePostgresRecruitmentResultWithStudents(
+    env,
+    10,
+    {
+      recruitmentGroupUid: "group-1",
+      contentUid: "content-1",
+      recruitedStudents: [
+        { studentUid: "student-1", tier: 3, pickup: true },
+        { studentUid: "student-2", tier: 2, pickup: true },
+        { studentUid: "exchange-1", tier: 3, pickup: true },
+      ],
+    },
+    { createClient: () => client },
+  );
+
+  expect(savedStudents()[0]).toEqual([
+    [
+      { studentUid: "student-1", tier: 5, pickup: true },
+      { studentUid: "student-2", tier: 2, pickup: true },
+    ],
+    [{ studentUid: "exchange-1", tier: 3, pickup: true }],
+  ]);
+  expect(projection).toHaveBeenCalledTimes(1);
+  expect(projection).toHaveBeenCalledWith(expect.anything(), 10, "student-2", 2);
+});
+
+it("saves a completion without students when none are given", async () => {
+  const { client, savedStudents } = completionClient(null);
+  projection.mockClear();
+
+  await completePostgresRecruitmentResultWithStudents(
+    env,
+    10,
+    { recruitmentGroupUid: "group-1", contentUid: "content-1", recruitedStudents: [] },
+    { createClient: () => client },
+  );
+
+  expect(savedStudents()[0]).toEqual([[], []]);
   expect(projection).not.toHaveBeenCalled();
 });

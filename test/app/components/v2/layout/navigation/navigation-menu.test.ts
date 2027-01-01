@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@jest/globals";
+import { describe, expect, it, jest } from "@jest/globals";
 import { NAVIGATION_ICONS } from "~/components/v2/layout/navigation/navigation-icons";
 import {
   arrangeDesktopGroupItems,
@@ -12,6 +12,7 @@ import {
   getNavigationCatalog,
   getNavigationFavoriteItems,
   getNavigationGroupBadgeSummary,
+  getNavigationGroups,
   getSearchableMenuItems,
   isAccountNavigationActive,
   NAVIGATION_GROUPS,
@@ -19,6 +20,9 @@ import {
 } from "~/components/v2/layout/navigation/navigation-menu";
 import { getAvailableNavigationFavorites } from "~/domain/navigation-favorites";
 import { NAVIGATION_MENU_IDS, resolveMenuBadgeOverrides } from "~/domain/navigation-menu-badges";
+
+// Its menu is hidden for now; timeline-extractor-closed.test.ts covers that.
+jest.mock("~/domain/timeline-extractor-entries", () => ({ TIMELINE_EXTRACTOR_ENTRIES_OPEN: true }));
 
 const guestOptions = {
   pathname: "/",
@@ -59,6 +63,7 @@ describe("global navigation catalog", () => {
     expect(namesById).toMatchObject({
       "integrated-planner": "통합 플래너",
       "ai-question": "AI 챗봇",
+      "timeline-extractor": "택틱 타임라인 추출기",
       "ap-planner": "AP 플래너",
       "resource-planner": "재화 플래너",
       "farming-calculator": "파밍 계산기",
@@ -86,7 +91,11 @@ describe("global navigation catalog", () => {
     const catalog = getNavigationCatalog({ ...guestOptions, pathname: "/ai/recruit" });
     const aiItems = catalog.filter(({ group }) => group === "ai");
 
-    expect(aiItems.map(({ menuId }) => menuId)).toEqual(["recruit-recommendation", "ai-question"]);
+    expect(aiItems.map(({ menuId }) => menuId)).toEqual([
+      "recruit-recommendation",
+      "ai-question",
+      "timeline-extractor",
+    ]);
     expect(aiItems[0]).toMatchObject({
       to: "/ai/recruit",
       name: "모집 추천 (β)",
@@ -106,8 +115,8 @@ describe("global navigation catalog", () => {
     expect(getDesktopNavigation(guestOptions).groups.find(({ id }) => id === "ai")?.name).toBe("Arona Intelligence");
   });
 
-  it("shows the chatbot as coming soon to non-admins and opens it only for admins", () => {
-    for (const options of [guestOptions, signedInOptions]) {
+  it("shows the chatbot as coming soon and opens it only for accounts with access", () => {
+    for (const options of [guestOptions, signedInOptions, adminOptions]) {
       const desktopChat = getDesktopNavigation(options)
         .groups.flatMap(({ items }) => items)
         .find(({ to }) => to === "/chat");
@@ -124,19 +133,43 @@ describe("global navigation catalog", () => {
       ).toBe(false);
     }
 
-    const adminChat = getDesktopNavigation(adminOptions)
+    const openChat = getDesktopNavigation({ ...signedInOptions, canUseChat: true })
       .groups.flatMap(({ items }) => items)
       .find(({ to }) => to === "/chat");
-    expect(adminChat).toMatchObject({ name: "AI 챗봇", disabled: false, badgeLabel: undefined });
-    expect(adminChat?.OutlineIcon).not.toBe(
+    expect(openChat).toMatchObject({ name: "AI 챗봇", disabled: false, badgeLabel: undefined });
+    expect(openChat?.OutlineIcon).not.toBe(
       getNavigationCatalog(guestOptions).find(({ menuId }) => menuId === "recruit-recommendation")?.OutlineIcon,
     );
-    expect(getSearchableMenuItems({ currentUsername: "sensei", isAdmin: true })).toContainEqual(
+    expect(getSearchableMenuItems({ currentUsername: "sensei", canUseChat: true })).toContainEqual(
       expect.objectContaining({ id: "ai-question", to: "/chat" }),
     );
     expect(getMobileNavigationItems(guestOptions)).not.toContainEqual(
       expect.objectContaining({ menuId: "ai-question" }),
     );
+  });
+
+  it("offers the timeline extractor as the chatbot is offered, only to accounts with access", () => {
+    const find = (options: Parameters<typeof getDesktopNavigation>[0]) =>
+      getDesktopNavigation(options)
+        .groups.flatMap(({ items }) => items)
+        .find(({ to }) => to === "/timeline-extractor");
+    for (const options of [guestOptions, signedInOptions, adminOptions, { ...signedInOptions, canUseChat: true }]) {
+      expect(find(options)).toMatchObject({ name: "택틱 타임라인 추출기", disabled: true, badgeLabel: "준비중" });
+    }
+    const open = find({ ...signedInOptions, canUseTimelineExtractor: true });
+    expect(open).toMatchObject({ disabled: false, badgeLabel: undefined });
+    expect(
+      getNavigationCatalog({ ...guestOptions, pathname: "/timeline-extractor/abc" }).find(
+        ({ menuId }) => menuId === "timeline-extractor",
+      )?.isActive,
+    ).toBe(true);
+
+    const searchable = (canUseTimelineExtractor: boolean) =>
+      getSearchableMenuItems({ currentUsername: "sensei", canUseTimelineExtractor }).some(
+        ({ to }) => to === "/timeline-extractor",
+      );
+    expect(searchable(false)).toBe(false);
+    expect(searchable(true)).toBe(true);
   });
 
   it("exposes the public API screens in the personal group and marks nested pages active", () => {
@@ -207,14 +240,15 @@ describe("global navigation catalog", () => {
       expect(desktop.guideItem).toMatchObject({
         menuId: "guide",
         to: "/guide",
-        name: "활용 가이드",
-        railLabel: "가이드",
+        name: "가이드",
         isActive: false,
       });
       expect(desktop.groups.flatMap(({ items }) => items).some(({ menuId }) => menuId === "guide")).toBe(false);
     }
     expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide" }).guideItem.isActive).toBe(true);
     expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide/" }).guideItem.isActive).toBe(true);
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide/recruitment" }).guideItem.isActive).toBe(true);
+    expect(getDesktopNavigation({ ...guestOptions, pathname: "/guide/recruitment/" }).guideItem.isActive).toBe(true);
     expect(getDesktopNavigation({ ...guestOptions, pathname: "/guides" }).guideItem.isActive).toBe(false);
     expect(
       getSearchableMenuItems()
@@ -297,7 +331,7 @@ describe("global navigation catalog", () => {
       "/utils/resources/farming",
       "/utils/raidscore",
     ]);
-    expect(itemsByGroup.ai).toEqual(["/ai/recruit", "/chat"]);
+    expect(itemsByGroup.ai).toEqual(["/ai/recruit", "/chat", "/timeline-extractor"]);
     expect(itemsByGroup.community).toEqual(["/timelines", "/community"]);
     expect(itemsByGroup.personal).toEqual(["/developers"]);
     expect(itemsByGroup.news).toEqual(["/news", "/contact"]);
@@ -356,10 +390,10 @@ describe("global navigation catalog", () => {
     ]);
   });
 
-  it("projects the More groups with the chatbot as coming soon to non-admins", () => {
+  it("projects the More groups with the chatbot as coming soon to accounts without access", () => {
     const guestSections = getMoreNavigationSections(guestOptions);
     const signedInSections = getMoreNavigationSections(signedInOptions);
-    const adminSections = getMoreNavigationSections(adminOptions);
+    const chatSections = getMoreNavigationSections({ ...signedInOptions, canUseChat: true });
 
     expect(guestSections.map(({ name }) => name)).toEqual([
       "게임 정보",
@@ -368,7 +402,6 @@ describe("global navigation catalog", () => {
       "커뮤니티",
       "나의 데이터",
       "소식·도움말",
-      "설정",
     ]);
     expect(guestSections.find(({ id }) => id === "game")?.items.map(({ name }) => name)).toEqual([
       "이벤트",
@@ -382,9 +415,10 @@ describe("global navigation catalog", () => {
     expect(guestSections.find(({ id }) => id === "ai")?.items.map(({ to, disabled }) => [to, disabled])).toEqual([
       ["/ai/recruit", undefined],
       ["/chat", true],
+      ["/timeline-extractor", true],
     ]);
-    expect(signedInSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: true });
-    expect(adminSections.find(({ id }) => id === "ai")?.items.at(-1)).toMatchObject({ to: "/chat", disabled: false });
+    expect(signedInSections.find(({ id }) => id === "ai")?.items.at(-2)).toMatchObject({ to: "/chat", disabled: true });
+    expect(chatSections.find(({ id }) => id === "ai")?.items.at(-2)).toMatchObject({ to: "/chat", disabled: false });
     expect(signedInSections.map(({ name }) => name)).toEqual([
       "게임 정보",
       "플래너·계산기",
@@ -392,7 +426,7 @@ describe("global navigation catalog", () => {
       "커뮤니티",
       "나의 데이터",
       "소식·도움말",
-      "설정",
+      "계정",
     ]);
     expect(signedInSections.find(({ id }) => id === "personal")?.items.map(({ name }) => name)).toEqual([
       "프로필",
@@ -476,12 +510,12 @@ describe("global navigation catalog", () => {
   it("respects sign-in requirements in shared search and adds personal routes only for a signed-in user", () => {
     const guestItems = getSearchableMenuItems();
     const signedInItems = getSearchableMenuItems({ currentUsername: "sensei" });
-    const adminItems = getSearchableMenuItems({ currentUsername: "sensei", isAdmin: true });
+    const chatItems = getSearchableMenuItems({ currentUsername: "sensei", canUseChat: true });
 
     expect(guestItems.some(({ requiresSignIn }) => requiresSignIn)).toBe(false);
     expect(guestItems.some(({ to }) => to === "/chat")).toBe(false);
     expect(signedInItems.some(({ to }) => to === "/chat")).toBe(false);
-    expect(adminItems).toContainEqual(expect.objectContaining({ id: "ai-question", to: "/chat" }));
+    expect(chatItems).toContainEqual(expect.objectContaining({ id: "ai-question", to: "/chat" }));
     expect(guestItems).toContainEqual(expect.objectContaining({ id: "recruit-recommendation", to: "/ai/recruit" }));
     expect(guestItems.some(({ to }) => to === "/unauthorized")).toBe(false);
     expect(guestItems).toEqual(expect.arrayContaining([expect.objectContaining({ name: "이벤트", to: "/events" })]));
@@ -723,7 +757,40 @@ describe("desktop menu layout", () => {
     expect(
       getSearchableMenuItems({ currentUsername: "sensei" })
         .map(({ id }) => id)
-        .slice(0, 4),
-    ).toEqual(["home", "guide", "futures", "events"]);
+        .slice(0, 5),
+    ).toEqual(["home", "guide", "/guide/recruitment", "futures", "events"]);
+  });
+});
+
+describe("English navigation", () => {
+  const translatedOptions = { ...adminOptions, canUseChat: true, language: "en" } as const;
+
+  it("keeps every menu with the same address and names all of them in English", () => {
+    const korean = getNavigationCatalog({ ...translatedOptions, language: "ko" });
+    const translation = getNavigationCatalog(translatedOptions);
+
+    expect(translation.map(({ menuId, to, group }) => ({ menuId, to, group }))).toEqual(
+      korean.map(({ menuId, to, group }) => ({ menuId, to, group })),
+    );
+    for (const { name, mobileLabel, railLabel, badgeLabel } of translation) {
+      expect(name).toMatch(/\S/);
+      expect([name, mobileLabel, railLabel, badgeLabel].join()).not.toMatch(/[가-힣]/);
+    }
+    for (const { name, shortName } of getNavigationGroups("en")) {
+      expect(name + shortName).not.toMatch(/[가-힣]/);
+    }
+  });
+
+  it("does not show a badge label an operator wrote in Korean", () => {
+    const menuBadgeOverrides = {
+      students: { menuId: "students", labelMode: "custom", label: "새 학생", redDotMode: "show" },
+    } as const;
+    const label = (language: "ko" | "en") =>
+      getNavigationCatalog({ ...translatedOptions, menuBadgeOverrides, language }).find(
+        ({ menuId }) => menuId === "students",
+      )?.badgeLabel;
+
+    expect(label("ko")).toBe("새 학생");
+    expect(label("en")).toBeUndefined();
   });
 });

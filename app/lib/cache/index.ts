@@ -117,6 +117,12 @@ type InflightCacheRequest = {
   startedAt: number;
   forceRefresh: boolean;
   rejectOnForcedRefresh: boolean;
+  /**
+   * Whether the regeneration itself has finished, set before `promise` settles. A caller whose wait is rejected while
+   * this is still false was not told about a failure: the request that created `promise` ended first, and the Workers
+   * runtime rejects every other request's wait on it.
+   */
+  settled: boolean;
 };
 
 /**
@@ -372,9 +378,10 @@ function enterCacheDecisionSpan<T>(
 /**
  * A regeneration that starts and never settles surfaces as an `evicted` log once
  * it outlives `INFLIGHT_MAX_MS`, so the lifecycle needs no `start` log to detect
- * a hang. Only slow settles and evictions are worth an event.
+ * a hang. Only slow settles and evictions are worth an event, and `orphaned`: one
+ * for each wait that was cut because the request that created the entry ended.
  */
-function logInflightLifecycle(phase: "settled" | "evicted", entry: InflightCacheRequest) {
+function logInflightLifecycle(phase: "settled" | "evicted" | "orphaned", entry: InflightCacheRequest) {
   const elapsedMs = Date.now() - entry.startedAt;
   if (phase === "settled" && elapsedMs < RUNTIME_TIMEOUTS.watchdogWarnMs.default) {
     return;
@@ -401,6 +408,78 @@ function getNamespaceInflightRequests(env: Env): Map<string, InflightCacheReques
   return namespaceInflightRequests;
 }
 
+function dropInflightEntry(inflightMap: Map<string, InflightCacheRequest>, entry: InflightCacheRequest): boolean {
+  return inflightMap.get(entry.dataKey) === entry && inflightMap.delete(entry.dataKey);
+}
+
+/**
+ * The entry registered for `cacheKey`, unless it is older than INFLIGHT_MAX_MS: that one is evicted. Callers check the
+ * age themselves because the cleanup of an entry belongs to the request that created it and never runs once it ended.
+ */
+function getLiveInflightEntry(
+  inflightMap: Map<string, InflightCacheRequest>,
+  cacheKey: string,
+): InflightCacheRequest | undefined {
+  const entry = inflightMap.get(cacheKey);
+  if (entry && Date.now() - entry.startedAt > INFLIGHT_MAX_MS) {
+    dropInflightEntry(inflightMap, entry);
+    logInflightLifecycle("evicted", entry);
+    return undefined;
+  }
+  return entry;
+}
+
+/**
+ * The live entry an ordinary caller can wait on. A forced source refresh that must reject on regeneration failure
+ * cannot be shared with it: the ordinary caller must run its own stale-fallback path instead of inheriting the forced
+ * rejection.
+ */
+function getSharedInflightEntry(
+  inflightMap: Map<string, InflightCacheRequest>,
+  cacheKey: string,
+): InflightCacheRequest | undefined {
+  const entry = getLiveInflightEntry(inflightMap, cacheKey);
+  return entry?.forceRefresh && entry.rejectOnForcedRefresh ? undefined : entry;
+}
+
+type InflightWaitResult<T> = { outcome: "value"; value: T } | { outcome: "timeout" } | { outcome: "orphaned" };
+
+/**
+ * Waits on another caller's regeneration, and throws its error when it failed. The other outcomes say nothing about
+ * the regeneration, so the entry is dropped and the caller has to read for itself.
+ */
+async function waitForInflightEntry<T>(
+  inflightMap: Map<string, InflightCacheRequest>,
+  entry: InflightCacheRequest,
+): Promise<InflightWaitResult<T>> {
+  try {
+    const value = await watchIo(
+      "cache.inflight",
+      withTimeout(entry.promise as Promise<T>, INFLIGHT_WAIT_TIMEOUT_MS, "cache.inflight"),
+      {
+        dataKey: entry.dataKey,
+        inflightAgeMs: Date.now() - entry.startedAt,
+        inflightForceRefresh: entry.forceRefresh,
+      },
+    );
+    return { outcome: "value", value };
+  } catch (error) {
+    if (isTimeoutError(error)) {
+      warnIoFailure("cache.inflight", entry.dataKey, error, INFLIGHT_WAIT_TIMEOUT_MS);
+      dropInflightEntry(inflightMap, entry);
+      return { outcome: "timeout" };
+    }
+
+    if (entry.settled) {
+      throw error;
+    }
+
+    dropInflightEntry(inflightMap, entry);
+    logInflightLifecycle("orphaned", entry);
+    return { outcome: "orphaned" };
+  }
+}
+
 /**
  * Coalesces concurrent regenerations for one cache key onto a single in-flight
  * request inside this isolate, so a cold miss or a maxStale-exceeded burst calls
@@ -416,6 +495,12 @@ function getNamespaceInflightRequests(env: Env): Map<string, InflightCacheReques
  * - the registrant force-drops its own entry after INFLIGHT_MAX_MS even if
  *   `produce()` never settles.
  *
+ * The Workers runtime ties a promise to the request that created it. When that
+ * request ends first (the visitor left, for example), the runtime rejects the
+ * piggybackers although nothing failed. The first of them to notice registers a
+ * new regeneration and the others wait on that one, once. If that wait is cut too,
+ * the caller reads for itself, unshared, so the number of reads stays bounded.
+ *
  * A non-timeout rejection from a compatible shared regeneration is propagated
  * to piggybackers (rather than each retrying) so a true upstream failure does
  * not turn into a retry storm. Forced source entries that must reject are
@@ -430,54 +515,31 @@ async function runWithInflightDedup<T>(
   rejectOnForcedRefresh = false,
 ): Promise<T> {
   // A forceRefresh caller must start its own request instead of piggybacking on
-  // an in-flight one. Non-force callers can piggyback only when the entry's
-  // rejection semantics are compatible with their stale-fallback path.
-  if (!forceRefresh) {
-    const inflightEntry = inflightMap.get(cacheKey);
-    if (inflightEntry) {
-      // A forced source refresh that must reject on regeneration failure cannot
-      // be shared with an ordinary caller: the ordinary caller must run its own
-      // stale-fallback path instead of inheriting the forced rejection.
-      if (inflightEntry.forceRefresh && inflightEntry.rejectOnForcedRefresh) {
-        // Fall through and start an independent request below.
-      } else {
-        const inflightAgeMs = Date.now() - inflightEntry.startedAt;
-        if (inflightAgeMs > INFLIGHT_MAX_MS) {
-          if (inflightMap.get(cacheKey) === inflightEntry) {
-            inflightMap.delete(cacheKey);
-            logInflightLifecycle("evicted", inflightEntry);
-          }
-        } else {
-          try {
-            return await watchIo(
-              "cache.inflight",
-              withTimeout(inflightEntry.promise as Promise<T>, INFLIGHT_WAIT_TIMEOUT_MS, "cache.inflight"),
-              {
-                dataKey: cacheKey,
-                inflightAgeMs,
-                inflightForceRefresh: inflightEntry.forceRefresh,
-              },
-            );
-          } catch (error) {
-            if (!isTimeoutError(error)) {
-              throw error;
-            }
+  // an in-flight one.
+  const inflightEntry = forceRefresh ? undefined : getSharedInflightEntry(inflightMap, cacheKey);
+  if (inflightEntry) {
+    const shared = await waitForInflightEntry<T>(inflightMap, inflightEntry);
+    if (shared.outcome === "value") {
+      return shared.value;
+    }
 
-            warnIoFailure("cache.inflight", cacheKey, error, INFLIGHT_WAIT_TIMEOUT_MS);
-            if (inflightMap.get(cacheKey) === inflightEntry) {
-              inflightMap.delete(cacheKey);
-            }
-          }
-        }
-      }
+    const replacement = shared.outcome === "orphaned" ? getSharedInflightEntry(inflightMap, cacheKey) : undefined;
+    if (replacement) {
+      const retried = await waitForInflightEntry<T>(inflightMap, replacement);
+      return retried.outcome === "value" ? retried.value : produce();
     }
   }
 
+  // No `await` between the lookup above and the registration below: callers that
+  // arrive together must find the entry.
   const inflightState: {
     entry?: InflightCacheRequest;
     evictTimer?: ReturnType<typeof setTimeout>;
   } = {};
   const request = produce().finally(() => {
+    if (inflightState.entry) {
+      inflightState.entry.settled = true;
+    }
     if (inflightState.evictTimer) {
       clearTimeout(inflightState.evictTimer);
     }
@@ -485,9 +547,7 @@ async function runWithInflightDedup<T>(
       return;
     }
 
-    if (inflightMap.get(cacheKey) === inflightState.entry) {
-      inflightMap.delete(cacheKey);
-    }
+    dropInflightEntry(inflightMap, inflightState.entry);
     logInflightLifecycle("settled", inflightState.entry);
   });
   const entry: InflightCacheRequest = {
@@ -496,6 +556,7 @@ async function runWithInflightDedup<T>(
     startedAt: Date.now(),
     forceRefresh,
     rejectOnForcedRefresh,
+    settled: false,
   };
   inflightState.entry = entry;
   // Safety net: if `request` never settles (a hung KV/BAQL/ranks call), drop the
@@ -506,8 +567,7 @@ async function runWithInflightDedup<T>(
       return;
     }
 
-    if (inflightMap.get(cacheKey) === inflightState.entry) {
-      inflightMap.delete(cacheKey);
+    if (dropInflightEntry(inflightMap, inflightState.entry)) {
       logInflightLifecycle("evicted", inflightState.entry);
     }
   }, INFLIGHT_MAX_MS);
@@ -609,7 +669,7 @@ function scheduleBackgroundRefresh<T>(
 ) {
   const inflightMap = getNamespaceInflightRequests(env);
 
-  if (inflightMap.has(cacheKey)) {
+  if (getLiveInflightEntry(inflightMap, cacheKey)) {
     return;
   }
 
@@ -618,8 +678,11 @@ function scheduleBackgroundRefresh<T>(
   // receives the regenerated value (or a rejection) — never the `undefined` that
   // the error-swallowing `guarded` chain resolves to. `guarded` attaches a
   // rejection handler, so storing the raw promise does not leak an unhandled
-  // rejection even when nobody piggybacks.
-  const request = refreshCacheValue(env, cacheKey, fn, expirationTtl);
+  // rejection even when nobody piggybacks. `settled` is set on the raw promise, not
+  // on `guarded`, so that it is true before a piggybacking caller sees a rejection.
+  const request = refreshCacheValue(env, cacheKey, fn, expirationTtl).finally(() => {
+    entry.settled = true;
+  });
   const guarded = request
     .catch((error) => {
       console.error(
@@ -634,9 +697,7 @@ function scheduleBackgroundRefresh<T>(
       );
     })
     .finally(() => {
-      if (inflightMap.get(cacheKey) === entry) {
-        inflightMap.delete(cacheKey);
-      }
+      dropInflightEntry(inflightMap, entry);
       logInflightLifecycle("settled", entry);
     });
 
@@ -646,6 +707,7 @@ function scheduleBackgroundRefresh<T>(
     startedAt: Date.now(),
     forceRefresh: true,
     rejectOnForcedRefresh: false,
+    settled: false,
   };
   inflightMap.set(cacheKey, entry);
   if (options.ctx) {
@@ -678,8 +740,10 @@ export async function fetchLazySourceCached<T>(
   fn: () => Promise<T>,
   freshTtl: number | ((data: T) => number),
   forceRefresh = false,
+  options: Pick<FetchCachedOptions<T>, "rejectOnForcedRefresh"> = {},
 ): Promise<T> {
   return fetchCached(env, dataKey, fn, freshTtl, forceRefresh, {
+    ...options,
     expirationTtl: SOURCE_CACHE_EXPIRATION_TTL,
     maxStaleTtl: SOURCE_CACHE_MAX_STALE_TTL,
     mode: "source",

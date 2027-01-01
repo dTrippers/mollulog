@@ -1,7 +1,8 @@
 import type { TimelineContent } from "~/domain/timeline-content";
 import type { Defense, Terrain } from "~/graphql/graphql";
 import { compareInstantAsc, isInstantAfter, type UtcIsoString } from "~/lib/date-time";
-import { campaignCategoryLocale, drillTypeLocale } from "~/locales/ko";
+import type { SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
 
 export type HomeCampaign = {
   uid: string;
@@ -20,21 +21,25 @@ export type HomeCampaignSummary = {
 
 export type HomeCampaignSelection = { status: "success"; campaigns: HomeCampaignSummary[] } | { status: "error" };
 
-export function selectHomeCampaigns(campaigns: HomeCampaign[], now: UtcIsoString): HomeCampaignSelection {
+export function selectHomeCampaigns(
+  campaigns: HomeCampaign[],
+  now: UtcIsoString,
+  language: SiteLanguage = "ko",
+): HomeCampaignSelection {
   const ongoingCampaigns = campaigns
     .filter(({ startAt, endAt }) => !isInstantAfter(startAt, now) && isInstantAfter(endAt, now))
     .sort((a, b) => compareInstantAsc(a.endAt, b.endAt));
 
   const campaignSummaries: HomeCampaignSummary[] = [];
   for (const campaign of ongoingCampaigns) {
-    const categories = campaign.category.map((category) => campaignCategoryLocale[category]);
+    const categories = campaign.category.map((category) => gameTerms[language].campaignCategory[category]);
     if (categories.length === 0 || categories.some((category) => !category)) {
       return { status: "error" };
     }
 
     campaignSummaries.push({
       uid: campaign.uid,
-      categoryLabel: categories.join(" · "),
+      categoryLabel: categories.join(language === "en" ? " / " : language === "ja" ? "・" : " · "),
       multiplier: campaign.multiplier,
       endAt: campaign.endAt,
     });
@@ -165,6 +170,7 @@ export type HomeJointFiringDrillSelection =
 export function selectHomeJointFiringDrill(
   drills: HomeJointFiringDrill[],
   now: UtcIsoString,
+  language: SiteLanguage = "ko",
 ): HomeJointFiringDrillSelection {
   const glSchedules = drills.flatMap((drill) =>
     drill.schedules.map((schedule) => ({ ...schedule, drill: drill.unlinked ? null : drill })),
@@ -172,7 +178,7 @@ export function selectHomeJointFiringDrill(
   const fields = (schedule: (typeof glSchedules)[number]): HomeJointFiringDrillFields | null => {
     if (schedule.drill === null) return null;
     const { season, drillType, terrain, defenseType } = schedule.drill;
-    const drillTypeLabel = drillTypeLocale[drillType];
+    const drillTypeLabel = gameTerms[language].drillType[drillType];
     if (!drillTypeLabel || (schedule.row === null && season === null)) return null;
     return { season, forecastRow: schedule.row, drillTypeLabel, terrain, defenseType };
   };
@@ -209,19 +215,40 @@ export function selectHomeJointFiringDrill(
   return { kind: "upcoming", ...selected, startAt: schedule.startAt };
 }
 
+/** A drill's season; a forecast's is read from the start of its Korean title ("55차: …") when BAQL has none yet. */
+function drillSeason(selection: Extract<HomeJointFiringDrillSelection, { kind: "ongoing" | "upcoming" }>): number {
+  return selection.season ?? Number(/^(\d+)차/.exec(selection.forecastRow?.nameI18n.ko ?? "")?.[1] ?? Number.NaN);
+}
+
 /**
  * The name the home tile gives a selected drill (decision 1.1.62): a forecast drill by its MolluLog row's Korean title
  * as stored (`name_i18n.ko`, such as "55차: 사격시험"), whether or not BAQL has its season; an announced drill by BAQL's
  * season and type ("55차 사격시험"). Null when there is no name to show: a forecast row without a Korean title, or an
  * announced drill without a season (which the selection already reports as an error).
+ *
+ * The English site takes the row's English title when an operator wrote one. Without it, it names the drill by season and
+ * type. The Japanese site always names it so.
  */
 export function homeJointFiringDrillName(
   selection: Extract<HomeJointFiringDrillSelection, { kind: "ongoing" | "upcoming" }>,
+  language: SiteLanguage = "ko",
 ): string | null {
+  if (language === "en") {
+    const written = selection.forecastRow?.nameI18n.en?.trim();
+    if (written) return written;
+    const season = drillSeason(selection);
+    const type = `${selection.drillTypeLabel} Drill`;
+    return Number.isNaN(season) ? type : `#${season}: ${type}`;
+  }
+  if (language === "ja") {
+    const season = drillSeason(selection);
+    const type = `${selection.drillTypeLabel}演習`;
+    return Number.isNaN(season) ? type : `第${season}回 ${type}`;
+  }
   if (selection.forecastRow !== null) return selection.forecastRow.nameI18n.ko || null;
   return selection.season === null ? null : `${selection.season}차 ${selection.drillTypeLabel}시험`;
 }
 
-export function selectHomeMainStory(content: TimelineContent | null, now: UtcIsoString) {
+export function selectHomeMainStory<Story extends TimelineContent>(content: Story | null, now: UtcIsoString) {
   return content && !isInstantAfter(content.startAt, now) ? content : null;
 }

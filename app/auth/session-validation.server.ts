@@ -4,6 +4,8 @@ import {
   sessionValidationSessionKey,
   sessionValidationStorage,
 } from "~/auth/authenticator.server";
+import { localizedPath, parseSiteAddress } from "~/lib/site-language";
+import { messages } from "~/messages/account/session-expired";
 import { type AccountSessionState, getAccountSessionState } from "~/models/account-security";
 
 export const SESSION_VALIDATION_LEASE_MS = 15 * 60 * 1000;
@@ -48,8 +50,9 @@ function isLeaseFresh(lease: SessionLease | null, userId: number, now: number): 
   return now >= lease.validatedAt && now - lease.validatedAt < SESSION_VALIDATION_LEASE_MS;
 }
 
-function sessionValidationFailureResponse(): Response {
-  return new Response("일시적으로 로그인 상태를 확인할 수 없어요. 잠시 후 다시 시도해주세요.", {
+function sessionValidationFailureResponse(request: Request): Response {
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
+  return new Response(messages[language].unavailable, {
     status: 503,
     headers: {
       "Cache-Control": "no-store",
@@ -70,12 +73,13 @@ async function expiredSessionResponse(
   headers.append("Set-Cookie", await sessionValidationStorage(env).destroySession(leaseSession));
 
   if (new URL(request.url).pathname.endsWith(".data")) {
+    // The router adds the language prefix to the redirect of a data request.
     headers.set("X-Remix-Redirect", "/unauthorized");
     headers.set("X-Remix-Status", "302");
     return new Response(null, { status: 204, headers });
   }
 
-  headers.set("Location", "/unauthorized");
+  headers.set("Location", localizedPath("/unauthorized", parseSiteAddress(new URL(request.url).pathname).language));
   return new Response(null, { status: 302, headers });
 }
 
@@ -110,7 +114,7 @@ export async function validateSessionRequest(
       sessionValidationStorage(env).getSession(cookie),
     ]);
   } catch {
-    return { kind: "response", response: sessionValidationFailureResponse() };
+    return { kind: "response", response: sessionValidationFailureResponse(request) };
   }
 
   const user = session.get(authenticatorSessionKey) as { id?: unknown } | undefined;
@@ -120,7 +124,7 @@ export async function validateSessionRequest(
     try {
       return { kind: "anonymous", refreshCookie: await sessionValidationStorage(env).destroySession(leaseSession) };
     } catch {
-      return { kind: "response", response: sessionValidationFailureResponse() };
+      return { kind: "response", response: sessionValidationFailureResponse(request) };
     }
   }
   const userId = user.id as number;
@@ -133,14 +137,14 @@ export async function validateSessionRequest(
   try {
     state = await getInFlightValidation(key, () => getAccountSessionState(env, userId, { ctx }));
   } catch {
-    return { kind: "response", response: sessionValidationFailureResponse() };
+    return { kind: "response", response: sessionValidationFailureResponse(request) };
   }
 
   if (!state?.active) {
     try {
       return { kind: "response", response: await expiredSessionResponse(env, request, session, leaseSession) };
     } catch {
-      return { kind: "response", response: sessionValidationFailureResponse() };
+      return { kind: "response", response: sessionValidationFailureResponse(request) };
     }
   }
 
@@ -151,7 +155,7 @@ export async function validateSessionRequest(
     } satisfies SessionLease);
     return { kind: "validated", refreshCookie: await sessionValidationStorage(env).commitSession(leaseSession) };
   } catch {
-    return { kind: "response", response: sessionValidationFailureResponse() };
+    return { kind: "response", response: sessionValidationFailureResponse(request) };
   }
 }
 

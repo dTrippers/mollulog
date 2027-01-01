@@ -1,0 +1,47 @@
+// Written by scripts/build-messages.mjs from "relationshipGiftScreen" in messages/*/relationship.json. Do not edit.
+import { defineMessages } from "~/lib/messages";
+
+export const messages = defineMessages({
+  ko: {
+    resourcePlannerShort: "재화 플래너",
+    giftList: "선물 목록",
+    giftShort: "선물",
+    saveFailed: "저장하지 못했어요",
+    anotherGift: "다른 선물",
+    intro: "선물을 선호하는 학생을 확인하고 필요한 개수를 계산할 수 있어요",
+    chooseGift: "선물을 선택해 주세요",
+    chooseGiftDescription: "선호 학생과 입력 수량을 여기에서 확인할 수 있어요.",
+    loadingGifts: "선물 목록 불러오는 중",
+    loadingGiftData: "선물 정보 불러오는 중",
+    failed: "선물 정보를 불러오지 못했어요.",
+    retry: "다시 시도",
+  },
+  en: {
+    resourcePlannerShort: "Resources",
+    giftList: "Gifts",
+    giftShort: "Gifts",
+    saveFailed: "Couldn't save.",
+    anotherGift: "Change gift",
+    intro: "See which students like a gift and work out how many you need.",
+    chooseGift: "Choose a gift",
+    chooseGiftDescription: "The students who like it and the planned amounts show here.",
+    loadingGifts: "Loading gifts",
+    loadingGiftData: "Loading gift data",
+    failed: "Couldn't load gift data.",
+    retry: "Try again",
+  },
+  ja: {
+    resourcePlannerShort: "素材プランナー",
+    giftList: "贈り物一覧",
+    giftShort: "贈り物",
+    saveFailed: "保存できませんでした",
+    anotherGift: "別の贈り物",
+    intro: "贈り物を好む生徒を確認して、必要な数を計算できます",
+    chooseGift: "贈り物を選んでください",
+    chooseGiftDescription: "好む生徒と入力した数をここで確認できます。",
+    loadingGifts: "贈り物一覧を読み込み中",
+    loadingGiftData: "贈り物の情報を読み込み中",
+    failed: "贈り物の情報を読み込めませんでした。",
+    retry: "もう一度試す",
+  },
+});

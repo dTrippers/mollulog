@@ -1,17 +1,24 @@
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/account/discord-signin-feedback";
+
 export type DiscordSignInFeedback = {
   tone: "error";
   text: string;
 };
 
 /** Maps only known, safe callback codes to user-facing sign-in feedback. */
-export function getDiscordSignInFeedback(params: URLSearchParams): DiscordSignInFeedback | null {
+export function getDiscordSignInFeedback(
+  params: URLSearchParams,
+  language: SiteLanguage = "ko",
+): DiscordSignInFeedback | null {
+  const t = messages[language];
   switch (params.get("auth_error")) {
     case "identity_in_use":
-      return { tone: "error", text: "이미 연결된 Discord 계정이에요. 다른 계정으로 다시 시도해주세요." };
+      return { tone: "error", text: t.identityInUse };
     case "cancelled":
-      return { tone: "error", text: "Discord 로그인을 취소했어요. 다시 시도해주세요." };
+      return { tone: "error", text: t.cancelled };
     case "failed":
-      return { tone: "error", text: "Discord 로그인에 실패했어요. 다시 시도해주세요." };
+      return { tone: "error", text: t.failed };
     default:
       return null;
   }

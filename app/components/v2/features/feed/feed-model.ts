@@ -1,22 +1,15 @@
 import { formatInstant, parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as feedMessages } from "~/messages/feed/feed";
 import type { CommunityPostType, NestedCommunityComment } from "~/models/community";
 import { formatRelativePast } from "../comments/CommentThread";
 
-export function getFeedPostTypeLabel(postType: CommunityPostType): string {
-  switch (postType) {
-    case "student_review":
-      return "학생 평가";
-    case "event_opinion":
-      return "이벤트 의견";
-    case "youtube_video":
-      return "영상";
-    case "recruitment_result":
-      return "모집 결과";
-    case "walkthrough_timeline":
-      return "공략/타임라인";
-    default:
-      return "공략";
-  }
+export function getFeedPostTypeLabel(
+  postType: CommunityPostType,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): string {
+  const { postTypes } = feedMessages[language];
+  return postType in postTypes ? postTypes[postType as keyof typeof postTypes] : postTypes.guide;
 }
 
 // The date of a post and whether it was edited after it was published. A post by a curated source is never "edited".
@@ -43,12 +36,17 @@ export function getPickupAvatarSummary<T>(students: T[]): { visible: T[]; remain
 // The community feed shows a post's age as "9시간 전" for a week, then its date in the display time zone.
 export const FEED_RELATIVE_TIME_DAYS = 7;
 
-export function formatFeedPostTime(displayAt: string, now: UtcIsoString, timeZone: string): string {
+export function formatFeedPostTime(
+  displayAt: string,
+  now: UtcIsoString,
+  timeZone: string,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): string {
   const ageMinutes = (parseUtcTimestamp(now).valueOf() - parseUtcTimestamp(displayAt).valueOf()) / 60000;
   if (ageMinutes >= FEED_RELATIVE_TIME_DAYS * 24 * 60) {
     return formatInstant(displayAt, { timeZone });
   }
-  return formatRelativePast(displayAt, now);
+  return formatRelativePast(displayAt, now, language);
 }
 
 // Like `getFeedPostTimestamp`, with the age of the post as the text.
@@ -56,8 +54,9 @@ export function getFeedPostRelativeTimestamp(
   post: { origin: "user" | "curated"; displayAt: string; updatedAt: string },
   now: UtcIsoString,
   timeZone: string,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
 ) {
-  return { ...getFeedPostTimestamp(post, timeZone), text: formatFeedPostTime(post.displayAt, now, timeZone) };
+  return { ...getFeedPostTimestamp(post, timeZone), text: formatFeedPostTime(post.displayAt, now, timeZone, language) };
 }
 
 // The community feed lists pickup students as linked avatars. Up to seven show in full; from eight, five and the rest as

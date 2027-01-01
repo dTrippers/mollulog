@@ -1,0 +1,302 @@
+{
+  "navigationMenu": {
+    "badges": {
+      "ongoing": "開催中",
+      "comingSoon": "準備中"
+    },
+    "groups": {
+      "game": {
+        "name": "ゲーム情報",
+        "shortName": "ゲーム情報"
+      },
+      "planner": {
+        "name": "プランナー・計算機",
+        "shortName": "プランナー"
+      },
+      "ai": {
+        "name": "Arona Intelligence",
+        "shortName": "Arona"
+      },
+      "community": {
+        "name": "コミュニティ",
+        "shortName": "コミュニティ"
+      },
+      "personal": {
+        "name": "マイデータ",
+        "shortName": "マイデータ"
+      },
+      "news": {
+        "name": "お知らせ・ヘルプ",
+        "shortName": "お知らせ・ヘルプ"
+      },
+      "settings": {
+        "name": "アカウント",
+        "shortName": "アカウント"
+      }
+    },
+    "menus": {
+      "home": {
+        "name": "ホーム"
+      },
+      "guide": {
+        "name": "ガイド"
+      },
+      "recruitmentGuide": {
+        "name": "募集ガイド"
+      },
+      "recruitRecommendation": {
+        "name": "募集アドバイス (β)",
+        "mobileName": "募集アドバイス (β)"
+      },
+      "aiQuestion": {
+        "name": "AIチャット"
+      },
+      "timelineExtractor": {
+        "name": "タイムライン抽出"
+      },
+      "communityFeed": {
+        "name": "フィード",
+        "mobileName": "フィード"
+      },
+      "futures": {
+        "name": "開催予定",
+        "mobileName": "開催予定"
+      },
+      "events": {
+        "name": "イベント",
+        "mobileName": "イベント"
+      },
+      "raids": {
+        "name": "総力戦・大決戦",
+        "mobileName": "総力戦"
+      },
+      "students": {
+        "name": "生徒一覧",
+        "mobileName": "生徒一覧"
+      },
+      "mainStory": {
+        "name": "ストーリー",
+        "mobileName": "ストーリー"
+      },
+      "furnitureCatalog": {
+        "name": "家具図鑑",
+        "mobileName": "家具図鑑"
+      },
+      "products": {
+        "name": "パッケージ"
+      },
+      "coupons": {
+        "name": "シリアルコード"
+      },
+      "integratedPlanner": {
+        "name": "統合プランナー",
+        "mobileName": "統合プランナー"
+      },
+      "pyroxenePlanner": {
+        "name": "青輝石プランナー",
+        "mobileName": "青輝石プランナー"
+      },
+      "apPlanner": {
+        "name": "APプランナー"
+      },
+      "studentGrowthPlanner": {
+        "name": "生徒育成プランナー",
+        "mobileName": "育成プランナー"
+      },
+      "resourcePlanner": {
+        "name": "素材プランナー",
+        "mobileName": "素材プランナー"
+      },
+      "farmingCalculator": {
+        "name": "周回計算機",
+        "mobileName": "周回計算機"
+      },
+      "eventShopCalculator": {
+        "name": "イベントショップ計算機",
+        "mobileName": "ショップ計算機"
+      },
+      "relationshipCalculator": {
+        "name": "絆ランク計算機",
+        "mobileName": "絆計算機"
+      },
+      "raidScoreCalculator": {
+        "name": "スコア計算機",
+        "mobileName": "スコア計算機"
+      },
+      "profile": {
+        "name": "プロフィール"
+      },
+      "myStudents": {
+        "name": "所持生徒"
+      },
+      "pickupHistory": {
+        "name": "募集履歴"
+      },
+      "raidRecords": {
+        "name": "総力戦・大決戦の記録"
+      },
+      "screenScanner": {
+        "name": "画面スキャン・データ連携"
+      },
+      "mollulogApi": {
+        "name": "開発者センター"
+      },
+      "communityTimelines": {
+        "name": "攻略・編成動画",
+        "mobileName": "攻略"
+      },
+      "news": {
+        "name": "アップデート情報"
+      },
+      "contact": {
+        "name": "ご意見・お問い合わせ"
+      },
+      "viewProfile": {
+        "name": "プロフィールを見る"
+      },
+      "editProfile": {
+        "name": "プロフィール編集"
+      },
+      "notifications": {
+        "name": "通知設定"
+      },
+      "signOut": {
+        "name": "ログアウト"
+      },
+      "more": {
+        "name": "その他"
+      }
+    }
+  },
+  "errorPage": {
+    "unknownError": "不明なエラーが発生しました",
+    "home": "トップページへ",
+    "reload": "再読み込み"
+  },
+  "footer": {
+    "logo": {
+      "bold": "Mollu",
+      "rest": "Log"
+    },
+    "rights": "ゲーム『ブルーアーカイブ』のアセットおよびコンテンツの権利は、ネクソン、NEXON Games、Yostarに帰属します。",
+    "unofficial": "MolluLogは『ブルーアーカイブ』の非公式ファンサイトであり、コンテンツを商業目的で利用していません。",
+    "terms": "利用規約",
+    "privacy": "プライバシーポリシー"
+  },
+  "page": {
+    "screens": "画面の切り替え"
+  },
+  "serverErrorPage": {
+    "home": "トップページへ",
+    "reload": "再読み込み",
+    "contact": {
+      "before": "",
+      "link": "お問い合わせメール",
+      "after": "で状況をお知らせいただくと、迅速に対応できます。"
+    }
+  },
+  "asideLinks": {
+    "newWindow": "新しいウィンドウで開く",
+    "unavailable": "{title}は利用できません"
+  },
+  "mobileActionBar": {
+    "newWindow": "（新しいウィンドウ）"
+  },
+  "pageAside": {
+    "label": "補助ツール"
+  },
+  "screenNavigationItem": {
+    "unavailable": "{title}は利用できません"
+  },
+  "screenNavigation": {
+    "label": "画面の切り替え"
+  },
+  "guide": {
+    "description": "ゲームのシステムを理解して、必要なMolluLogの機能をすぐに使ってみましょう"
+  },
+  "navigationAccountPopover": {
+    "signIn": "ログイン",
+    "account": "アカウント",
+    "accountOf": "アカウント：{username}",
+    "accountMenu": "アカウントメニュー"
+  },
+  "mobilePageShareButton": {
+    "share": "共有する",
+    "copyResult": {
+      "copied": "リンクをコピーしました",
+      "copy_failed": "リンクをコピーできませんでした"
+    }
+  },
+  "navigationDot": {
+    "attention": "新着あり",
+    "account": "確認が必要な情報あり"
+  },
+  "navigationMenuRow": {
+    "addFavorite": "お気に入りに追加",
+    "removeFavorite": "お気に入りから削除",
+    "addMenuFavorite": "{menu}をお気に入りに追加",
+    "removeMenuFavorite": "{menu}をお気に入りから削除"
+  },
+  "navigationNowCard": {
+    "failed": "日程を読み込めませんでした",
+    "event": "イベント",
+    "raid": "総力戦・大決戦"
+  },
+  "navigationRail": {
+    "goHome": "MolluLogのホームへ移動",
+    "logo": "MolluLog",
+    "openSearch": "検索を開く",
+    "openBanner": "サイトバナーを開く",
+    "mainMenu": "メインメニュー",
+    "favorites": "お気に入り"
+  },
+  "navigationSettingsPopover": {
+    "settings": "設定",
+    "darkMode": "ダークモード",
+    "haloMode": "ヘイローモード",
+    "haloDescription": "生徒・イベントのサムネイルを隠します",
+    "language": "言語"
+  },
+  "notificationHistoryPopover": {
+    "title": "通知",
+    "settings": "通知設定",
+    "loadFailed": "通知を読み込めませんでした",
+    "readFailed": "既読にできませんでした",
+    "openLabel": "通知（未読{unreadCount}件）を開く",
+    "closeLabel": "通知（未読{unreadCount}件）を閉じる",
+    "retry": "もう一度試す",
+    "empty": "通知はありません",
+    "list": "最近の通知",
+    "loadedCount": "最近の通知を{count}件読み込みました",
+    "loading": "通知を読み込み中",
+    "unread": "未読"
+  },
+  "siteBanner": {
+    "close": "バナーを閉じる"
+  },
+  "navigationBar": {
+    "favoritesEmpty": "☆を押してお気に入りに追加",
+    "favorites": "お気に入り",
+    "search": "検索",
+    "siteSearch": "サイト内検索",
+    "openSearch": "検索を開く",
+    "closeSearch": "検索を閉じる",
+    "searchFailed": "検索できませんでした",
+    "searchEmpty": "結果がありません",
+    "searching": "検索中",
+    "nameUnavailable": "名前不明",
+    "siteBanner": "サイトバナー",
+    "toggleMenu": "メニューの開閉",
+    "expandMenu": "メニューを開く",
+    "collapseMenu": "メニューを折りたたむ",
+    "goHome": "MolluLogのホームへ移動",
+    "logo": "MolluLogのロゴ",
+    "desktopMenu": "デスクトップのメインメニュー",
+    "mainMenu": "メインメニュー",
+    "tabTip": {
+      "message": "下部タブはよく使うメニューに変更できます",
+      "action": "変更",
+      "close": "タブ設定の案内を閉じる"
+    }
+  }
+}

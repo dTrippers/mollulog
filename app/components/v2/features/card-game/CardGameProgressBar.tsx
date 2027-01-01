@@ -1,8 +1,9 @@
 import { useId } from "react";
-import { type CardGameFloor, cardGameTotalProgress } from "~/domain/event-shop/card-game";
-import { cardGameLocale } from "~/locales/ko";
-import { cn } from "~/lib/utils";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { type CardGameFloor, cardGameTotalProgress } from "~/domain/event-shop/card-game";
+import { cn } from "~/lib/utils";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 
 export type CardGameProgressBarProps = {
   floors: readonly CardGameFloor[];
@@ -34,6 +35,7 @@ export function CardGameProgressBar({
   onProgressChange,
   onCellPress,
 }: CardGameProgressBarProps) {
+  const t = cardGameMessages[useSiteLanguage()].plan.progress;
   const total = cardGameTotalProgress(floors);
   const editable = onProgressChange != null;
   const labelId = useId();
@@ -50,7 +52,7 @@ export function CardGameProgressBar({
             <span
               key={n}
               aria-hidden="true"
-              title={editable ? cardGameLocale.plan.progress.stage(floor, index + 1) : undefined}
+              title={editable ? t.stage(floor, index + 1) : undefined}
               onClick={onCellPress ? () => onCellPress(n) : undefined}
               className={cn(
                 "min-w-0 flex-1 rounded-[2px]",

@@ -63,7 +63,7 @@ function expectDataResult<T>(result: unknown): DataResult<T> {
 function requestWithForm(values: Record<string, string> = {}) {
   const formData = new FormData();
   for (const [key, value] of Object.entries(values)) formData.set(key, value);
-  return { formData: async () => formData } as unknown as Request;
+  return { url: "https://mollulog.net/contact", formData: async () => formData } as unknown as Request;
 }
 
 function routeArgs(request = requestWithForm(), params: Record<string, string> = {}) {

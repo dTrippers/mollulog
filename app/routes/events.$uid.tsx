@@ -1,5 +1,4 @@
 import { ArrowPathIcon, ExclamationTriangleIcon } from "@heroicons/react/16/solid";
-import { timelineContentEventImage } from "~/domain/event-image";
 import {
   type LoaderFunctionArgs,
   Outlet,
@@ -13,10 +12,13 @@ import {
   useRevalidator,
 } from "react-router";
 import { ContentMedia } from "~/components/v2/features/futures/ContentMedia";
+import { ContentName } from "~/components/v2/features/futures/ContentName";
 import { PageHeader, PageNotice, PageToolbar, ScreenTabs, V2Page } from "~/components/v2/layout";
 import { Button } from "~/components/v2/primitives/Button";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
+import { timelineContentEventImage } from "~/domain/event-image";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
 import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
 import {
@@ -24,9 +26,12 @@ import {
   isEventLocationPlanSaveSubmission,
   isEventShopStateSubmission,
 } from "~/lib/revalidation";
-import { timelineContentTypeLocale } from "~/locales/ko";
+import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
+import { gameTerms } from "~/locales";
+import { messages } from "~/messages/event-detail/page";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
 import { readPageSimulationAvailability } from "~/models/recruitment-pages.server";
+import { readTranslatedEventLayout } from "~/views/event-detail-translation";
 import { CloudSlashIcon } from "./events.$uid._components/CloudSlashIcon";
 import {
   buildEventScreens,
@@ -80,8 +85,9 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   } catch {
     simulatorAvailability = "unavailable";
   }
-  const shopEventsRequested = hasEventSelector(url.pathname, uid);
-  const overviewRequested = url.pathname === `/events/${uid}`;
+  const { sitePath, language } = parseSiteAddress(url.pathname);
+  const shopEventsRequested = hasEventSelector(sitePath, uid);
+  const overviewRequested = sitePath === `/events/${uid}`;
   let shopAvailableEvents: Awaited<ReturnType<typeof getShopAvailableEvents>> = [];
   let shopEventsUnavailable = false;
   if (shopEventsRequested) {
@@ -106,8 +112,13 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
     }
   }
 
+  // Read by the language of the address: the loader does not run again between the pages of this layout, and a page that
+  // is still in Korean shows the Korean names beside it.
+  const translation = isTranslatedLanguage(language) ? await readTranslatedEventLayout(env, language, uid, shopAvailableEvents, ctx) : undefined;
+
   return {
     status: "ready" as const,
+    ...(translation ? { translation } : {}),
     eventMetadata,
     // Decided from the server's clock, so the server render and the hydration read the same image files.
     eventImage: timelineContentEventImage({ ...eventMetadata, startAt: eventMetadata.since }, nowUtcIso()),
@@ -126,36 +137,42 @@ export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   !isEventShopStateSubmission(args) &&
   !isCardGamePlanSaveSubmission(args) &&
   !isEventLocationPlanSaveSubmission(args) &&
-  (hasEventSelector(args.currentUrl.pathname, args.currentParams.uid ?? "") !==
-    hasEventSelector(args.nextUrl.pathname, args.nextParams.uid ?? "") ||
+  (hasEventSelector(parseSiteAddress(args.currentUrl.pathname).sitePath, args.currentParams.uid ?? "") !==
+    hasEventSelector(parseSiteAddress(args.nextUrl.pathname).sitePath, args.nextParams.uid ?? "") ||
     args.defaultShouldRevalidate);
 
 type DetailHandle = { v2HeaderTitleHidden?: boolean };
 
 // Run type as a pill, the period, then the status. A running event gets a live dot.
-function headerMeta(metadata: NonNullable<Awaited<ReturnType<typeof getEventMetadata>>>, timeZone: string) {
-  const { runType, period, status } = describeEventPeriod(metadata, timeZone);
+function headerMeta(
+  metadata: NonNullable<Awaited<ReturnType<typeof getEventMetadata>>>,
+  timeZone: string,
+  language: SiteLanguage,
+) {
+  const { runType, period, status } = describeEventPeriod(metadata, timeZone, language);
   return (
-    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums">
+    <span className="flex flex-wrap items-center gap-x-2 gap-y-1 tabular-nums [&:lang(en)]:gap-x-4 [&:lang(en)]:overflow-clip">
       {runType ? (
         <span className="inline-flex h-5 shrink-0 items-center rounded-full bg-v2-inset px-2 text-xs font-semibold text-v2-fg-secondary">
           {runType}
         </span>
       ) : null}
       <span>{period}</span>
-      <span className="text-v2-fg-disabled" aria-hidden="true">
-        ·
-      </span>
-      {status.kind === "ended" ? (
-        <span className="text-v2-fg-disabled">{status.text}</span>
-      ) : status.kind === "ongoing" ? (
-        <span className="inline-flex items-center gap-1.5">
-          <span className="size-[7px] shrink-0 rounded-full bg-v2-success" aria-hidden="true" />
-          {status.text}
+      <span className={isTranslatedLanguage(language) ? "relative inline-flex items-center" : "contents"}>
+        <span className="text-v2-fg-disabled [&:lang(en)]:absolute [&:lang(en)]:-left-2.5" aria-hidden="true">
+          ·
         </span>
-      ) : (
-        status.text
-      )}
+        {status.kind === "ended" ? (
+          <span className="text-v2-fg-disabled">{status.text}</span>
+        ) : status.kind === "ongoing" ? (
+          <span className="inline-flex items-center gap-1.5">
+            <span className="size-[7px] shrink-0 rounded-full bg-v2-success" aria-hidden="true" />
+            {status.text}
+          </span>
+        ) : (
+          status.text
+        )}
+      </span>
     </span>
   );
 }
@@ -168,6 +185,8 @@ export default function EventPage() {
   const navigate = useNavigate();
   const revalidator = useRevalidator();
   const timeZone = useDisplayTimeZone();
+  const language = useSiteLanguage();
+  const text = messages[language];
   const { navigationState, verifiedFutureReturn, returnToFutures } = useFutureDetailReturn(
     uid,
     location.state,
@@ -177,13 +196,13 @@ export default function EventPage() {
   if (loaderData.status === "unavailable") {
     return (
       <V2Page width="wide">
-        <PageHeader title="이벤트 정보" titleHidden back={{ title: "이벤트", to: "/events" }} />
+        <PageHeader title={text.pageTitle} titleHidden back={{ title: text.events, to: "/events" }} />
         <div role="alert" className="flex flex-col items-center gap-2.5 px-6 py-16 text-center">
           <CloudSlashIcon className="size-7 text-v2-fg-tertiary" />
-          <p className="text-base font-semibold text-v2-fg">이벤트 정보를 불러오지 못했어요</p>
+          <p className="text-base font-semibold text-v2-fg">{text.loadFailed}</p>
           <Button className="mt-1" onClick={() => revalidator.revalidate()}>
             <ArrowPathIcon className="size-4" aria-hidden="true" />
-            다시 시도
+            {text.retry}
           </Button>
         </div>
       </V2Page>
@@ -191,13 +210,14 @@ export default function EventPage() {
   }
 
   const { eventMetadata, minigameType, minigameUnavailable, shopAvailability, simulatorAvailability } = loaderData;
+  const translation = isTranslatedLanguage(language) ? loaderData.translation : undefined;
   const pathname = location.pathname;
   const activeTab = getActiveEventDetailTab(pathname, uid ?? "");
   const headerTitleHidden = matches.some((match) => (match.handle as DetailHandle | undefined)?.v2HeaderTitleHidden);
   const futureLinkState = navigationState ? location.state : undefined;
   const back = verifiedFutureReturn
-    ? { title: "미래시", onClick: returnToFutures }
-    : { title: "이벤트", to: "/events" };
+    ? { title: text.futures, onClick: returnToFutures }
+    : { title: text.events, to: "/events" };
   const tabs = buildEventScreens({
     uid: uid ?? "",
     simulatorAvailability,
@@ -205,20 +225,21 @@ export default function EventPage() {
     shopAvailability,
     activeTab,
     linkState: futureLinkState,
+    language,
   });
   // A failed minigame lookup hides that tab, so the notice names it; other partial failures keep the generic notice.
   const statusMessage = minigameUnavailable
-    ? "미니게임 정보를 불러오지 못해서 미니게임 탭을 보여주지 못했어요"
-    : shopAvailability === "unavailable" || loaderData.shopEventsUnavailable
-      ? "정보를 불러오지 못했어요."
+    ? text.minigameFailed
+    : shopAvailability === "unavailable" || loaderData.shopEventsUnavailable || translation?.unavailable
+      ? text.partialFailed
       : null;
 
   return (
     // Every tab uses the same width and a full-width toolbar row, so switching tabs never moves the tabs or the content.
     <V2Page width="wide" toolbarSpan="full">
       <PageHeader
-        title={eventMetadata.name}
-        meta={headerMeta(eventMetadata, timeZone)}
+        title={translation ? <ContentName name={eventMetadata.name} segments={translation.nameSegments} /> : eventMetadata.name}
+        meta={headerMeta(eventMetadata, timeZone, language)}
         back={back}
         titleHidden={headerTitleHidden}
         // The same event logo as the futures timeline, beside the title. The overview hides the title, and the logo
@@ -233,7 +254,7 @@ export default function EventPage() {
                 eventImage: loaderData.eventImage,
               })}
               contentType={eventMetadata.contentType}
-              typeLabel={timelineContentTypeLocale[eventMetadata.contentType]}
+              typeLabel={gameTerms[language].timelineContentType[eventMetadata.contentType]}
               size="header"
             />
           )
@@ -255,7 +276,7 @@ export default function EventPage() {
             action={
               <Button size="sm" onClick={() => revalidator.revalidate()}>
                 <ArrowPathIcon className="size-4" aria-hidden="true" />
-                다시 시도
+                {text.retry}
               </Button>
             }
           >
@@ -267,8 +288,8 @@ export default function EventPage() {
         context={
           {
             screens: tabs,
-            events: loaderData.shopAvailableEvents,
-            period: describeEventPeriod(eventMetadata, timeZone),
+            events: translation?.events ?? loaderData.shopAvailableEvents,
+            period: describeEventPeriod(eventMetadata, timeZone, language),
           } satisfies EventLayoutContext
         }
       />

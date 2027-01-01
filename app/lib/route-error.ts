@@ -1,5 +1,6 @@
 import { isRouteErrorResponse } from "react-router";
 import { getHttpStatusMessage, normalizeHttpErrorStatus } from "./http-status";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "./site-language";
 
 export type RouteErrorPayload = {
   error: {
@@ -43,17 +44,22 @@ function extractPayload(data: unknown): RouteErrorPayload["error"] | null {
   return { code, message, details };
 }
 
-export function normalizeRouteError(error: unknown): NormalizedRouteError {
+export function normalizeRouteError(
+  error: unknown,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): NormalizedRouteError {
   const status = isRouteErrorResponse(error)
     ? normalizeHttpErrorStatus(error.status)
     : error instanceof Response
       ? normalizeHttpErrorStatus(error.status)
       : normalizeHttpErrorStatus(undefined);
-  const fallback = getHttpStatusMessage(status);
+  const fallback = getHttpStatusMessage(status, language);
 
   if (isRouteErrorResponse(error)) {
     const payload = extractPayload(error.data);
-    const message = status >= 500 ? fallback.message : (payload?.message ?? fallback.message);
+    // Loaders write the message of an error they throw in Korean.
+    const ownMessage = status < 500 && language === DEFAULT_SITE_LANGUAGE ? payload?.message : undefined;
+    const message = ownMessage ?? fallback.message;
     return {
       status,
       title: fallback.title,

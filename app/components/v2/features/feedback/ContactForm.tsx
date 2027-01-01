@@ -1,6 +1,8 @@
 import { Form } from "react-router";
 import { Button } from "~/components/v2/primitives/Button";
 import { v2FocusRing } from "~/components/v2/layout/styles";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages as contactMessages } from "~/messages/contact/contact";
 
 type ContactFormProps = {
   errors?: { title?: string; content?: string };
@@ -9,14 +11,15 @@ type ContactFormProps = {
 };
 
 export function ContactForm({ errors, values, submitting = false }: ContactFormProps) {
+  const text = contactMessages[useSiteLanguage()];
   return (
     <section className="rounded-lg bg-v2-surface p-v2-block-p">
-      <h2 className="text-sm font-semibold text-v2-fg">새 문의 작성</h2>
+      <h2 className="text-sm font-semibold text-v2-fg">{text.newInquiry}</h2>
 
       <Form method="post" className="mt-v2-block-gap flex flex-col gap-v2-block-gap">
         <div className="flex flex-col gap-1.5">
           <label htmlFor="contact-title" className="text-sm font-medium text-v2-fg">
-            제목
+            {text.title}
           </label>
           <input
             id="contact-title"
@@ -37,7 +40,7 @@ export function ContactForm({ errors, values, submitting = false }: ContactFormP
 
         <div className="flex flex-col gap-1.5">
           <label htmlFor="contact-content" className="text-sm font-medium text-v2-fg">
-            내용
+            {text.content}
           </label>
           <textarea
             id="contact-content"
@@ -57,13 +60,13 @@ export function ContactForm({ errors, values, submitting = false }: ContactFormP
             </p>
           ) : null}
           <p id="contact-content-description" className="text-xs text-v2-fg-tertiary">
-            제출된 정보는 서비스 개선 등을 위해서만 사용하며, 개인정보 등은 목적 달성 즉시 파기해요.
+            {text.privacy}
           </p>
         </div>
 
         <div className="flex justify-end">
           <Button type="submit" variant="primary" disabled={submitting}>
-            {submitting ? "제출 중..." : "등록하기"}
+            {submitting ? text.submitting : text.submit}
           </Button>
         </div>
       </Form>

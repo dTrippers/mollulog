@@ -105,6 +105,21 @@ export async function classifyRecruitmentOpinion(
   return parseClassificationResponse(await response.json());
 }
 
+/** Stores the state of a failed classification for an opinion that is not classified, so it does not stay pending. */
+export async function skipRecruitmentOpinionClassification(
+  env: Env,
+  job: RecruitmentOpinionClassificationJob,
+  ctx?: ExecutionContext,
+): Promise<void> {
+  const logger = getLogger(env, ctx, { operation: "recruitment_opinion_classification" });
+  const persisted = await failPostgresContentOpinionClassification(env, job, { ctx });
+  logger.warn("Recruitment opinion classification rate limited", {
+    postUid: job.postUid,
+    persisted,
+    outcome: "rate_limited",
+  });
+}
+
 export async function classifyAndPersistRecruitmentOpinion(
   env: Env,
   job: RecruitmentOpinionClassificationJob,

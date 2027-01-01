@@ -1,8 +1,10 @@
 import { InformationCircleIcon } from "@heroicons/react/16/solid";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { CardGameEvaluation, CardGameResource, CardGameView } from "~/domain/event-shop/card-game";
+import { NUMBER_LOCALES } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { cardGameLocale } from "~/locales/ko";
+import { cardGameMessages } from "~/locales/event-shop-messages";
 import { CardGameGoalAxis } from "./CardGameGoalAxis";
 import { CardGameResourceThumb } from "./CardGameResource";
 import { CardGameSection } from "./CardGameSection";
@@ -19,7 +21,7 @@ export function CardGameShopStatus({
   required: number | null;
   unsettled?: "pending" | "failed";
 }) {
-  const t = cardGameLocale.result;
+  const t = cardGameMessages[useSiteLanguage()].result;
   if (short == null) {
     return <span className="text-v2-fg-tertiary">{unsettled === "failed" ? t.shopFailed : t.shopPending}</span>;
   }
@@ -45,7 +47,8 @@ export function CardGameResultPanel({
   shopLink: string;
   shopUnsettled?: "pending" | "failed";
 }) {
-  const t = cardGameLocale.result;
+  const language = useSiteLanguage();
+  const t = cardGameMessages[language].result;
   const { shop } = view;
   return (
     <CardGameSection
@@ -65,7 +68,7 @@ export function CardGameResultPanel({
             <CardGameResourceThumb resource={entryResource} size="md" name={t.entryName} />
             <div>
               <div className="text-xl leading-tight font-bold tabular-nums">
-                {evaluation.entry.quantity.toLocaleString("ko-KR")}
+                {evaluation.entry.quantity.toLocaleString(NUMBER_LOCALES[language])}
               </div>
               <div className="text-[0.8125rem] text-v2-fg-tertiary">{t.entryLabel}</div>
             </div>

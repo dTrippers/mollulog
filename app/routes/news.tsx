@@ -5,6 +5,7 @@ import { PostLatest } from "~/components/v2/features/posts/PostLatest";
 import { newsListOriginState, PostRowList } from "~/components/v2/features/posts/PostRowList";
 import { PostListEmpty, PostListFailure } from "~/components/v2/features/posts/PostStates";
 import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Pagination } from "~/components/v2/primitives/Pagination";
 import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { renderMarkdownToSafeHtml } from "~/lib/markdown.server";
@@ -34,10 +35,10 @@ function newsPageHref(page: number) {
   return page <= 1 ? "/news" : `/news?page=${page}`;
 }
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "업데이트 소식";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     ...socialMeta({ title, pathname: location.pathname }),
     canonicalLink(location.pathname),
   ];

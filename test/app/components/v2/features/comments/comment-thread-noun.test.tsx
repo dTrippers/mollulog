@@ -33,7 +33,7 @@ const own: NestedComment = {
 
 const actions = { canReply: true, onReply: jest.fn(), onUpdate: jest.fn(), onDelete: jest.fn() };
 
-function renderThread(noun?: "의견" | "댓글") {
+function renderThread(noun?: "opinion" | "comment") {
   const Stub = createRoutesStub([
     {
       path: "/",
@@ -56,7 +56,7 @@ describe("CommentThread noun", () => {
   afterEach(() => confirm.mockRestore());
 
   it("calls an entry of a feed post a comment (댓글) in every label", () => {
-    renderThread("댓글");
+    renderThread("comment");
     // The top-level entry and the reply each have their own menu; only the top-level entry's labels follow the noun.
     expect(screen.getAllByRole("button", { name: "댓글 수정" }).length).toBeGreaterThan(0);
     expect(screen.getAllByRole("button", { name: "댓글 삭제" }).length).toBeGreaterThan(0);
@@ -87,7 +87,7 @@ describe("CommentThread noun", () => {
   });
 
   it("keeps the reply wording of 답글 whichever noun the thread uses", () => {
-    renderThread("댓글");
+    renderThread("comment");
     // The second edit button belongs to the reply.
     fireEvent.click(screen.getAllByRole("button", { name: "댓글 수정" })[1]);
     expect(screen.getByRole("textbox", { name: "답글 수정" })).toBeTruthy();

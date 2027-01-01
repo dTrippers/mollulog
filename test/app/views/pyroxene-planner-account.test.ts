@@ -79,4 +79,23 @@ describe("loadPyroxenePlannerAccount", () => {
 
     await expect(loadPyroxenePlannerAccount(env, 1, [event])).rejects.toThrow("read failed");
   });
+
+  it("attaches a shared recruitment group's completion to its merged entry, not a reward-only sibling", async () => {
+    const sibling = (uid: string) =>
+      ({ ...event, uid, recruitmentGroupUid: "shared-group", recruitments: [] }) as unknown as PyroxenePlannerContent;
+    const merged = {
+      ...event,
+      uid: "group:shared-group",
+      recruitmentGroupUid: "shared-group",
+    } as unknown as PyroxenePlannerContent;
+    mockGetRecruitmentResults.mockResolvedValue([
+      { uid: "result-1", recruitmentGroupUid: "shared-group", completedAt: "2026-11-01T00:00:00.000Z" },
+    ]);
+
+    const account = await loadPyroxenePlannerAccount(env, 1, [sibling("rerun"), merged, sibling("permanent")]);
+
+    expect(account.recruitmentResultCompletions).toEqual([
+      { eventUid: "group:shared-group", recruitmentGroupUid: "shared-group", recruitmentResultUid: "result-1" },
+    ]);
+  });
 });

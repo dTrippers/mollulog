@@ -27,14 +27,13 @@ import {
   V2Page,
 } from "~/components/v2/layout";
 import { v2ButtonClassName } from "~/components/v2/primitives/Button";
-import { isRecordedRecruitmentResult } from "~/domain/recruitment-result";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { getLogger } from "~/lib/observability.server";
 import { isServerRouteError, normalizeRouteError } from "~/lib/route-error";
 import { isCommunityEngagementActionResult } from "~/models/community-engagement";
 import { getFollowershipSummary } from "~/models/followership";
-import { getRecruitedStudents } from "~/models/recruited-student";
 import { countRaidRecords } from "~/models/raid-record";
-import { getRecruitmentResults } from "~/models/recruitment-result.server";
+import { getPickupRecordCount, getRecruitedStudentCount } from "~/views/user-layout-counts.server";
 import { getRouteSensei } from "./$username._components/route-sensei.server";
 import { MovedMenusNotice, useMovedMenusNotice } from "./$username._components/MovedMenusNotice";
 import { UserFollowButton } from "./$username._components/UserFollowButton";
@@ -42,12 +41,11 @@ import { UserHeaderDetails } from "./$username._components/UserHeaderDetails";
 import { UserStateMessage } from "./$username._components/UserStateMessage";
 import { buildUserScreenItems, type UserLayoutContext } from "./$username._components/user-layout";
 import { hideOnPrivateProfile, type PageShareHandle } from "~/lib/page-share";
+import { messages as navigationMenuMessages } from "~/messages/layout/navigation-menu";
+import { messages as notFoundMessages } from "~/messages/profile/not-found";
+import { messages as userLayoutMessages } from "~/messages/profile/user-layout";
 
-const SCANNER_LINK = {
-  title: "화면 인식·데이터 연동",
-  description: "스크린샷·녹화 인식과 외부 데이터 가져오기·내보내기",
-  to: "/scanner",
-} as const;
+const SCANNER_PATH = "/scanner";
 
 // A count is a secondary label, so a failed lookup drops the label (`null`) instead of showing a wrong number.
 async function countOrNull(label: string, logger: ReturnType<typeof getLogger>, load: () => Promise<number>) {
@@ -79,12 +77,8 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
       logger.error("User layout followership counts failed", error);
       return null;
     }),
-    countOrNull("recruited student", logger, async () => (await getRecruitedStudents(env, sensei.id)).length),
-    countOrNull(
-      "pickup record",
-      logger,
-      async () => (await getRecruitmentResults(env, sensei.id)).filter(isRecordedRecruitmentResult).length,
-    ),
+    countOrNull("recruited student", logger, () => getRecruitedStudentCount(env, sensei.id, { ctx, isOwner })),
+    countOrNull("pickup record", logger, () => getPickupRecordCount(env, sensei.id, { ctx, isOwner })),
     countOrNull("raid record", logger, () => countRaidRecords(env, sensei.id, { ctx })),
   ]);
 
@@ -126,6 +120,8 @@ export default function User() {
   const [asideContent, setAsideContent] = useState<ReactNode>(null);
   const [mobileActions, setMobileActions] = useState<MobileActionBarProps | null>(null);
   const movedMenusNotice = useMovedMenusNotice();
+  const language = useSiteLanguage();
+  const t = userLayoutMessages[language];
   const showMovedMenusNotice = data.isOwner && movedMenusNotice.visible;
 
   // A new location starts with the Aside open again. A screen releases its own Aside content and mobile actions when it
@@ -136,6 +132,7 @@ export default function User() {
   }, [pathname]);
 
   const screens = buildUserScreenItems({
+    language,
     username: data.username,
     pathname,
     recruitedStudentCount: data.recruitedStudentCount,
@@ -188,7 +185,7 @@ export default function User() {
             {data.profileVisibility === "public" ? null : (
               <>
                 <LockClosedIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" />
-                <span className="sr-only">비공개 프로필</span>
+                <span className="sr-only">{t.privateProfile}</span>
               </>
             )}
           </span>
@@ -208,7 +205,7 @@ export default function User() {
           data.isOwner ? (
             <Link to="/edit" className={v2ButtonClassName({ variant: "primary" })}>
               <PencilSquareIcon className="size-4" aria-hidden="true" />
-              프로필 관리
+              {t.editProfile}
             </Link>
           ) : (
             <UserFollowButton username={data.username} following={data.following} signedIn={data.signedIn} />
@@ -224,7 +221,18 @@ export default function User() {
             {showMovedMenusNotice ? <MovedMenusNotice onDismiss={movedMenusNotice.dismiss} /> : null}
             {asideContent ??
               (data.isOwner ? (
-                <AsideLinks items={[{ key: "scanner", Icon: CameraIcon, ...SCANNER_LINK, transition: "forward" }]} />
+                <AsideLinks
+                  items={[
+                    {
+                      key: "scanner",
+                      Icon: CameraIcon,
+                      title: navigationMenuMessages[language].menus.screenScanner.name,
+                      description: t.scannerDescription,
+                      to: SCANNER_PATH,
+                      transition: "forward",
+                    },
+                  ]}
+                />
               ) : null)}
           </PageAside>
         )}
@@ -239,7 +247,7 @@ export default function User() {
       {mobileActions ? (
         <MobileActionBar {...mobileActions} />
       ) : data.isOwner ? (
-        <MobileActionBar links={[{ key: "scanner", title: "데이터 연동", Icon: CameraIcon, to: SCANNER_LINK.to }]} />
+        <MobileActionBar links={[{ key: "scanner", title: t.scannerShortTitle, Icon: CameraIcon, to: SCANNER_PATH }]} />
       ) : null}
     </V2Page>
   );
@@ -250,7 +258,10 @@ export default function User() {
 export function ErrorBoundary() {
   const error = useRouteError();
   const revalidator = useRevalidator();
-  const normalized = normalizeRouteError(error);
+  const language = useSiteLanguage();
+  const t = notFoundMessages[language];
+  const layout = userLayoutMessages[language];
+  const normalized = normalizeRouteError(error, language);
   const details = normalized.details;
   const username =
     typeof details === "object" && details !== null && "username" in details && typeof details.username === "string"
@@ -260,9 +271,9 @@ export function ErrorBoundary() {
   if (isServerRouteError(normalized)) {
     return (
       <V2Page width="wide">
-        <PageHeader title="프로필" titleHidden />
+        <PageHeader title={navigationMenuMessages[language].menus.profile.name} titleHidden />
         <PageMain>
-          <LoadFailureState title="프로필을 불러오지 못했어요" onRetry={() => revalidator.revalidate()} />
+          <LoadFailureState title={layout.loadFailed} onRetry={() => revalidator.revalidate()} />
         </PageMain>
       </V2Page>
     );
@@ -272,15 +283,17 @@ export function ErrorBoundary() {
     return (
       <V2Page width="wide">
         <PageHeader
-          title={username ? <span className="block truncate">@{username}</span> : "프로필"}
+          title={
+            username ? (
+              <span className="block truncate">@{username}</span>
+            ) : (
+              navigationMenuMessages[language].menus.profile.name
+            )
+          }
           titleHidden={!username}
         />
         <PageMain>
-          <UserStateMessage
-            Icon={LockClosedIcon}
-            title="비공개 프로필이에요"
-            description="이 프로필의 정보와 작성한 콘텐츠는 본인만 볼 수 있어요."
-          />
+          <UserStateMessage Icon={LockClosedIcon} title={layout.privateTitle} description={layout.privateDescription} />
         </PageMain>
       </V2Page>
     );
@@ -289,12 +302,12 @@ export function ErrorBoundary() {
   const notFound = normalized.code === "sensei.not_found";
   return (
     <V2Page width="wide">
-      <PageHeader title="프로필" titleHidden />
+      <PageHeader title={t.pageTitle} titleHidden />
       <PageMain>
         <UserStateMessage
           Icon={UserIcon}
-          title={notFound ? "선생님을 찾을 수 없어요" : normalized.title}
-          description={notFound ? "주소의 @아이디를 다시 확인해주세요." : normalized.message}
+          title={notFound ? t.title : normalized.title}
+          description={notFound ? t.description : normalized.message}
         />
       </PageMain>
     </V2Page>

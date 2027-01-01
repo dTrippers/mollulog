@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { useNavigate, useNavigation, useSearchParams } from "react-router";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
+import { parseSiteAddress } from "~/lib/site-language";
 import {
   buildFeedTypeUrl,
   COMMUNITY_POST_TYPE_LABELS,
@@ -45,8 +46,11 @@ export function FeedTypeChips({
   const [searchParams] = useSearchParams();
   const rowRef = useRef<HTMLDivElement | null>(null);
   const pressedByVisitorRef = useRef(false);
+  // The address of a pending navigation keeps the language prefix, unlike `useLocation`.
   const pending =
-    navigation.state !== "idle" && navigation.location?.pathname === "/community" ? navigation.location : null;
+    navigation.location && parseSiteAddress(navigation.location.pathname).sitePath === "/community"
+      ? navigation.location
+      : null;
   const params = pending ? new URLSearchParams(pending.search) : searchParams;
   const selected = pending ? parseSelectedPostTypes(params) : loaded;
   const selectionKey = selected.join(",");

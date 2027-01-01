@@ -96,4 +96,24 @@ describe("party slots", () => {
     expect(map.hoshino.altNames).toEqual(["무시노"]);
     expect(map["hoshino-form2"].altNames).toEqual(["무시노"]);
   });
+
+  it("shows the deployed form's name and judges its ownership by the representative student", () => {
+    const shun = { attackType: Attack.Sonic, defenseType: Defense.Light, role: "striker" as const };
+    const map = buildRaidPartyStudentMap(
+      { "10143": { ...shun, name: "슌(수영복)" } },
+      {
+        "10143": { ...shun, name: "슌(수영복)", primaryUid: "10143", formIndex: 1 },
+        "10144": { ...shun, name: "슈에링(수영복)", primaryUid: "10143", formIndex: 2 },
+      },
+    );
+    const slot = [{ studentUid: "10144", tier: 8, isAssist: false }];
+
+    expect(map["10144"]).toMatchObject({ primaryUid: "10143", formIndex: 2 });
+    expect(partySlotsFromRank(slot, map, { "10143": 5 })[0]).toMatchObject({
+      uid: "10144",
+      name: "슈에링(수영복)",
+      unrecruited: false,
+    });
+    expect(partySlotsFromRank(slot, map, {})[0]).toMatchObject({ unrecruited: true });
+  });
 });

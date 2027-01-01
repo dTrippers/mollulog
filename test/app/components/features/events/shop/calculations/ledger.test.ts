@@ -1,5 +1,7 @@
 import { describe, expect, it } from "@jest/globals";
+import Decimal from "decimal.js";
 import { calculateResourceLedger } from "~/domain/event-shop/calculations/ledger";
+import { calculateStageInfos, optimizeStageRuns } from "~/domain/event-shop/calculations/optimization";
 import { evaluateJankenPlan, planJanken } from "~/domain/event-shop/janken";
 import { calculateMinigamePaymentCosts } from "~/domain/event-shop/utils";
 import type { MinigameConfig, ShopResource, Stage } from "../../../../../../../app/domain/event-shop";
@@ -393,5 +395,102 @@ describe("calculateResourceLedger", () => {
     expect(ledger.requiredForShopItems).toEqual({ "pipe-wrench": 100 });
     expect(ledger.fromMinigame).toEqual({ "pipe-wrench": 40 });
     expect(ledger.remainingToFarm).toEqual({ "highlander-sticker": 25_359, "pipe-wrench": 60 });
+  });
+});
+
+const gamepadStages: Stage[] = [
+  {
+    uid: "gamepad-stage",
+    index: "11",
+    entryAp: 20,
+    difficulty: 1,
+    rewards: [
+      {
+        amount: 36,
+        rewardRequirement: null,
+        chance: "1.0",
+        item: { uid: gamepad.uid, name: gamepad.name, category: "coin", rarity: 1 },
+      },
+    ],
+  },
+];
+
+/** The shop resources above with a limited stock of the exchange row. */
+function createLimitedExchangeResource(shopAmount: number | null = null): ShopResource {
+  const [, exchange] = createShopResources();
+  return {
+    ...exchange,
+    purchaseTiers: [{ ...exchange.purchaseTiers[0], quantity: shopAmount }],
+    shopAmount,
+  };
+}
+
+function remainingToFarm(overrides: {
+  shopResources?: ShopResource[];
+  itemQuantities?: Record<string, number>;
+  existingPaymentItemQuantities?: Record<string, number>;
+  overriddenRequiredQuantities?: Record<string, number>;
+}) {
+  return calculateResourceLedger({
+    shopResources: overrides.shopResources ?? createShopResources(),
+    itemQuantities: overrides.itemQuantities ?? {},
+    itemPurchaseDays: {},
+    existingPaymentItemQuantities: overrides.existingPaymentItemQuantities ?? {},
+    stages: gamepadStages,
+    includeFirstClear: false,
+    minigamePlayCount: 0,
+    jankenStagePlays: {},
+    overriddenRequiredQuantities: overrides.overriddenRequiredQuantities ?? {},
+  }).remainingToFarm;
+}
+
+describe("remaining quantities with exchanges", () => {
+  it("credits only the exchange quantity explicitly selected by the user", () => {
+    const existingPaymentItemQuantities = { [gamepad.uid]: 6615, [cable.uid]: 70 };
+    const withoutExchange = remainingToFarm({
+      itemQuantities: { "target-entry": 1 },
+      existingPaymentItemQuantities,
+    });
+    const withExchange = remainingToFarm({
+      itemQuantities: { "target-entry": 1, "exchange-entry": 14 },
+      existingPaymentItemQuantities,
+    });
+
+    expect(withoutExchange).toEqual({ [gamepad.uid]: 85 });
+    expect(withExchange).toEqual({ [gamepad.uid]: 71 });
+
+    const optimize = (requirements: Record<string, number>) => {
+      const targets = Object.entries(requirements);
+      const stageInfos = calculateStageInfos(
+        gamepadStages,
+        { "gamepad-stage": true },
+        { [gamepad.uid]: new Decimal("0.95") },
+      );
+      return optimizeStageRuns(stageInfos, targets).stageRuns;
+    };
+
+    expect(optimize(withoutExchange)).toEqual({ "gamepad-stage": 2 });
+    expect(optimize(withExchange)).toEqual({ "gamepad-stage": 1 });
+  });
+
+  it("does not automatically apply an exchange the user did not select", () => {
+    expect(
+      remainingToFarm({
+        shopResources: [createLimitedExchangeResource()],
+        existingPaymentItemQuantities: { [cable.uid]: 10 },
+        overriddenRequiredQuantities: { [gamepad.uid]: 20 },
+      }),
+    ).toEqual({ [gamepad.uid]: 20 });
+  });
+
+  it("keeps the unmet remainder when the selected exchange exceeds its stock", () => {
+    expect(
+      remainingToFarm({
+        shopResources: [createLimitedExchangeResource(10)],
+        itemQuantities: { "exchange-entry": 20 },
+        existingPaymentItemQuantities: { [cable.uid]: 50 },
+        overriddenRequiredQuantities: { [gamepad.uid]: 20 },
+      }),
+    ).toEqual({ [gamepad.uid]: 10 });
   });
 });

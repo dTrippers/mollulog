@@ -46,6 +46,13 @@ export async function parseProtobufResponse<T>(
   getRoot: (schema: string) => Promise<protobuf.Root>,
 ): Promise<T> {
   const root = await getRoot(schema);
+  if (import.meta.env.SSR) {
+    const [{ default: protobufjs }, { decodeByReflection }] = await Promise.all([
+      import("protobufjs"),
+      import("./reflection-decoder"),
+    ]);
+    return decodeByReflection(root.lookupType(messageType), protobufjs.Reader.create(new Uint8Array(data))) as T;
+  }
   const message = root.lookupType(messageType).decode(new Uint8Array(data));
 
   return root.lookupType(messageType).toObject(message, {

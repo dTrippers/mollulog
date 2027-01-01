@@ -1,3 +1,4 @@
+import { EX_SKILL_MAX_LEVEL } from "~/domain/student-skill-configuration";
 import { getAccumulatedRelationshipExpForLevel } from "~/domain/relationship-level";
 import {
   ABILITY_RELEASE_MAX_LEVEL,
@@ -203,13 +204,25 @@ export function documentedRouteScopes(routeScopes: readonly ApiScope[]): ApiScop
   return routeScopes.filter((scope) => !isLegacyScope(scope));
 }
 
-export function getDeveloperScopeLabels(scopes: readonly ApiScope[]): string[] {
+/** The names a language gives the permissions that a key or an app holds. */
+export type ApiDeveloperScopeNames = {
+  read: (scope: ApiScope) => string;
+  /** The one name for reading and writing a kind of data, or null for a kind the API cannot change. */
+  readWrite: (resource: ApiScopeResource["resource"]) => string | null;
+};
+
+export const KOREAN_SCOPE_NAMES: ApiDeveloperScopeNames = {
+  read: (scope) => API_SCOPE_REGISTRY[scope].developerLabel,
+  readWrite: (resource) =>
+    API_SCOPE_RESOURCES.find((candidate) => candidate.resource === resource)?.readWriteDeveloperLabel ?? null,
+};
+
+export function getDeveloperScopeLabels(scopes: readonly ApiScope[], names = KOREAN_SCOPE_NAMES): string[] {
   const normalized = normalizeApiScopes(scopes);
   return API_SCOPE_RESOURCES.flatMap((resource) => {
-    if (resource.write && resource.readWriteDeveloperLabel && normalized.includes(resource.write)) {
-      return [resource.readWriteDeveloperLabel];
-    }
-    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].developerLabel] : [];
+    const readWriteName = names.readWrite(resource.resource);
+    if (resource.write && readWriteName && normalized.includes(resource.write)) return [readWriteName];
+    return normalized.includes(resource.read) ? [names.read(resource.read)] : [];
   });
 }
 
@@ -221,23 +234,28 @@ export function formatApiRequiredScopes(routeScopes: readonly ApiScope[]): strin
     : scopes.map((scope) => API_SCOPE_REGISTRY[scope].developerLabel).join(" 또는 ");
 }
 
-export function getDeveloperScopeSummary(scopes: readonly ApiScope[]): string {
-  return getDeveloperScopeLabels(scopes).join(" · ");
+export function getDeveloperScopeSummary(scopes: readonly ApiScope[], names = KOREAN_SCOPE_NAMES): string {
+  return getDeveloperScopeLabels(scopes, names).join(" · ");
 }
 
-export function getUserScopeSummary(scopes: readonly ApiScope[]): string {
+export function getUserScopeSummary(
+  scopes: readonly ApiScope[],
+  labelOf = (scope: ApiScope): string => API_SCOPE_REGISTRY[scope].userLabel,
+): string {
   const normalized = normalizeApiScopes(scopes);
   return API_SCOPE_RESOURCES.flatMap((resource) => {
-    if (resource.write && normalized.includes(resource.write)) return [API_SCOPE_REGISTRY[resource.write].userLabel];
-    return normalized.includes(resource.read) ? [API_SCOPE_REGISTRY[resource.read].userLabel] : [];
+    if (resource.write && normalized.includes(resource.write)) return [labelOf(resource.write)];
+    return normalized.includes(resource.read) ? [labelOf(resource.read)] : [];
   }).join(" · ");
 }
+
+export const API_EX_SKILL_MAX_LEVEL_NOTE = "학생별 EX 스킬 상한 적용 · 상한이 6인 학생만 6 입력 가능";
 
 export const API_STUDENT_STATE_FIELD_SPECS = {
   tier: { meaning: "학생 성급", min: 1, max: 5, nullable: false, requiredForRegistration: true },
   weaponTier: { meaning: "고유무기 성급", min: 0, max: 4, nullable: false, requiredForRegistration: true },
   level: { meaning: "학생 Lv", min: 1, max: 90, nullable: true, requiredForRegistration: false },
-  skillEx: { meaning: "EX 스킬", min: 1, max: 5, nullable: true, requiredForRegistration: false },
+  skillEx: { meaning: "EX 스킬", min: 1, max: EX_SKILL_MAX_LEVEL, nullable: true, requiredForRegistration: false },
   skillNormal: { meaning: "기본 스킬", min: 1, max: 10, nullable: true, requiredForRegistration: false },
   skillEnhanced: { meaning: "강화 스킬", min: 1, max: 10, nullable: true, requiredForRegistration: false },
   skillSub: { meaning: "서브 스킬", min: 1, max: 10, nullable: true, requiredForRegistration: false },
@@ -1057,11 +1075,18 @@ export function resolveApiDocumentUrls(apiHost: string | undefined, requestUrl: 
   };
 }
 
-export function formatApiCurlCommand(baseUrl: string, route: ApiRouteSpec): string {
+/** Stands in the request examples for what the caller fills in. */
+export const API_CREDENTIAL_PLACEHOLDER = "<API 키 또는 액세스 토큰>";
+
+export function formatApiCurlCommand(
+  baseUrl: string,
+  route: ApiRouteSpec,
+  credential: string = API_CREDENTIAL_PLACEHOLDER,
+): string {
   const argumentsList = [
     `--request ${route.method}`,
     `--url '${baseUrl}${route.requestExample.path}'`,
-    "--header 'Authorization: Bearer <API 키 또는 액세스 토큰>'",
+    `--header 'Authorization: Bearer ${credential}'`,
     ...route.requestExample.headers.map(({ name, value }) => `--header '${name}: ${value}'`),
     ...(route.requestExample.body === undefined ? [] : [`--data '${JSON.stringify(route.requestExample.body)}'`]),
   ];

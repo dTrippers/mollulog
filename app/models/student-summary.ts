@@ -1,6 +1,6 @@
 import type { UtcIsoString } from "~/lib/date-time";
 
-/** One reviewed student summary published from the AL-1S admin workflow. */
+/** One reviewed student summary: written with the `student-summaries` skill, or edited in Yuuka. */
 export type StudentSummary = {
   summary: string;
   publishedAt: UtcIsoString;

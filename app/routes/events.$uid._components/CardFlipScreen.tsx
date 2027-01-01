@@ -7,17 +7,23 @@ import { PageAside, PageMain, PanelSheet, useV2Page } from "~/components/v2/layo
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { NumberInput } from "~/components/v2/primitives/NumberInput";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { CARD_FLIP_STRATEGIES, type CardFlipStrategy, type RewardItem } from "~/domain/event-shop";
 import { cardFlipCardAccessibleName, formatCardFlipAmount, summarizeCardFlipPlan } from "~/domain/event-shop/card-flip";
+import { gameNameLang } from "~/domain/event-shop/game-name";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
-import { cardFlipLocale, getCardFlipRarity } from "~/locales/ko";
+import { NUMBER_LOCALES } from "~/lib/site-language";
+import { messages as cardFlipMessages } from "~/messages/event-minigames/card-flip";
 import { ShopResultContents } from "./EventShopCalculator";
 import { ShopMobileResultBar } from "./ShopMobileResultBar";
+import { NamedText } from "./shop/shop-ui";
 
 export default function CardFlipScreen() {
   const plan = useOutletContext<EventShopPlanContext>();
   const { stacked } = useV2Page();
+  const language = useSiteLanguage();
+  const t = cardFlipMessages[language];
   const config = plan.minigameConfig?.minigameType === "card_flip" ? plan.minigameConfig : null;
   const cardFlip = config?.cardFlip ?? { status: "unavailable" as const };
   const comparison = plan.cardFlipComparison ?? [];
@@ -33,6 +39,7 @@ export default function CardFlipScreen() {
           collectableResources: plan.collectableResources,
           itemBreakdown: plan.stageCalculations.itemBreakdown,
           overriddenRequiredQuantities: plan.state.overriddenRequiredQuantities,
+          language,
         })
       : null;
   // The table reads the stage calculation's breakdown, which is empty until the first calculation lands.
@@ -46,25 +53,25 @@ export default function CardFlipScreen() {
         <div className={`space-y-v2-block-gap ${stacked ? "pb-28" : ""}`}>
           {cardFlip.status === "unavailable" ? (
             <StatusNotice tone="neutral">
-              {cardFlipLocale.unavailableTitle} · {cardFlipLocale.unavailableDescription}
+              {t.unavailableTitle} · {t.unavailableDescription}
             </StatusNotice>
           ) : cardFlip.status === "invalid" ? (
             <StatusNotice tone="danger">
-              {cardFlipLocale.invalidTitle} · {cardFlipLocale.invalidDescription}
+              {t.invalidTitle} · {t.invalidDescription}
             </StatusNotice>
           ) : (
             <>
               <ShopSection
-                title={cardFlipLocale.strategyTitle}
+                title={t.strategyTitle}
                 persistenceKey="event-shop-section::card-flip-strategy"
                 variant="shop"
               >
                 <label htmlFor="card-flip-count" className="flex flex-wrap items-center gap-3 text-sm text-v2-fg">
-                  <span>{cardFlipLocale.countLabel}</span>
+                  <span>{t.countLabel}</span>
                   <NumberInput
                     id="card-flip-count"
                     grouped
-                    aria-label={cardFlipLocale.countLabel}
+                    aria-label={t.countLabel}
                     showMin={false}
                     showMax={false}
                     className="w-28"
@@ -78,12 +85,12 @@ export default function CardFlipScreen() {
                     }}
                   />
                 </label>
-                <p className="mt-3 text-xs text-v2-fg-tertiary">{cardFlipLocale.strategyDescription}</p>
+                <p className="mt-3 text-xs text-v2-fg-tertiary">{t.strategyDescription}</p>
                 {plan.state.minigamePlayCount === 0 ? (
                   <StatusNotice tone="neutral" className="mt-3 rounded-md bg-v2-inset p-v2-block-p">
                     <div>
-                      <p className="font-medium text-v2-fg">{cardFlipLocale.noCardCountTitle}</p>
-                      <p className="mt-1 text-sm text-v2-fg-secondary">{cardFlipLocale.noCardCountDescription}</p>
+                      <p className="font-medium text-v2-fg">{t.noCardCountTitle}</p>
+                      <p className="mt-1 text-sm text-v2-fg-secondary">{t.noCardCountDescription}</p>
                     </div>
                   </StatusNotice>
                 ) : null}
@@ -105,32 +112,28 @@ export default function CardFlipScreen() {
 
               {summary ? (
                 <ShopSection
-                  title={cardFlipLocale.currentPlan}
+                  title={t.currentPlan}
                   persistenceKey="event-shop-section::card-flip-current-plan"
                   variant="shop"
                 >
-                  <p className="text-xs text-v2-fg-secondary">
-                    {cardFlipLocale.strategies[summary.strategy].label(
-                      cardFlip.status === "available" ? cardFlip.drawRules.maxDrawCount : 4,
-                    )}
-                  </p>
+                  <p className="text-xs text-v2-fg-secondary">{t.strategies[summary.strategy].label}</p>
                   <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                    <ResourceSummary label={cardFlipLocale.costLabel} resources={summary.costs} />
-                    <ResourceSummary label={cardFlipLocale.averageRewards} resources={summary.rewards} />
+                    <ResourceSummary label={t.costLabel} resources={summary.costs} />
+                    <ResourceSummary label={t.averageRewards} resources={summary.rewards} />
                   </div>
                   <section
                     className={`relative mt-4 overflow-x-auto ${v2FocusRing}`}
                     // biome-ignore lint/a11y/noNoninteractiveTabindex: A horizontally scrollable table needs keyboard scrolling.
                     tabIndex={0}
-                    aria-label="현재 계획 재화 표"
+                    aria-label={t.planTableLabel}
                   >
                     <table className="w-full min-w-[28rem] text-left text-sm">
                       <thead className="text-xs text-v2-fg-tertiary">
                         <tr>
-                          <th className="p-2">재화</th>
-                          <th className="p-2 text-right">필요</th>
-                          <th className="p-2 text-right">획득</th>
-                          <th className="p-2 text-right">남음/부족</th>
+                          <th className="p-2">{t.currencyColumn}</th>
+                          <th className="p-2 text-right">{t.neededColumn}</th>
+                          <th className="p-2 text-right">{t.obtainedColumn}</th>
+                          <th className="p-2 text-right">{t.balanceColumn}</th>
                         </tr>
                       </thead>
                       <tbody>
@@ -144,21 +147,23 @@ export default function CardFlipScreen() {
                                   name={resource.name}
                                   size="sm"
                                 />
-                                {resource.name}
+                                <NamedText text={resource.name} name={resource.name} />
                               </span>
                             </th>
                             <td className="p-2 text-right tabular-nums text-v2-fg-secondary">
-                              {breakdownKnown ? breakdown.actualRequired.toLocaleString() : "—"}
+                              {breakdownKnown ? breakdown.actualRequired.toLocaleString(NUMBER_LOCALES[language]) : "—"}
                             </td>
                             <td className="p-2 text-right tabular-nums text-v2-fg-secondary">
-                              {breakdownKnown ? Math.round(breakdown.acquiredSubtotal).toLocaleString() : "—"}
+                              {breakdownKnown
+                                ? Math.round(breakdown.acquiredSubtotal).toLocaleString(NUMBER_LOCALES[language])
+                                : "—"}
                             </td>
                             {breakdownKnown ? (
                               <td
                                 className={`p-2 text-right font-semibold tabular-nums ${breakdown.remaining >= 0 ? "text-v2-success" : "text-v2-danger"}`}
                               >
                                 {breakdown.remaining >= 0 ? "+" : "−"}
-                                {Math.abs(Math.round(breakdown.remaining)).toLocaleString()}
+                                {Math.abs(Math.round(breakdown.remaining)).toLocaleString(NUMBER_LOCALES[language])}
                               </td>
                             ) : (
                               <td className="p-2 text-right font-semibold text-v2-fg-tertiary">—</td>
@@ -172,19 +177,27 @@ export default function CardFlipScreen() {
               ) : null}
 
               <ShopSection
-                title={cardFlipLocale.cardListTitle(cardFlip.cards.length)}
+                title={t.cardListTitle({ count: cardFlip.cards.length })}
                 persistenceKey="event-shop-section::card-flip-cards"
                 variant="shop"
               >
-                <ul aria-label="카드별 보상" className="grid gap-v2-block-gap sm:grid-cols-2">
+                <ul aria-label={t.cardListLabel} className="grid gap-v2-block-gap sm:grid-cols-2">
                   {cardFlip.cards.map((card) => {
-                    const rarity = getCardFlipRarity(card.rarity);
+                    const rarity =
+                      card.rarity === 1 || card.rarity === 2 || card.rarity === 3 || card.rarity === 4
+                        ? t.rarity[card.rarity]
+                        : null;
                     return (
                       <li
                         key={card.uid}
                         className="flex min-w-0 items-start gap-3 rounded-md bg-v2-surface p-v2-tile-p"
                       >
-                        <span className="sr-only">{cardFlipCardAccessibleName(card)}</span>
+                        <span className="sr-only">
+                          <NamedText
+                            text={cardFlipCardAccessibleName(card, language)}
+                            name={card.rewards.map(({ resourceName }) => resourceName)}
+                          />
+                        </span>
                         {card.imageUrl ? (
                           <span className="relative flex h-16 w-12 shrink-0 items-center justify-center overflow-hidden rounded-md bg-v2-inset">
                             <img src={card.imageUrl} alt="" loading="lazy" className="size-full object-contain" />
@@ -217,7 +230,7 @@ export default function CardFlipScreen() {
         </div>
       </PageMain>
       <PageAside>
-        <PanelSheet panelId="result" title="계산 결과" Icon={CalculatorIcon}>
+        <PanelSheet panelId="result" title={t.resultTitle} Icon={CalculatorIcon}>
           <ShopResultContents plan={plan} />
         </PanelSheet>
       </PageAside>
@@ -243,18 +256,19 @@ function StrategyTable({
   showRows: boolean;
   onSelect: (strategy: CardFlipStrategy) => void;
 }) {
+  const t = cardFlipMessages[useSiteLanguage()];
   return (
     <div className="mt-3">
       <fieldset>
-        <legend className="sr-only">{cardFlipLocale.strategyControlLabel}</legend>
-        <table aria-label={cardFlipLocale.averageRewards} className="w-full table-fixed text-sm">
+        <legend className="sr-only">{t.strategyControlLabel}</legend>
+        <table aria-label={t.averageRewards} className="w-full table-fixed text-sm">
           <thead>
             <tr>
               <th scope="col" className="w-10 p-1 text-left text-xs font-normal text-v2-fg-tertiary sm:w-2/5 sm:p-2">
-                {showRows ? <span className="sr-only sm:not-sr-only">{cardFlipLocale.averageRewards}</span> : null}
+                {showRows ? <span className="sr-only sm:not-sr-only">{t.averageRewards}</span> : null}
               </th>
               {CARD_FLIP_STRATEGIES.map((strategy) => {
-                const strategyCopy = cardFlipLocale.strategies[strategy];
+                const strategyCopy = t.strategies[strategy];
                 const labelId = `card-flip-strategy-${strategy}-label`;
                 const ruleId = `card-flip-strategy-${strategy}-rule`;
                 const isSelected = selected === strategy;
@@ -295,7 +309,9 @@ function StrategyTable({
                         id={ruleId}
                         className="break-keep text-center text-[0.625rem] font-normal leading-snug sm:text-right"
                       >
-                        {strategyCopy.rule(maxDrawCount)}
+                        {typeof strategyCopy.rule === "string"
+                          ? strategyCopy.rule
+                          : strategyCopy.rule({ count: maxDrawCount })}
                       </span>
                     </label>
                   </th>
@@ -317,7 +333,7 @@ function StrategyTable({
               {costs.length > 0 ? (
                 <tr>
                   <th colSpan={4} className="px-1 pt-4 text-left text-xs font-medium text-v2-fg-tertiary sm:px-2">
-                    {cardFlipLocale.costLabel}
+                    {t.costLabel}
                   </th>
                 </tr>
               ) : null}
@@ -349,7 +365,9 @@ function ComparisonRow({
   field: "rewards" | "costs";
   selected: CardFlipStrategy;
 }) {
-  const resourceName = resource.resourceName ?? cardFlipLocale.resourceNameUnavailable;
+  const language = useSiteLanguage();
+  const t = cardFlipMessages[language];
+  const resourceName = resource.resourceName ?? t.resourceNameUnavailable;
   const quantities = CARD_FLIP_STRATEGIES.map(
     (strategy) =>
       comparison
@@ -378,7 +396,12 @@ function ComparisonRow({
             size="sm"
             nameTooltip
           />
-          <span className="sr-only sm:not-sr-only sm:ml-2 sm:min-w-0 sm:break-words">{resourceName}</span>
+          <span
+            className="sr-only sm:not-sr-only sm:ml-2 sm:min-w-0 sm:break-words"
+            lang={gameNameLang(resourceName, language)}
+          >
+            {resourceName}
+          </span>
         </span>
       </th>
       {CARD_FLIP_STRATEGIES.map((strategy, index) => {
@@ -395,10 +418,10 @@ function ComparisonRow({
             className={`p-1 text-right tabular-nums sm:p-2 ${selected === strategy ? "bg-v2-highlight text-v2-fg" : "text-v2-fg-secondary"}`}
           >
             {amount === undefined || !Number.isFinite(amount) ? (
-              cardFlipLocale.amountUnavailable
+              t.amountUnavailable
             ) : isMaximum ? (
-              <strong className="font-semibold" title={cardFlipLocale.maximumAmountDescription}>
-                <span className="sr-only">{cardFlipLocale.maximumAmount} </span>
+              <strong className="font-semibold" title={t.maximumAmountDescription}>
+                <span className="sr-only">{t.maximumAmount} </span>
                 {formatCardFlipAmount(amount)}
               </strong>
             ) : (

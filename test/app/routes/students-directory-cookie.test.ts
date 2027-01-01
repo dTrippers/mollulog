@@ -59,6 +59,7 @@ describe("student directory cookie", () => {
       `mollulog_students_filter=${encodeURIComponent(JSON.stringify(legacy))}`,
       "mollulog_students_filter",
       students,
+      "ko",
     );
 
     expect(normalized).toMatchObject({
@@ -179,11 +180,12 @@ describe("student directory cookie", () => {
         `mollulog_students_filter=${value}`,
         "mollulog_students_filter",
         students,
+        "ko",
       );
     expect(read("not-json")).toEqual(defaultStudentDirectoryFilterState);
     expect(read("%")).toEqual(defaultStudentDirectoryFilterState);
     expect(read("x".repeat(MAX_STUDENT_DIRECTORY_COOKIE_SIZE + 1))).toEqual(defaultStudentDirectoryFilterState);
-    expect(readStudentDirectoryFilterStateFromCookie(null, "mollulog_students_filter", students)).toEqual(
+    expect(readStudentDirectoryFilterStateFromCookie(null, "mollulog_students_filter", students, "ko")).toEqual(
       defaultStudentDirectoryFilterState,
     );
   });

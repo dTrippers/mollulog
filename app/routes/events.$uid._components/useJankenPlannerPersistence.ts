@@ -6,6 +6,7 @@ import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { normalizeJankenPlannerProgress } from "~/domain/planner-state";
 import type { JankenPlannerPersistenceState } from "~/lib/event-shop/plan-context";
 import { updateGuestPlanner } from "~/lib/guest-planner.client";
+import { sendOnLeave, useFlushOnLeave } from "~/lib/leave-save";
 import { jankenLocale as t } from "~/locales/ko";
 
 type JankenSaveResponse = {
@@ -47,6 +48,10 @@ export function useJankenPlannerPersistence({
   const lastDefaultProgressRef = useRef(defaultProgress);
   const loadedShopStateUidRef = useRef(shopStateUid);
   const submittedEntryRef = useRef<JankenPlannerEntry | null>(null);
+  // The last entry sent to the account and not acknowledged: the server may hold it instead of the base.
+  const unconfirmedEntryRef = useRef<JankenPlannerEntry | null>(null);
+  const sentOnLeaveRef = useRef<JankenPlannerEntry | null>(null);
+  const guestSaveRef = useRef<Promise<void>>(Promise.resolve());
   const handledResponseRef = useRef<unknown>(null);
   const guestSaveInFlightRef = useRef(false);
   const guestOverwritePendingRef = useRef(false);
@@ -78,11 +83,14 @@ export function useJankenPlannerPersistence({
       submittedEntryRef.current = submitted;
       setSaveError(null);
       setIsSavingGuestEntry(true);
+      const unconfirmed = unconfirmedEntryRef.current;
       try {
         fetcher.submit(
-          { shopStateUid, entry: submitted, base },
+          { shopStateUid, entry: submitted, base, ...(unconfirmed ? { unconfirmed } : {}) },
           { method: "post", action: "/api/planner/janken", encType: "application/json" },
         );
+        unconfirmedEntryRef.current = submitted;
+        sentOnLeaveRef.current = null;
       } catch {
         submittedEntryRef.current = null;
         setIsSavingGuestEntry(false);
@@ -115,6 +123,8 @@ export function useJankenPlannerPersistence({
       latestConflictRef.current = null;
       setIsConflict(false);
       guestOverwritePendingRef.current = false;
+      unconfirmedEntryRef.current = null;
+      sentOnLeaveRef.current = null;
       return;
     }
 
@@ -135,13 +145,16 @@ export function useJankenPlannerPersistence({
       return;
     }
 
-    const submitted = submittedEntryRef.current;
-    if (submitted && externalSavedEntry && entriesEqual(externalSavedEntry, submitted)) {
+    // A reload can show an entry this screen sent, including one sent as the page hid before it was restored.
+    const sent = [submittedEntryRef.current, sentOnLeaveRef.current].find(
+      (candidate) => candidate && externalSavedEntry && entriesEqual(externalSavedEntry, candidate),
+    );
+    if (sent) {
       baseRef.current = externalSavedEntry;
-      baselineEntryRef.current = externalSavedEntry;
+      baselineEntryRef.current = refreshedEntry;
       setSavedEntry(externalSavedEntry);
-      if (entriesEqual(currentEntry, submitted)) setEntry(externalSavedEntry);
-      submittedEntryRef.current = null;
+      if (entriesEqual(currentEntry, sent)) setEntry(refreshedEntry);
+      if (submittedEntryRef.current === sent) submittedEntryRef.current = null;
       return;
     }
 
@@ -165,6 +178,7 @@ export function useJankenPlannerPersistence({
 
     if (response.success && response.entry) {
       const submitted = submittedEntryRef.current ?? response.entry;
+      if (unconfirmedEntryRef.current === submittedEntryRef.current) unconfirmedEntryRef.current = null;
       baseRef.current = response.entry;
       baselineEntryRef.current = response.entry;
       setSavedEntry(response.entry);
@@ -177,6 +191,7 @@ export function useJankenPlannerPersistence({
       submittedEntryRef.current = null;
     } else if (response.conflict) {
       submittedEntryRef.current = null;
+      unconfirmedEntryRef.current = null;
       setIsSavingGuestEntry(false);
       setConflict(response.latest ?? null, response.error ?? t.conflict);
     } else {
@@ -260,7 +275,7 @@ export function useJankenPlannerPersistence({
       return;
     const timeout = setTimeout(() => {
       if (signedIn) submitAccountEntry(entry, baseRef.current);
-      else void saveGuestEntry(entry);
+      else guestSaveRef.current = saveGuestEntry(entry);
     }, 800);
     return () => clearTimeout(timeout);
   }, [
@@ -275,6 +290,32 @@ export function useJankenPlannerPersistence({
     submitAccountEntry,
   ]);
 
+  // Edits that the delayed save has not saved yet are saved when the screen is left.
+  useFlushOnLeave((reason) => {
+    const current = entryRef.current;
+    const unconfirmed = unconfirmedEntryRef.current;
+    if (isConflict) return;
+    if (entriesEqual(current, baselineEntryRef.current) && (!unconfirmed || entriesEqual(current, unconfirmed))) return;
+    if (!signedIn) {
+      // A browser save still running is let through first, then the edit made since.
+      void guestSaveRef.current.then(() => {
+        if (!entriesEqual(entryRef.current, baselineEntryRef.current)) return saveGuestEntry(entryRef.current);
+      });
+      return;
+    }
+    if (sentOnLeaveRef.current && entriesEqual(current, sentOnLeaveRef.current)) return;
+    // The running save outlives a screen change and carries this entry already.
+    if (reason === "unmount" && submittedEntryRef.current && entriesEqual(current, submittedEntryRef.current)) return;
+    sendOnLeave("/api/planner/janken", {
+      shopStateUid: loadedShopStateUidRef.current,
+      entry: current,
+      base: baseRef.current,
+      ...(unconfirmed ? { unconfirmed } : {}),
+    });
+    unconfirmedEntryRef.current = current;
+    sentOnLeaveRef.current = current;
+  });
+
   const reloadLatest = useCallback(() => {
     const latest = latestConflictRef.current;
     baseRef.current = latest;
@@ -282,6 +323,8 @@ export function useJankenPlannerPersistence({
     setSavedEntry(latest);
     setEntry(latest ?? createDefaultJankenPlannerEntry(defaultProgress));
     submittedEntryRef.current = null;
+    unconfirmedEntryRef.current = null;
+    sentOnLeaveRef.current = null;
     setSaveError(null);
     setIsConflict(false);
     guestOverwritePendingRef.current = false;

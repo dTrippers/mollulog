@@ -1,5 +1,9 @@
 import { HeartIcon, ShoppingBagIcon } from "@heroicons/react/16/solid";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { PlannerPeriod } from "~/domain/integrated-planner";
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages as plannerCalendarMessages } from "~/messages/planner/planner-calendar";
+import { messages } from "~/messages/planner/planner-plan-marks";
 
 export type PlannerPlanMarkState = { recruitment: boolean; shop: boolean };
 
@@ -23,8 +27,12 @@ export function hasPlannerPlanMark({ recruitment, shop }: PlannerPlanMarkState):
   return recruitment || shop;
 }
 
-export function plannerPlanMarkLabels({ recruitment, shop }: PlannerPlanMarkState): string[] {
-  return [...(recruitment ? ["모집 계획"] : []), ...(shop ? ["상점 계획"] : [])];
+export function plannerPlanMarkLabels(
+  { recruitment, shop }: PlannerPlanMarkState,
+  language: SiteLanguage = "ko",
+): string[] {
+  const t = plannerCalendarMessages[language];
+  return [...(recruitment ? [t.recruitmentPlan] : []), ...(shop ? [t.shopPlan] : [])];
 }
 
 export function PlannerPlanMarks({ state, className = "" }: { state: PlannerPlanMarkState; className?: string }) {
@@ -38,15 +46,17 @@ export function PlannerPlanMarks({ state, className = "" }: { state: PlannerPlan
 }
 
 export function PlannerPlanLegend() {
+  const language = useSiteLanguage();
+  const t = plannerCalendarMessages[language];
   return (
-    <ul aria-label="계획 표시 범례" className="flex items-center gap-3 text-xs text-muted-foreground">
+    <ul aria-label={messages[language].legend} className="flex items-center gap-3 text-xs text-muted-foreground">
       <li className="inline-flex items-center gap-1">
         <HeartIcon aria-hidden="true" className={`size-3.5 ${RECRUITMENT_ICON_CLASS}`} />
-        모집 계획
+        {t.recruitmentPlan}
       </li>
       <li className="inline-flex items-center gap-1">
         <ShoppingBagIcon aria-hidden="true" className={`size-3.5 ${SHOP_ICON_CLASS}`} />
-        상점 계획
+        {t.shopPlan}
       </li>
     </ul>
   );

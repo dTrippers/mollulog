@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { Client } from "pg";
+import { FakePostgresClient } from "../../helpers/fake-postgres";
 
 const mockWithIdentityDatabase = jest.fn();
 const mockVerifyRegistrationResponse = jest.fn<(...args: unknown[]) => Promise<unknown>>();
@@ -25,8 +28,10 @@ import {
   advancePasskeyCounterAndGetSensei,
   createPasskeyAuthenticationOptions,
   createPasskeyCreationOptions,
+  deletePasskey,
   PASSKEY_CHALLENGE_TIMEOUT_MS,
   PASSKEY_CHALLENGE_TTL_SECONDS,
+  updatePasskeyMemo,
   verifyAndCreatePasskey,
   verifyPasskeyAuthentication,
 } from "../../../app/models/passkey";
@@ -194,5 +199,45 @@ describe("passkey", () => {
     ).resolves.toMatchObject({ id: 1, username: "sensei" });
     expect(mockIdentityDb.transaction).toHaveBeenCalledTimes(1);
     expect(transactionUpdateSet).toHaveBeenCalled();
+  });
+});
+
+describe("passkey changes by the owner", () => {
+  function useFakeDatabase() {
+    const db = new FakePostgresClient({
+      passkeys: [
+        { id: 1, uid: "passkey-a", userId: 1, memo: "a" },
+        { id: 2, uid: "passkey-b", userId: 1, memo: "b" },
+        { id: 3, uid: "passkey-a", userId: 2, memo: "other" },
+      ],
+    });
+    mockWithIdentityDatabase.mockImplementation(async (_env, _name, operation: unknown) =>
+      (operation as (value: unknown) => unknown)(drizzle(db as unknown as Client)),
+    );
+    return db;
+  }
+
+  it("deletes only the named passkey of its owner", async () => {
+    const db = useFakeDatabase();
+
+    await deletePasskey({} as Env, sensei, "passkey-a");
+
+    expect(db.statements).toEqual([
+      'delete from "passkeys" where ("passkeys"."user_id" = $1 and "passkeys"."uid" = $2)',
+    ]);
+    expect(db.parameters).toEqual([[1, "passkey-a"]]);
+    expect(db.tables.passkeys.map((row) => row.id)).toEqual([2, 3]);
+  });
+
+  it("renames only the named passkey of its owner", async () => {
+    const db = useFakeDatabase();
+
+    await updatePasskeyMemo({} as Env, sensei, "passkey-a", "renamed");
+
+    expect(db.statements).toEqual([
+      'update "passkeys" set "memo" = $1, "updated_at" = $2 where ("passkeys"."user_id" = $3 and "passkeys"."uid" = $4)',
+    ]);
+    expect(db.parameters).toEqual([["renamed", expect.any(String), 1, "passkey-a"]]);
+    expect(db.tables.passkeys.map((row) => row.memo)).toEqual(["renamed", "b", "other"]);
   });
 });

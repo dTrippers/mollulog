@@ -128,6 +128,58 @@ describe("chatAnswerCopyText", () => {
     ).toBe("결론입니다.\n\n사용률\n- 루나틱: 미카 99.8%, 아리스 44.1%\n- 토먼트: 미카 –, 아리스 0.0%");
   });
 
+  it("copies a raid party card as its formation in words, in block order", () => {
+    expect(
+      chatAnswerCopyText({
+        text: "",
+        blocks: [
+          { type: "markdown", text: "기록입니다." },
+          {
+            type: "raid_party",
+            sourceId: "s1",
+            rank: 38_392,
+            score: 70_000_000,
+            parties: [
+              [
+                { uid: "10059", name: "미카", studentTier: 5, weaponTier: 2, isAssist: false },
+                null,
+                { uid: "10000", name: "아로나", studentTier: 3, weaponTier: 0, isAssist: true },
+              ],
+            ],
+          },
+        ],
+        sources: [],
+        limitations: [],
+      }),
+    ).toBe("기록입니다.\n\n38,392위 기록 (점수 70,000,000점)\n- 1파티: 미카 5성·전용무기 2성, 아로나 3성(조력)");
+  });
+
+  it("copies a popular formation as its place, usage share and parties", () => {
+    expect(
+      chatAnswerCopyText({
+        text: "",
+        blocks: [
+          { type: "markdown", text: "조합입니다." },
+          {
+            type: "raid_combo",
+            sourceId: "s1",
+            place: 1,
+            count: 2800,
+            sampleSize: 20_000,
+            maxRank: 3,
+            maxScore: 44_000_000,
+            parties: [
+              [{ uid: "10059", name: "미카" }, null, { uid: "10000", name: null }],
+              [{ uid: "10001", name: "플라나" }],
+            ],
+          },
+        ],
+        sources: [],
+        limitations: [],
+      }),
+    ).toBe("조합입니다.\n\n인기 조합 #1 (사용 비율 14%)\n- 1파티: 미카, 알 수 없는 학생\n- 2파티: 플라나");
+  });
+
   it("copies an unnamed points series as bare values", () => {
     expect(
       chatAnswerCopyText({
@@ -229,6 +281,47 @@ describe("stored value parsers", () => {
     expect(parseChatMessageStatus("insufficient_evidence")).toBe("insufficient_evidence");
     expect(parseChatMessageFailureCode("member_data_unavailable")).toBe("member_data_unavailable");
     expect(parseChatMessageFailureCode(null)).toBeNull();
+  });
+
+  it("keeps an answer's links after persistence", () => {
+    const answer = {
+      text: "Answer",
+      blocks: [{ type: "plaintext", text: "Answer" }],
+      sources: [],
+      limitations: [],
+      links: [{ type: "page", page: "pyroxene_planner" }],
+    };
+    expect(parseChatAnswer(JSON.parse(JSON.stringify(answer)))).toEqual(answer);
+  });
+
+  it("keeps an answer's student mentions, chart students and popular formations after persistence", () => {
+    const answer = {
+      text: "Answer",
+      blocks: [
+        { type: "markdown", text: "미카", students: [{ start: 0, end: 2, uid: "10059", name: "미카" }] },
+        {
+          type: "bar_chart",
+          title: "사용률",
+          unit: "percent",
+          categories: ["미카"],
+          series: [{ name: null, sourceIds: ["s1"], values: [1] }],
+          categoryStudents: ["10059"],
+        },
+        {
+          type: "raid_combo",
+          sourceId: "s1",
+          place: 2,
+          count: 1,
+          sampleSize: 10,
+          maxRank: 1,
+          maxScore: 100,
+          parties: [[{ uid: "10059", name: null }]],
+        },
+      ],
+      sources: [],
+      limitations: [],
+    };
+    expect(parseChatAnswer(JSON.parse(JSON.stringify(answer)))).toStrictEqual(answer);
   });
 
   it("keeps valid source subjects after persistence and drops malformed ones", () => {

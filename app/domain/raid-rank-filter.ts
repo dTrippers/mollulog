@@ -3,6 +3,55 @@ import type { RaidPartyStudentMap } from "./raid-party";
 
 export type RaidRankStudentFilter = { uid: string; tiers: number[] };
 
+/** Records on a page of the ranks screen. */
+export const RANKS_PER_PAGE = 10;
+
+/** The query parameter of a student a link includes in or excludes from the ranks screen: `uid`, or `uid:tier`. */
+export function raidRankStudentParam({ uid, tier }: { uid: string; tier: number | null }): string {
+  return tier === null ? uid : `${uid}:${tier}`;
+}
+
+function parseRaidRankStudentParam(value: string): { uid: string; tier: number | null } | null {
+  const match = /^([^:\s]+)(?::(\d+))?$/.exec(value.trim());
+  if (!match) return null;
+  if (match[2] === undefined) return { uid: match[1] as string, tier: null };
+  // The total tier: 1–5 stars, 6–9 exclusive weapon levels 1–4.
+  const tier = Number(match[2]);
+  return tier >= 1 && tier <= 9 ? { uid: match[1] as string, tier } : null;
+}
+
+function parseRaidRankStudentParams(values: string[]): RaidRankStudentFilter[] {
+  const students: RaidRankStudentFilter[] = [];
+  for (const value of values) {
+    const parsed = parseRaidRankStudentParam(value);
+    if (!parsed) continue;
+    const found = students.find((student) => student.uid === parsed.uid);
+    if (!found) {
+      students.push({ uid: parsed.uid, tiers: parsed.tier === null ? [] : [parsed.tier] });
+    } else if (parsed.tier === null || found.tiers.length === 0) {
+      // A student named without a tier is any tier, which the tiers named beside it do not narrow.
+      found.tiers = [];
+    } else if (!found.tiers.includes(parsed.tier)) {
+      found.tiers.push(parsed.tier);
+    }
+  }
+  return students;
+}
+
+/**
+ * The students a link to the ranks screen includes and excludes: every `include` and `exclude` parameter, each `uid` for
+ * any tier or `uid:tier` for one total tier. A parameter that is neither is skipped.
+ */
+export function parseRaidRankStudentLinkParams(searchParams: URLSearchParams): {
+  includeStudents: RaidRankStudentFilter[];
+  excludeStudents: RaidRankStudentFilter[];
+} {
+  return {
+    includeStudents: parseRaidRankStudentParams(searchParams.getAll("include")),
+    excludeStudents: parseRaidRankStudentParams(searchParams.getAll("exclude")),
+  };
+}
+
 export type RaidRankFilterState = {
   filterNotOwned: boolean;
   allowBorrowedStudent: boolean;
@@ -30,6 +79,19 @@ export function mergeFilteredStudents(
     results.push(toMerge);
   }
   return results;
+}
+
+/**
+ * Adds one tier of a student to the exclusions and keeps the tiers excluded before it. A student already excluded at
+ * any tier stays so.
+ */
+export function addExcludedStudentTier(
+  prev: RaidRankStudentFilter[],
+  { uid, tier }: { uid: string; tier: number },
+): RaidRankStudentFilter[] {
+  const tiers = prev.find((student) => student.uid === uid)?.tiers;
+  if (tiers && (tiers.length === 0 || tiers.includes(tier))) return prev;
+  return mergeFilteredStudents(prev, { uid, tiers: [...(tiers ?? []), tier] });
 }
 
 type RaidRankApiStudentFilter = {
@@ -60,7 +122,8 @@ export function buildRaidRankApiFilter({
     uid: student.uid,
     tiers: student.tiers.map((totalTier) => {
       const { tier, weaponTier } = convertTier(totalTier);
-      return weaponTier !== undefined && weaponTier > 0 ? [tier, weaponTier] : [tier];
+      // The API reads [5] as five stars with any exclusive weapon level, and [5, 0] as five stars without the weapon.
+      return tier === 5 ? [tier, weaponTier ?? 0] : [tier];
     }),
   });
   const includeStudents = filterState.includeStudents.map(toApiStudentFilter);

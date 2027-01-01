@@ -1,3 +1,4 @@
+import { mergedRecruitmentGroupEntryUid } from "~/domain/pyroxene-recruitment-group-entry";
 import { getRecruitmentFavoriteKey } from "~/domain/recruitment-identity";
 import {
   CALL_CHARGE_ANCHOR_TIMELINE_UID,
@@ -30,6 +31,7 @@ import { getStudentDirectoryStudents } from "~/models/student-directory";
 import type { TimelineContent, TimelineContentType } from "~/models/timeline-content";
 import { findEventsForRecruitmentStudent } from "~/models/timeline-content.server";
 import { getFutureRaidRows, getTimelineContent, getTimelineContents } from "~/models/timeline-dates.server";
+import { KOREAN_PLANNER_NAMER, type PlannerNamer } from "~/views/planner-namer";
 
 const EVENT_CONTENT_TYPES: TimelineContentType[] = ["event", "main_story", "pickup"];
 const MAIN_STORY_PYROXENE_PER_EPISODE = 60;
@@ -82,7 +84,10 @@ export type PyroxenePlannerContent =
       until: UtcIsoString;
     };
 
-export function buildMainStoryRewardContents(volumes: MainStoryVolume[]): PyroxenePlannerContent[] {
+export function buildMainStoryRewardContents(
+  volumes: MainStoryVolume[],
+  namer: PlannerNamer = KOREAN_PLANNER_NAMER,
+): PyroxenePlannerContent[] {
   const contents: PyroxenePlannerContent[] = [];
 
   for (const volume of volumes) {
@@ -100,7 +105,11 @@ export function buildMainStoryRewardContents(volumes: MainStoryVolume[]): Pyroxe
           kind: "event",
           uid: `main-story-reward:${part.uid}`,
           recruitmentGroupUid: null,
-          name: formatMainStoryRewardName(volumeTitle, chapter.chapterNumber, chapter.name, part.name),
+          name: namer.content({
+            contentType: "main_story",
+            contentUid: part.uid,
+            name: formatMainStoryRewardName(volumeTitle, chapter.chapterNumber, chapter.name, part.name),
+          }),
           imageUrl: null,
           since: rewardAt,
           until: toUtcIso(new Date(new Date(rewardAt).getTime() + MAIN_STORY_REWARD_ACTIVE_MS)),
@@ -161,6 +170,7 @@ function toRecruitmentDetail(
   recruitment: RecruitmentGroup["recruitments"][number],
   studentsMap: Awaited<ReturnType<typeof getAllStudentsMap>>,
   acquisitionTypes: Map<string, string | null>,
+  namer: PlannerNamer,
   sourceContentUid?: string,
 ): PyroxeneRecruitmentDetail {
   return {
@@ -173,7 +183,10 @@ function toRecruitmentDetail(
       ? {
           uid: getRecruitmentFavoriteKey(recruitment),
           imageUid: recruitment.student?.uid ?? null,
-          name: recruitment.student?.name ?? recruitment.studentName,
+          name: namer.student(
+            recruitment.student?.uid ?? null,
+            recruitment.student?.name ?? recruitment.studentName,
+          ),
           // A featured student named only by name has no confirmed tier.
           initialTier: recruitment.student
             ? (studentsMap[recruitment.student.uid]?.initialTier ?? recruitment.student.initialTier ?? null)
@@ -204,6 +217,8 @@ export async function getPyroxenePlannerContents(
   env: Env,
   forceRefresh = false,
   ctx?: ExecutionContext,
+  // The names of the page's language. Without it the contents carry their Korean names.
+  namer: PlannerNamer = KOREAN_PLANNER_NAMER,
 ): Promise<PyroxenePlannerContent[]> {
   const now = nowUtcIso();
   const [eventContents, raidContents, mainStories, callChargeAnchor] = await Promise.all([
@@ -217,7 +232,7 @@ export async function getPyroxenePlannerContents(
   }
   const raidUids = new Set(raidContents.map((c) => c.uid));
   const raidRowsByUid = new Map(raidContents.map((row) => [row.uid, row]));
-  const mainStoryRewardContents = buildMainStoryRewardContents(mainStories);
+  const mainStoryRewardContents = buildMainStoryRewardContents(mainStories, namer);
   const allContents: (TimelineContent | PyroxenePlannerContent)[] = [
     ...eventContents.filter((c) => !raidUids.has(c.uid)),
     ...raidContents,
@@ -314,14 +329,16 @@ export async function getPyroxenePlannerContents(
         if (!until) return [];
 
         if (!shared) {
-          const recruitments = ownRecruitments.map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes));
+          const recruitments = ownRecruitments.map((r) =>
+            toRecruitmentDetail(r, studentsMap, acquisitionTypes, namer),
+          );
 
           return [
             {
               kind: "event" as const,
               uid: content.uid,
               recruitmentGroupUid: contentGroupUid,
-              name: content.name,
+              name: namer.content(content),
               imageUrl: content.imageUrl,
               since: content.startAt,
               until,
@@ -342,7 +359,7 @@ export async function getPyroxenePlannerContents(
           kind: "event" as const,
           uid: content.uid,
           recruitmentGroupUid: contentGroupUid,
-          name: content.name,
+          name: namer.content(content),
           imageUrl: content.imageUrl,
           since: content.startAt,
           until,
@@ -351,7 +368,7 @@ export async function getPyroxenePlannerContents(
           recruitmentRuleSet: ownRecruitmentGroup
             ? getRecruitmentRuleSet(ownRecruitmentGroup.startAt, callChargeAnchor.startAt)
             : "legacy_points",
-          recruitments: ownRecruitments.map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes)),
+          recruitments: ownRecruitments.map((r) => toRecruitmentDetail(r, studentsMap, acquisitionTypes, namer)),
           ...(ownRecruitmentGroup
             ? { recruitmentPool: buildRecruitmentPoolInfo(ownRecruitmentGroup, recruitmentPoolStudents) }
             : {}),
@@ -369,6 +386,7 @@ export async function getPyroxenePlannerContents(
             r,
             studentsMap,
             acquisitionTypes,
+            namer,
             findEventsForRecruitmentStudent(siblingEvents, r.student?.uid ?? null)[0]?.uid,
           ),
         );
@@ -377,9 +395,9 @@ export async function getPyroxenePlannerContents(
           rewardOnlyEntry,
           {
             kind: "event" as const,
-            uid: `group:${recruitmentGroupUid}`,
+            uid: mergedRecruitmentGroupEntryUid(recruitmentGroupUid),
             recruitmentGroupUid,
-            name: sortedSiblings.map((sibling) => sibling.name).join(" / "),
+            name: sortedSiblings.map((sibling) => namer.content(sibling)).join(" / "),
             imageUrl: null,
             since: group?.startAt ? toUtcIso(group.startAt) : content.startAt,
             until: group?.endAt ? toUtcIso(group.endAt) : until,
@@ -412,6 +430,13 @@ export async function getPyroxenePlannerContents(
           until = until ?? schedule.endAt;
           raidBossImageUrl = bossImageUrl(schedule.raidBoss.uid);
         }
+        raidName = namer.content({
+          contentType: "raid",
+          contentUid: raidRow.contentUid,
+          name: raidName,
+          nameI18n: { ...content.nameI18n, ko: raidName },
+          raidBossUid: schedule?.raidBoss.uid,
+        });
 
         if (!until) return [];
 

@@ -61,7 +61,7 @@ describe("utils.event-shop loader", () => {
 
 describe("utils.event-shop meta", () => {
   it("gives the empty page a link preview title", () => {
-    expect(meta({ location: { pathname: "/utils/event-shop" } } as never)).toEqual(
+    expect(meta({ location: { pathname: "/utils/event-shop" }, matches: [] } as never)).toEqual(
       expect.arrayContaining([
         { title: "이벤트 상점 계산기 | 몰루로그" },
         { property: "og:title", content: "이벤트 상점 계산기" },

@@ -1,6 +1,9 @@
 import { ExclamationCircleIcon } from "@heroicons/react/16/solid";
 import { useEffect, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { parseUtcTimestamp, type UtcIsoString } from "~/lib/date-time";
+import { DEFAULT_SITE_LANGUAGE, type SiteLanguage } from "~/lib/site-language";
+import { messages as commentMessages } from "~/messages/comments/comment";
 import type { NestedComment } from "~/models/content";
 import { CommentComposer, type CommentVisibility } from "./CommentComposer";
 import { CommentItem, type CommentNoun } from "./CommentItem";
@@ -42,22 +45,27 @@ export function sortByCreatedAt<T extends { createdAt: string }>(items: readonly
   return [...items].sort((a, b) => a.createdAt.localeCompare(b.createdAt));
 }
 
-export function formatRelativePast(createdAt: UtcIsoString, now: UtcIsoString): string {
+export function formatRelativePast(
+  createdAt: UtcIsoString,
+  now: UtcIsoString,
+  language: SiteLanguage = DEFAULT_SITE_LANGUAGE,
+): string {
+  const t = commentMessages[language];
   const diffMinutes = Math.max(
     0,
     Math.floor((parseUtcTimestamp(now).valueOf() - parseUtcTimestamp(createdAt).valueOf()) / 60000),
   );
   if (diffMinutes < 1) {
-    return "방금";
+    return t.justNow;
   }
   if (diffMinutes < 60) {
-    return `${diffMinutes}분 전`;
+    return t.minutesAgo({ minutes: diffMinutes });
   }
   const hours = Math.floor(diffMinutes / 60);
   if (hours < 24) {
-    return `${hours}시간 전`;
+    return t.hoursAgo({ hours });
   }
-  return `${Math.floor(hours / 24)}일 전`;
+  return t.daysAgo({ days: Math.floor(hours / 24) });
 }
 
 // Opinions in posting order. Replies sit under their parent, in the parent's content column. One inline editor or reply
@@ -70,7 +78,7 @@ export function CommentThread({
   actions,
   onInlineComposerChange,
   saveFailure = null,
-  noun = "의견",
+  noun = "opinion",
   showEditVisibility = true,
 }: {
   comments: NestedComment[];
@@ -85,6 +93,8 @@ export function CommentThread({
   // Whether the editor of a top-level entry offers the visibility choice. Without it an edit keeps the entry's own.
   showEditVisibility?: boolean;
 }) {
+  const language = useSiteLanguage();
+  const t = commentMessages[language];
   const [replyingTo, setReplyingTo] = useState<string | null>(null);
   const [editingUid, setEditingUid] = useState<string | null>(null);
   const [restored, setRestored] = useState<CommentSaveFailure | null>(null);
@@ -113,7 +123,7 @@ export function CommentThread({
   useEffect(() => () => onInlineComposerChange?.(false), [onInlineComposerChange]);
 
   const confirmDelete = (commentUid: string) => {
-    if (window.confirm(`${noun}을 삭제할까요?`)) {
+    if (window.confirm(t.entries[noun].confirmDelete)) {
       actions.onDelete(commentUid);
     }
   };
@@ -128,7 +138,7 @@ export function CommentThread({
           <CommentItem
             key={comment.uid}
             comment={comment}
-            timeLabel={formatRelativePast(comment.createdAt, now)}
+            timeLabel={formatRelativePast(comment.createdAt, now, language)}
             level="top"
             noun={noun}
             canReply={actions.canReply && comment.visibility === "public"}
@@ -150,8 +160,8 @@ export function CommentThread({
               editing ? (
                 <>
                   <CommentComposer
-                    label={`${noun} 수정`}
-                    placeholder={`${noun}을 수정해주세요`}
+                    label={t.entries[noun].edit}
+                    placeholder={t.entries[noun].editPlaceholder}
                     initialBody={
                       restored?.mode === "update" && restored.commentUid === comment.uid ? restored.body : comment.body
                     }
@@ -161,7 +171,7 @@ export function CommentThread({
                         : comment.visibility
                     }
                     showVisibility={showEditVisibility}
-                    submitLabel="저장"
+                    submitLabel={t.save}
                     submitKind="save"
                     disabled={submitting}
                     autoFocus
@@ -186,7 +196,7 @@ export function CommentThread({
                     <CommentItem
                       key={reply.uid}
                       comment={reply}
-                      timeLabel={formatRelativePast(reply.createdAt, now)}
+                      timeLabel={formatRelativePast(reply.createdAt, now, language)}
                       level="reply"
                       noun={noun}
                       canReply={false}
@@ -203,8 +213,8 @@ export function CommentThread({
                         replyEditing ? (
                           <>
                             <CommentComposer
-                              label="답글 수정"
-                              placeholder="답글을 수정해주세요"
+                              label={t.editReply}
+                              placeholder={t.editReplyPlaceholder}
                               initialBody={
                                 restored?.mode === "update" && restored.commentUid === reply.uid
                                   ? restored.body
@@ -212,7 +222,7 @@ export function CommentThread({
                               }
                               initialVisibility={reply.visibility}
                               showVisibility={false}
-                              submitLabel="저장"
+                              submitLabel={t.save}
                               submitKind="save"
                               disabled={submitting}
                               autoFocus
@@ -236,11 +246,11 @@ export function CommentThread({
             {replying ? (
               <div className="mt-3">
                 <CommentComposer
-                  label="답글 작성"
-                  placeholder="답글을 남겨보세요"
+                  label={t.writeReply}
+                  placeholder={t.replyPlaceholder}
                   initialBody={restored?.mode === "reply" && restored.commentUid === comment.uid ? restored.body : ""}
                   showVisibility={false}
-                  submitLabel="답글 등록"
+                  submitLabel={t.postReply}
                   disabled={submitting}
                   autoFocus
                   onSubmit={(body) => {

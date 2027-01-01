@@ -1,6 +1,8 @@
 import { XMarkIcon } from "@heroicons/react/16/solid";
 import type { ReactNode } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/common/removable-chip";
 import { v2FocusRing } from "../layout/styles";
 
 export function RemovableChip({
@@ -14,11 +16,12 @@ export function RemovableChip({
   onRemove: () => void;
   className?: string;
 }) {
+  const t = messages[useSiteLanguage()];
   return (
     <button
       type="button"
       data-removable-chip
-      aria-label={ariaLabel ?? `${typeof label === "string" ? label : "조건"} 해제`}
+      aria-label={ariaLabel ?? t.remove({ label: typeof label === "string" ? label : t.filter })}
       onClick={onRemove}
       className={cn("group inline-flex min-h-8 cursor-pointer items-center justify-center rounded-full px-0 text-xs text-v2-fg-secondary sm:min-h-7", v2FocusRing, className)}
     >

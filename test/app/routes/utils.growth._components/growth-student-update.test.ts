@@ -20,4 +20,16 @@ describe("growth student update", () => {
     expect(merged.tier).toBe(4);
     expect(merged.resourceRequirements).toEqual(base.resourceRequirements);
   });
+
+  it("keeps the name on the screen when a saved row comes back without its English name", () => {
+    const shown = { ...base, name: "Shiroko" };
+    const response = { ...base, name: "Name unavailable", namesUnavailable: true, tier: 4 };
+
+    const merged = mergeGrowthStudentUpdate(shown, response);
+
+    expect(merged.name).toBe("Shiroko");
+    expect(merged.tier).toBe(4);
+    expect(merged.namesUnavailable).toBe(true);
+    expect(mergeGrowthStudentUpdate(merged, { ...base, name: "Shiroko" }).namesUnavailable).toBeUndefined();
+  });
 });

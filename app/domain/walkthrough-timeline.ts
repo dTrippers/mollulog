@@ -8,6 +8,9 @@ export const WALKTHROUGH_TIMELINE_LIMITS = {
   actionsPerStep: 20,
 } as const;
 
+// The most characters the editor's title field takes.
+export const WALKTHROUGH_TIMELINE_TITLE_MAX_LENGTH = 100;
+
 export const WALKTHROUGH_TIMELINE_VISIBILITIES = ["public", "unlisted", "private"] as const;
 export type WalkthroughTimelineVisibility = (typeof WALKTHROUGH_TIMELINE_VISIBILITIES)[number];
 
@@ -162,7 +165,7 @@ function assertAction(value: unknown, path: string, draft: boolean): asserts val
   if (value.copied !== undefined && typeof value.copied !== "boolean") {
     throw new InvalidWalkthroughTimelineDocumentError(`${path}.copied 값이 올바른 boolean이 아니에요.`);
   }
-  if ((value.kind === "student_ex" || value.kind === "normal_skill") && !value.studentUid) {
+  if (!draft && (value.kind === "student_ex" || value.kind === "normal_skill") && !value.studentUid) {
     throw new InvalidWalkthroughTimelineDocumentError(`${path}.studentUid 값이 필요해요.`);
   }
   if (!draft && (value.kind === "free_text" || value.kind === "boss_gimmick") && !value.text) {

@@ -15,6 +15,7 @@ import {
   calculateAbilityReleaseRequirements,
   calculateCharacterExpDifference,
   calculateCumulativeTierEleph,
+  calculateEquipmentRequiredExp,
   calculateEquipmentResourceItems,
   calculateGearResourceItems,
   calculateLevelRequiredExp,
@@ -40,9 +41,78 @@ import { getStudentGrowthResourceRequirements } from "../../../app/models/growth
 const mockedRunQuery = runQuery as jest.MockedFunction<typeof runQuery>;
 
 describe("growth-resource", () => {
+  const levelSixCosts = [12, 16, 10].map((amount, index) => ({
+    amount,
+    item: { uid: String(150 + index), rarity: 4 },
+  }));
+
+  it.each([
+    { max: 6, costs: levelSixCosts, available: true },
+    { max: 6, costs: [], available: false },
+    { max: 6, costs: levelSixCosts.slice(0, 2), available: false },
+    { max: 6, costs: [levelSixCosts[0], levelSixCosts[0], levelSixCosts[2]], available: false },
+    { max: 5, costs: levelSixCosts, available: false },
+    { max: null, costs: levelSixCosts, available: false },
+  ])("calculates EX 5→6 once and exposes incomplete data ($max, $available)", async ({ max, costs, available }) => {
+    mockedRunQuery.mockReset();
+    mockedRunQuery.mockResolvedValueOnce({ data: { students: [{ uid: "student", ex6: costs }] } } as never);
+    if (available) mockedRunQuery.mockResolvedValueOnce({ data: { items: [] } } as never);
+    const student = {
+      uid: "student",
+      initialTier: 3,
+      tier: 3,
+      level: null,
+      skillEx: 5,
+      skillNormal: null,
+      skillEnhanced: null,
+      skillSub: null,
+      equip1: null,
+      equip2: null,
+      equip3: null,
+      equipSpecial: null,
+      targetLevel: null,
+      targetSkillEx: 6,
+      targetSkillNormal: null,
+      targetSkillEnhanced: null,
+      targetSkillSub: null,
+      targetEquip1: null,
+      targetEquip2: null,
+      targetEquip3: null,
+      targetEquipSpecial: null,
+      targetTier: null,
+    };
+    const requirements = await getStudentGrowthResourceRequirements(
+      { DISABLE_CACHE: "true" } as unknown as Env,
+      [student],
+      { student: { exSkillMaxLevel: max, equipments: [] } } as never,
+      new Map(),
+    );
+    expect(requirements.student.skillUnavailable).toBe(!available);
+    const amounts = Object.fromEntries(requirements.student.items.map(({ uid, amount }) => [uid, amount]));
+    expect(amounts).toEqual(available ? { "150": 12, "151": 16, "152": 10 } : {});
+  });
   it("calculates exact character exp difference between levels", () => {
     expect(calculateCharacterExpDifference(1, 2)).toBe(10);
     expect(calculateCharacterExpDifference(80, 90)).toBe(635355);
+  });
+
+  it("never needs less character exp for a level than for the one before", () => {
+    const perLevel = Array.from({ length: 89 }, (_, index) => calculateCharacterExpDifference(index + 1, index + 2));
+    expect(perLevel.every((exp) => exp > 0)).toBe(true);
+    expect(perLevel).toEqual([...perLevel].sort((left, right) => left - right));
+  });
+
+  it("adds up the enhancement exp of all three equipment slots", () => {
+    expect(
+      calculateEquipmentRequiredExp({
+        equip1: 1,
+        targetEquip1: 2,
+        equip2: 2,
+        targetEquip2: 3,
+        equip3: 3,
+        targetEquip3: 4,
+      }),
+    ).toBe(1_841 + 5_456 + 12_326);
   });
 
   it("breaks character exp into the smallest report set that still covers the requirement", () => {
@@ -225,12 +295,15 @@ describe("growth-resource", () => {
     ]);
   });
 
-  it("calculates T10 equipment blueprint requirements from SchaleDB recipe pattern", () => {
+  it.each([
+    { currentTier: 8, targetTier: 9, amounts: { "101008": 50, "101006": 15, "101005": 10 } },
+    { currentTier: 9, targetTier: 10, amounts: { "101009": 60, "101007": 20, "101006": 10 } },
+  ])("calculates T$targetTier equipment blueprint requirements", (row) => {
     expect(
       calculateEquipmentResourceItems(
         {
-          equip1: 9,
-          targetEquip1: 10,
+          equip1: row.currentTier,
+          targetEquip1: row.targetTier,
           equip2: null,
           targetEquip2: null,
           equip3: null,
@@ -238,29 +311,11 @@ describe("growth-resource", () => {
         },
         ["hat", "hairpin", "watch"],
       ),
-    ).toEqual([
-      {
-        uid: "101009",
-        type: ResourceTypeEnum.Equipment,
-        rarity: 1,
-        amount: 60,
-        source: "equipment",
-      },
-      {
-        uid: "101007",
-        type: ResourceTypeEnum.Equipment,
-        rarity: 1,
-        amount: 20,
-        source: "equipment",
-      },
-      {
-        uid: "101006",
-        type: ResourceTypeEnum.Equipment,
-        rarity: 1,
-        amount: 10,
-        source: "equipment",
-      },
-    ]);
+    ).toEqual(
+      Object.entries(row.amounts)
+        .sort(([left], [right]) => Number(right) - Number(left))
+        .map(([uid, amount]) => ({ uid, type: ResourceTypeEnum.Equipment, rarity: 1, amount, source: "equipment" })),
+    );
   });
 
   it("maps equipment blueprint choice boxes by tier", () => {

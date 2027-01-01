@@ -5,11 +5,20 @@ import { TierFace, tierMeaning } from "~/components/v2/features/students/TierFac
 import { v2FocusRing } from "~/components/v2/layout/styles";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
 import { ToggleChip } from "~/components/v2/primitives/ToggleChip";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import type { RaidRankStudentFilter } from "~/domain/raid-rank-filter";
 import { filterStudentByName } from "~/filters/student";
+import type { GameTextLanguage } from "~/lib/game-text";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/raid-season/raid-rank-student-picker";
 
-export type PickableStudent = { uid: string; name: string; altNames?: string[]; tiers: number[] };
+export type PickableStudent = {
+  uid: string;
+  name: string;
+  nameLanguage?: GameTextLanguage;
+  altNames?: string[];
+  tiers: number[];
+};
 
 const RESULT_LIMIT = 6;
 
@@ -27,16 +36,18 @@ export function RaidRankStudentPicker({
   onSelect: (student: RaidRankStudentFilter) => void;
   onRemove: (uid: string) => void;
 }) {
+  const language = useSiteLanguage();
+  const text = messages[language];
   const [search, setSearch] = useState("");
   const results = useMemo(() => {
     const trimmed = search.trim();
     if (!trimmed) return [];
-    return filterStudentByName(trimmed, students, RESULT_LIMIT);
-  }, [search, students]);
+    return filterStudentByName(trimmed, students, RESULT_LIMIT, language);
+  }, [language, search, students]);
 
   return (
     <div className="flex flex-col gap-2">
-      <SearchInput value={search} onChange={setSearch} aria-label={label} placeholder="학생 이름" />
+      <SearchInput value={search} onChange={setSearch} aria-label={label} placeholder={text.placeholder} />
       {results.length > 0 ? (
         <ul className="flex flex-col gap-0.5">
           {results.map((student) => (
@@ -47,14 +58,16 @@ export function RaidRankStudentPicker({
                   onSelect({ uid: student.uid, tiers: [] });
                   setSearch("");
                 }}
-                aria-label={`${student.name} 추가`}
+                aria-label={text.add({ name: student.name || text.unknownStudent })}
                 className={cn(
                   "flex min-h-8 w-full cursor-pointer items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm text-v2-fg hover:bg-v2-hover v2-interaction-transition",
                   v2FocusRing,
                 )}
               >
                 <RoundStudentImage studentUid={student.uid} size={6} />
-                <span className="min-w-0 flex-1 truncate">{student.name}</span>
+                <span lang={student.nameLanguage} className="min-w-0 flex-1 truncate">
+                  {student.name || text.unknownStudent}
+                </span>
               </button>
             </li>
           ))}
@@ -64,16 +77,18 @@ export function RaidRankStudentPicker({
         <ul className="flex flex-col divide-y divide-v2-divider">
           {selected.map(({ uid, tiers }) => {
             const student = students.find((candidate) => candidate.uid === uid);
-            const name = student?.name ?? "알 수 없는 학생";
+            const name = student?.name || text.unknownStudent;
             return (
               <li key={uid} className="flex flex-col gap-1.5 py-1.5 first:pt-0 last:pb-0">
                 <div className="flex items-center gap-2">
                   <RoundStudentImage studentUid={uid} size={6} />
-                  <span className="min-w-0 grow truncate text-sm font-medium text-v2-fg">{name}</span>
+                  <span lang={student?.nameLanguage} className="min-w-0 grow truncate text-sm font-medium text-v2-fg">
+                    {name}
+                  </span>
                   <button
                     type="button"
                     onClick={() => onRemove(uid)}
-                    aria-label={`${name} 제거`}
+                    aria-label={text.remove({ name })}
                     className={cn(
                       "inline-flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md text-v2-fg-tertiary hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",
                       v2FocusRing,
@@ -88,7 +103,7 @@ export function RaidRankStudentPicker({
                     onPressedChange={() => onSelect({ uid, tiers: [] })}
                     className="px-1.5"
                   >
-                    전체
+                    {text.all}
                   </ToggleChip>
                   {(student?.tiers ?? [])
                     .slice()
@@ -99,7 +114,7 @@ export function RaidRankStudentPicker({
                         <ToggleChip
                           key={tier}
                           pressed={pressed}
-                          ariaLabel={tierMeaning(tier)}
+                          ariaLabel={tierMeaning(tier, language)}
                           onPressedChange={() =>
                             onSelect({
                               uid,

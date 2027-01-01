@@ -12,7 +12,10 @@ import {
   unpinComment,
   updateComment,
 } from "~/models/content.server";
-import { classifyAndPersistRecruitmentOpinion } from "~/models/recruitment-opinion-classifier.server";
+import {
+  classifyAndPersistRecruitmentOpinion,
+  skipRecruitmentOpinionClassification,
+} from "~/models/recruitment-opinion-classifier.server";
 import { getHideRecruitmentOpinions } from "~/models/sensei";
 
 export type CommentResponse = {
@@ -57,6 +60,24 @@ export const loader = async ({ request, params, context }: LoaderFunctionArgs) =
   return getCommentsResponse(env, contentUid, currentUser, ctx);
 };
 
+// Each classification is a paid model call, so each Sensei has a limit on them. A refused one still keeps the opinion.
+// The key prefix keeps this count apart from the questions counted by the same limiter.
+async function classifyWithinLimit(
+  env: Env,
+  userId: number,
+  job: { postUid: string; body: string },
+  ctx: ExecutionContext,
+): Promise<void> {
+  const { success } = await env.QUESTION_RATE_LIMITER.limit({ key: `opinion:${userId}` });
+  if (success) await classifyAndPersistRecruitmentOpinion(env, job, ctx);
+  else await skipRecruitmentOpinionClassification(env, job, ctx);
+}
+
+// The request body is only typed, not checked: a stored value that is not a string breaks every screen showing it.
+function isBodyText(body: unknown): body is string {
+  return typeof body === "string" && body.length > 0;
+}
+
 export type ActionData = {
   action: "create" | "createSubcomment" | "update" | "delete" | "pin" | "unpin";
   body?: string;
@@ -82,7 +103,7 @@ export const action = async ({ request, params, context }: ActionFunctionArgs) =
     actionData.action === "create" ? await getContentRecruitmentPeriod(env, contentUid, { ctx }) : null;
   const commentOptions = { recruitmentPeriodStartAt: recruitmentPeriod?.startAt ?? null, ctx };
   if (actionData.action === "create") {
-    if (!actionData.body) {
+    if (!isBodyText(actionData.body)) {
       throw new Response("Body is required", { status: 400 });
     }
     const commentUid = await createComment(
@@ -94,10 +115,10 @@ export const action = async ({ request, params, context }: ActionFunctionArgs) =
       commentOptions,
     );
     if (recruitmentPeriod && Date.now() >= new Date(recruitmentPeriod.startAt).getTime()) {
-      ctx.waitUntil(classifyAndPersistRecruitmentOpinion(env, { postUid: commentUid, body: actionData.body }, ctx));
+      ctx.waitUntil(classifyWithinLimit(env, currentUser.id, { postUid: commentUid, body: actionData.body }, ctx));
     }
   } else if (actionData.action === "createSubcomment") {
-    if (!actionData.body || !actionData.parentCommentUid) {
+    if (!isBodyText(actionData.body) || !actionData.parentCommentUid) {
       throw new Response("Body and parentCommentUid are required", { status: 400 });
     }
     await createSubcomment(
@@ -110,7 +131,7 @@ export const action = async ({ request, params, context }: ActionFunctionArgs) =
       commentOptions,
     );
   } else if (actionData.action === "update") {
-    if (!actionData.commentUid || !actionData.body) {
+    if (!actionData.commentUid || !isBodyText(actionData.body)) {
       throw new Response("CommentUid and body are required", { status: 400 });
     }
     const classificationJob = await updateComment(
@@ -123,7 +144,7 @@ export const action = async ({ request, params, context }: ActionFunctionArgs) =
       { ctx },
     );
     if (classificationJob) {
-      ctx.waitUntil(classifyAndPersistRecruitmentOpinion(env, classificationJob, ctx));
+      ctx.waitUntil(classifyWithinLimit(env, currentUser.id, classificationJob, ctx));
     }
   } else if (actionData.action === "delete") {
     if (!actionData.commentUid) {

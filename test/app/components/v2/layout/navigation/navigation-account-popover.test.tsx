@@ -22,12 +22,10 @@ function renderAccountPopover(isActive = false): string {
             variant="rail"
             username="lyn"
             profileStudentId={null}
-            darkMode={false}
             isActive={isActive}
             actions={actions}
             isOpen
             onOpenChange={() => undefined}
-            onDarkModeChange={() => undefined}
             onShowSignIn={() => undefined}
           />
         ),

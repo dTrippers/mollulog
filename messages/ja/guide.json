@@ -1,0 +1,278 @@
+{
+  "rateGroup": {
+    "pickup": "ピックアップ生徒",
+    "fesTier3": "他のフェス★3",
+    "remainingTier3": "その他の★3",
+    "otherTier3": "他の★3"
+  },
+  "carryOver": {
+    "regular": {
+      "label": "恒常",
+      "stackLabel": "呼び出しチャージ",
+      "next": {
+        "standard": "次の恒常募集"
+      }
+    },
+    "limited": {
+      "label": "限定",
+      "stackLabel": "限定・呼び出しチャージ",
+      "next": {
+        "limited": "次の限定募集",
+        "fest": "次のフェス募集",
+        "recollect": "次のリコレクト・アンコール募集"
+      }
+    }
+  },
+  "stage": {
+    "info": {
+      "title": "ゲーム情報を確認しましょう",
+      "context": "本格的に計画を立てる前に、必要な内容を確認しておきましょう。"
+    },
+    "plan": {
+      "title": "目標を決めて計画を立てましょう",
+      "context": "目標に合わせて必要な素材を計算し、日付ごとのスケジュールにまとめられます。"
+    },
+    "farming": {
+      "title": "必要な素材を集めましょう",
+      "context": "効率のよい入手ルートを計算し、すぐに受け取れる報酬もあわせて確認できます。"
+    },
+    "strategy": {
+      "title": "攻略の準備をしましょう",
+      "context": "上位の編成や攻略動画を参考に戦略を立て、目標スコアも見積もってみましょう。"
+    },
+    "record": {
+      "title": "プレイ結果と所持状況を記録しましょう",
+      "context": "残したデータは、次の計画を立てるときにそのまま活用できます。"
+    }
+  },
+  "card": {
+    "futures": "日本版の日程をもとに予想したイベント・ピックアップ・総力戦の日程",
+    "events": "イベントごとの開催・復刻・常設の日程",
+    "students": "生徒のプロフィールと評価",
+    "recruit-recommendation": "今後のピックアップ生徒の募集優先順位",
+    "pyroxene-planner": "お気に入り生徒の募集時点の予想青輝石を計算",
+    "integrated-planner": "日付ごとの募集・青輝石・イベントショップの計画",
+    "student-growth-planner": "現在の育成状況から目標までに必要な素材を計算",
+    "resource-planner": "素材ごとの所持数・必要数を管理",
+    "relationship-calculator": "目標の絆ランクまでに必要な贈り物の数",
+    "event-shop-calculator": "イベントショップの購入目標に必要な掃討回数",
+    "ap-planner": "イベントショップの目標に必要なAPと貯める順番",
+    "farming-calculator": "必要な装備の設計図を集めるおすすめステージ",
+    "coupons": "利用可能なシリアルコードの確認と登録",
+    "raids": "シーズンの日程と統計、上位の編成",
+    "community-timelines": "ボス・地形・防御タイプ別の編成と攻略動画",
+    "raid-score-calculator": "クリアタイムとスコアの変換",
+    "screen-scanner": "スクリーンショットや録画から、所持アイテムと生徒の育成状況をアカウントに反映",
+    "pickup-history": "ピックアップごとの募集回数と募集した★3生徒",
+    "raid-records": "シーズンごとの順位・スコア・編成"
+  },
+  "question": {
+    "types": {
+      "title": "募集にはどんな種類がありますか？",
+      "shortTitle": "募集の種類"
+    },
+    "rate": {
+      "title": "ピックアップ生徒はどのくらいの確率で出ますか？",
+      "shortTitle": "ピックアップ確率"
+    },
+    "stack-mileage": {
+      "title": "呼び出しチャージと募集回数特典はどう違いますか？",
+      "shortTitle": "チャージと回数特典"
+    },
+    "carry-over": {
+      "title": "貯めたチャージは、次にどの募集で使えますか？",
+      "shortTitle": "チャージの引き継ぎ"
+    },
+    "cost": {
+      "title": "ピックアップ生徒を募集するには、青輝石がいくつ必要ですか？",
+      "shortTitle": "必要な青輝石"
+    }
+  },
+  "guideDiagram": {
+    "upcomingSchedule": "今後の日程",
+    "pickup": "ピックアップ募集",
+    "event": "イベント",
+    "totalAssault": "総力戦",
+    "today": "今日",
+    "eventSchedule": "イベント日程",
+    "firstRun": "開催",
+    "rerun": "復刻",
+    "permanent": "常設",
+    "ongoing": "開催中",
+    "upcoming": "予定",
+    "seasonStats": "シーズン統計",
+    "clearTimeDistribution": "クリアタイム分布",
+    "topTeams": "上位の編成",
+    "firstPlace": "1位",
+    "goalTopRank": "最上位",
+    "goalPlatinum": "プラチナ",
+    "goalNewcomer": "初心者",
+    "priority": "優先",
+    "ifSpare": "余裕があれば",
+    "goal": "目標",
+    "upcomingPickups": "今後のピックアップ",
+    "heldPyroxene": "所持青輝石",
+    "recruitmentTime": "募集時点",
+    "enough": "十分",
+    "tuesday": "火",
+    "thursday": "木",
+    "saturday": "土",
+    "recruitment": "募集",
+    "buyPyroxene": "青輝石購入",
+    "eventShop": "イベントショップ",
+    "planByDate": "日付別の計画",
+    "students": "生徒一覧",
+    "profile": "プロフィール",
+    "review": "評価",
+    "strongPerformance": "性能が高い",
+    "growthGoal": "育成目標",
+    "neededResources": "必要素材",
+    "amountByResource": "素材別の数",
+    "held": "所持",
+    "needed": "必要",
+    "short": "{count}個不足",
+    "relationshipRank": "絆ランク",
+    "neededGifts": "必要な贈り物",
+    "sweeps": "{count}回",
+    "purchaseGoal": "購入目標",
+    "neededSweeps": "必要掃討",
+    "shopGoal": "ショップ目標",
+    "dailyAp": "毎日貯まるAP",
+    "neededAp": "必要AP",
+    "day": "{day}日",
+    "normalStage": "ノーマル{stage}",
+    "hardStage": "ハード{stage}",
+    "suggestedStages": "おすすめ周回任務",
+    "availableCoupons": "利用可能なシリアルコード",
+    "code": "コード",
+    "screenshot": "スクリーンショット",
+    "recording": "録画",
+    "heldAmounts": "所持数",
+    "growthState": "育成状況",
+    "recruitmentEvent": "募集イベント",
+    "recruitmentResult": "募集結果",
+    "totalRecruits": "総募集回数",
+    "recruitCount": "{count}回",
+    "tier3Students": "★3生徒",
+    "grandAssault": "大決戦",
+    "rank": "{rank}位",
+    "recordsBySeason": "シーズン別の記録",
+    "boss": "ボス",
+    "videosByTeam": "編成別の攻略動画",
+    "clearTime": "所要時間",
+    "score": "スコア"
+  },
+  "guideStageSection": {
+    "signInRequired": "ログインが必要"
+  },
+  "guideTopicSection": {
+    "heading": "ゲームシステムを知る",
+    "recruitment": "募集",
+    "recruitmentSummary": "生徒の募集方法と呼び出しチャージ、必要な青輝石"
+  },
+  "page": {
+    "metaTitle": "ブルーアーカイブのガイド",
+    "documentTitle": "ブルーアーカイブのガイド | MolluLog",
+    "metaDescription": "ブルーアーカイブの募集システムを理解して、開催予定やプランナーなど必要なMolluLogの機能をすぐに使ってみましょう"
+  },
+  "costQuestion": {
+    "intro": "呼び出しチャージ0から始めて、ピックアップ生徒1人を募集できる確率と、それまでに必要なアイテムです。",
+    "certain": "確定",
+    "outcomeCertain": "ピックアップ生徒確定",
+    "outcomeChance": "ピックアップ生徒を募集できる確率{probability}",
+    "recruits": "{pulls}回募集",
+    "chart": "募集回数ごとの、ピックアップ生徒を募集できる確率。{pulls}回募集すると{outcome}",
+    "slider": "募集回数",
+    "sliderSuffix": "回",
+    "valueText": "{recruits}、{outcome}",
+    "pyroxene": "青輝石",
+    "ticket": "10回募集チケット",
+    "ticketCount": "{count}枚",
+    "assumption": "募集回数特典で受け取った10回募集チケットをすぐに使った場合の数値です。"
+  },
+  "questionNav": {
+    "list": "質問一覧",
+    "heading": "質問"
+  },
+  "rateQuestion": {
+    "kinds": {
+      "pickup": "ピックアップ・限定ピックアップ",
+      "fes": "フェス"
+    },
+    "kindLabel": "募集の種類",
+    "distribution": "募集{pulls, number}回の結果の内訳：{counts}",
+    "groupCount": "{label}：{count, number}人",
+    "studentCount": "{count, number}人",
+    "intro": "1,000回募集したときに出る生徒数の平均です。フェス募集は★3の確率が2倍ですが、ピックアップ生徒1人の確率は同じです。",
+    "assumptions": "★3のピックアップ生徒を基準とし、呼び出しチャージと10回募集の★2以上確定は含まない数値です。"
+  },
+  "staticQuestions": {
+    "typesIntro": "募集は、ピックアップ終了後にそのピックアップ生徒をどこで募集できるかによって、大きく恒常・限定・フェスに分かれます。恒常と限定はコミュニティでよく使われる呼び方で、ゲーム内ではピックアップ募集と限定ピックアップ募集といいます。",
+    "types": {
+      "standard": {
+        "term": "恒常",
+        "gameTerm": "ピックアップ募集",
+        "description": "ピックアップ終了後も、他の募集で低確率で出ます。"
+      },
+      "limited": {
+        "term": "限定",
+        "gameTerm": "限定ピックアップ募集",
+        "description": "その生徒のピックアップ期間中にだけ出ます。期間が終わると、復刻を待つ必要があります。"
+      },
+      "fest": {
+        "term": "フェス",
+        "gameTerm": "フェス募集",
+        "description": "フェス募集でのみ出ます。"
+      }
+    },
+    "choiceHeading": "生徒を選んで募集する場合",
+    "choiceIntro": "一覧から希望の生徒を1人選び、ピックアップに指定します。",
+    "choices": {
+      "archive": {
+        "term": "アーカイブ",
+        "description": "対象の生徒は、以降は他の募集に出ません。呼び出しチャージの代わりにアーカイブポイントが貯まり、ポイントは消えません。"
+      },
+      "recollect": {
+        "term": "リコレクト",
+        "description": "過去のフェス生徒が対象です。以降のフェス募集には出ません。限定・呼び出しチャージが貯まります。"
+      },
+      "encore": {
+        "term": "アンコール",
+        "description": "過去の限定生徒が対象です。以降、単独の限定ピックアップは開催されません。限定・呼び出しチャージが貯まります。"
+      }
+    },
+    "specialStackNote": "リコレクトとアンコールの限定・呼び出しチャージは、日本版をもとにした予想です。グローバル版の公式案内はまだありません。",
+    "stackMileageIntro": "呼び出しチャージはピックアップ生徒が出ないたびに、募集回数特典は募集するたびに、1ずつ貯まります。使い道と消えるタイミングも異なります。",
+    "stack": "呼び出しチャージ",
+    "stackRules": "ピックアップ生徒を確定で獲得するための値です。{star3}になると★3生徒が確定し、その生徒がピックアップ生徒である確率は50%です。{pickup}になるとピックアップ生徒が確定します。一般に、{pickup}のチャージは天井と呼ばれます。",
+    "stackReset": "ピックアップ生徒が出ると0に戻ります。募集期間が終わっても消えず、同じ種類の次の募集に引き継がれます。",
+    "mileage": "募集回数特典",
+    "mileageRewards": "募集した回数に応じて報酬を受け取る値です。10になると最初の報酬を受け取り、その後は20貯まるごとに、神名のカケラ、贈り物ボックス、上級技術ノート選択ボックス、10回募集チケットなどを受け取ります。",
+    "mileageTickets": "10回募集チケットは、募集回数特典が{thresholds}になったときに1枚ずつ受け取れます。",
+    "mileageReset": "ピックアップ生徒が出ても貯まり続けます。募集期間が終わると消えます。",
+    "stackMileageExample": "たとえば60回目の募集で初めてピックアップ生徒が出た場合、呼び出しチャージは0になりますが、募集回数特典は60のままです。",
+    "carryOverIntroBefore": "呼び出しチャージは恒常同士、限定同士でまとめて貯まり、同じチャージを使う次の募集に引き継がれます。",
+    "carryOverIntroAfter": "に始まった募集を例にすると、次のとおりです。",
+    "currentColumn": "今回の募集",
+    "stackColumn": "貯まったチャージ",
+    "nextColumn": "引き継ぎ先の募集",
+    "pulls": "{pulls}回",
+    "carryOverNote": "ピックアップ生徒が出なかった募集回数を例にしています。2つのチャージが合算されることはありません。次の募集の生徒は「開催予定」画面の予想日程で、リコレクト・アンコール募集の限定・呼び出しチャージは日本版をもとにした予想です。",
+    "nameUnavailable": "名前不明"
+  },
+  "recruitment": {
+    "title": "募集",
+    "subtitle": "ブルーアーカイブ（グローバル版）基準",
+    "metaTitle": "ブルーアーカイブ募集ガイド：確率・チャージ・回数特典",
+    "documentTitle": "ブルーアーカイブ募集ガイド：確率・チャージ・回数特典 | MolluLog",
+    "metaDescription": "ブルーアーカイブ（グローバル版）の募集の種類と、呼び出しチャージ・募集回数特典のルールを理解して、ピックアップ確率と必要な青輝石を自分で計算してみましょう",
+    "signInRequired": "ログインが必要",
+    "nextHeading": "次は自分の募集の準備をしましょう",
+    "sourcesBefore": "出典：ブルーアーカイブ公式ゲームガイド（韓国語）「",
+    "sourcesAfter": "」、2026/11/10のアップデート案内、グローバル版のゲームデータ・確認日2026/12/22",
+    "simulatorPrompt": "実際のピックアップ生徒で募集を試してみましょう",
+    "simulatorName": "募集シミュレーション",
+    "carryOverPrompt": "次の募集の種類を確認しましょう",
+    "costPrompt": "募集時点までに貯まる青輝石を計算してみましょう"
+  }
+}

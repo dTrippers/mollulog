@@ -51,7 +51,11 @@ describe("card flip detail route loader", () => {
 
   it("uses the event title and card-flip menu label for page metadata", () => {
     expect(
-      meta({ loaderData: { eventName: "이벤트" }, location: { pathname: "/events/test/shop/card-flip" } } as never),
+      meta({
+        loaderData: { eventName: "이벤트" },
+        location: { pathname: "/events/test/shop/card-flip" },
+        matches: [],
+      } as never),
     ).toEqual(
       expect.arrayContaining([
         { title: "이벤트 - 카드 뒤집기 | 몰루로그" },

@@ -6,8 +6,10 @@ import { v2FocusRing } from "~/components/v2/layout/styles";
 import { Button } from "~/components/v2/primitives/Button";
 import { Popover } from "~/components/v2/primitives/Popover";
 import { SearchInput } from "~/components/v2/primitives/SearchInput";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { filterStudentByName } from "~/filters/student";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/growth-planner/growth-add-student";
 import type { GrowthAvailableStudent } from "./types";
 
 const MAX_LISTED_STUDENTS = 50;
@@ -22,12 +24,14 @@ export function GrowthAddStudent({
   adding: boolean;
   onAdd: (studentUid: string) => void;
 }) {
+  const language = useSiteLanguage();
+  const t = messages[language];
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const triggerRef = useRef<HTMLButtonElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
   const trimmed = query.trim();
-  const matches = trimmed ? filterStudentByName(trimmed, availableStudents) : availableStudents;
+  const matches = trimmed ? filterStudentByName(trimmed, availableStudents, undefined, language) : availableStudents;
 
   // The search field takes focus, not the first student of the list.
   useEffect(() => {
@@ -52,22 +56,17 @@ export function GrowthAddStudent({
         onClick={() => setOpen((current) => !current)}
       >
         <PlusIcon className="size-4" aria-hidden="true" />
-        학생 추가
+        {t.add}
       </Button>
       <Popover
         open={open}
-        label="학생 추가"
+        label={t.add}
         onClose={close}
         returnFocusRef={triggerRef}
         className="w-[min(22rem,calc(100vw-2rem))] p-2"
       >
         <div ref={searchRef}>
-          <SearchInput
-            aria-label="학생 이름으로 검색"
-            placeholder="학생 이름으로 검색"
-            value={query}
-            onChange={setQuery}
-          />
+          <SearchInput aria-label={t.search} placeholder={t.search} value={query} onChange={setQuery} />
         </div>
         <div className="mt-2 max-h-72 overflow-y-auto">
           {matches.length > 0 ? (
@@ -88,7 +87,7 @@ export function GrowthAddStudent({
                   )}
                 >
                   <RoundStudentImage studentUid={student.uid} size="md" />
-                  <span className="min-w-0 flex-1 truncate text-sm text-v2-fg">
+                  <span lang={student.nameLanguage} className="min-w-0 flex-1 truncate text-sm text-v2-fg">
                     {name}
                     {variant ? <span className="ml-1 text-xs text-v2-fg-tertiary">{variant}</span> : null}
                   </span>
@@ -96,7 +95,7 @@ export function GrowthAddStudent({
               );
             })
           ) : (
-            <p className="px-3 py-6 text-center text-sm text-v2-fg-secondary">검색 결과가 없어요</p>
+            <p className="px-3 py-6 text-center text-sm text-v2-fg-secondary">{t.noResults}</p>
           )}
         </div>
       </Popover>

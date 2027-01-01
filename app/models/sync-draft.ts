@@ -1,3 +1,5 @@
+import { getExSkillLevelError } from "~/domain/student-skill-configuration";
+import { readStudentExSkillCaps } from "~/models/student";
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm";
 import { drizzle } from "drizzle-orm/node-postgres";
 import { nanoid } from "nanoid/non-secure";
@@ -30,7 +32,7 @@ import {
   studentStateCurrentFields,
   studentStateTargetFields,
 } from "~/domain/student-state";
-import { StudentStateMergeConflictError } from "~/domain/student-state-errors";
+import { StudentStateMergeConflictError, SyncDraftStudentStateValidationError } from "~/domain/student-state-errors";
 import { withPostgresClient } from "~/lib/postgres.server";
 
 const PG_WRITE_CHUNK_SIZE = 500;
@@ -396,7 +398,7 @@ export async function createAndApplySyncDraft(
           input.type === "student_state"
             ? entries.map((entry) => ({ entryKey: entry.entryKey, value: parseStudentStateDraftValue(entry) }))
             : entries;
-        await applyEntries(tx, userId, input.type, appliedEntries, {
+        await applyEntries(env, tx, userId, input.type, appliedEntries, {
           preserveNullStudentStateFields: input.source === "first_party_ocr",
           sourceRef: draftUid,
           source: input.source,
@@ -501,7 +503,7 @@ export async function applySyncDraft(
         draft.type === "student_state"
           ? parseStudentStateDraftEntries(appliedDraftEntries)
           : normalizeSyncDraftEntryUpdates(draft.type, appliedDraftEntries);
-      await applyEntries(tx, userId, draft.type, normalizedEntries, {
+      await applyEntries(env, tx, userId, draft.type, normalizedEntries, {
         preserveNullStudentStateFields: draft.source === "first_party_ocr",
         sourceRef: draftUid,
         source: draft.source,
@@ -607,6 +609,7 @@ function assertEntryKeysMatchDraft(draftEntries: SyncDraftEntry[], normalizedEnt
 }
 
 async function applyEntries(
+  env: Env,
   db: SyncDraftDb,
   userId: number,
   type: SyncDraftType,
@@ -625,6 +628,17 @@ async function applyEntries(
       entryKey: entry.entryKey,
       state: entry.value as StudentStateDraftValue,
     }));
+
+    const entriesWithEx = studentEntries.filter(({ state }) => state.current?.skillEx != null || state.target?.targetSkillEx != null);
+    if (entriesWithEx.length > 0) {
+      const caps = await readStudentExSkillCaps(env);
+      for (const { entryKey, state } of entriesWithEx) {
+        const cap = caps.get(entryKey);
+        const error = getExSkillLevelError(state.current?.skillEx, cap) ??
+          getExSkillLevelError(state.target?.targetSkillEx, cap);
+        if (error) throw new SyncDraftStudentStateValidationError(entryKey, error);
+      }
+    }
     await withStudentStateProjection(
       db,
       userId,

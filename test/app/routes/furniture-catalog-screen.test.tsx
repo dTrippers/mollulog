@@ -1,7 +1,7 @@
 /**
  * @jest-environment jsdom
  */
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import { act, fireEvent, render, screen } from "@testing-library/react";
 import type { ReactNode } from "react";
 import type { FurnitureCatalogView } from "~/domain/furniture-catalog-view";
@@ -401,5 +401,98 @@ describe("FurnitureCatalogScreen state branches", () => {
     } finally {
       jest.useRealTimers();
     }
+  });
+});
+
+describe("FurnitureCatalogScreen when the screen is left", () => {
+  const fetchMock = jest.fn<typeof fetch>();
+  const originalFetch = globalThis.fetch;
+  let finishRunningSave: () => void;
+
+  beforeEach(() => {
+    jest.clearAllMocks();
+    jest.useFakeTimers();
+    installLayoutTestEnv();
+    window.localStorage.clear();
+    mockSearchParams = new URLSearchParams("theme=theme-1");
+    mockFetcherState = "idle";
+    mockFetcherData = undefined;
+    mockFetcherSubmit.mockImplementation(
+      () =>
+        new Promise<void>((resolve) => {
+          finishRunningSave = resolve;
+        }),
+    );
+    fetchMock.mockResolvedValue({} as Response);
+    globalThis.fetch = fetchMock;
+  });
+  afterEach(() => {
+    jest.useRealTimers();
+    mockFetcherSubmit.mockReset();
+    globalThis.fetch = originalFetch;
+  });
+
+  const open = () => render(<FurnitureCatalogScreen view={createSampleView()} signedIn loadError={null} />);
+  const type = (name: string, value: string) =>
+    fireEvent.change(screen.getByLabelText(`${name} 보유 수량`), { target: { value } });
+  const debounce = () => act(() => jest.advanceTimersByTime(450));
+  const hidePage = () => act(() => void window.dispatchEvent(new Event("pagehide")));
+  const sent = () =>
+    fetchMock.mock.calls.map(([, init]) => {
+      const { furnitureUid, quantity } = JSON.parse(String(init?.body));
+      return [furnitureUid, quantity];
+    });
+
+  it("sends every queued and still debouncing value, once for a hide and an unmount", () => {
+    const view = open();
+    type("핑크색 심플 스툴", "7");
+    debounce();
+    type("핑크색 심플 스툴", "8");
+    debounce();
+    type("아케이드 네온 전광판", "3");
+    hidePage();
+    view.unmount();
+
+    // The running save of 7 is replaced by the newer value of the same furniture.
+    expect(sent()).toEqual([
+      ["chair-1", 8],
+      ["lamp-1", 3],
+    ]);
+    expect(fetchMock).toHaveBeenCalledWith("/furniture.data", expect.objectContaining({ keepalive: true }));
+    expect(JSON.parse(String(fetchMock.mock.calls[0]?.[1]?.body))).toMatchObject({
+      operation: "set",
+      requestId: expect.any(String),
+    });
+  });
+
+  it("sends queued values on unmount, holding back one until the running save of the same furniture ends", async () => {
+    const view = open();
+    type("아케이드 네온 전광판", "3");
+    debounce();
+    type("핑크색 심플 스툴", "7");
+    debounce();
+    type("아케이드 네온 전광판", "4");
+    view.unmount();
+
+    expect(sent()).toEqual([["chair-1", 7]]);
+    await act(async () => finishRunningSave());
+    expect(sent()).toEqual([
+      ["chair-1", 7],
+      ["lamp-1", 4],
+    ]);
+  });
+
+  it("sends nothing when nothing changed or only the running save is left", () => {
+    open().unmount();
+    const view = open();
+    type("핑크색 심플 스툴", "3");
+    type("핑크색 심플 스툴", "2");
+    view.unmount();
+
+    const running = open();
+    type("아케이드 네온 전광판", "3");
+    debounce();
+    running.unmount();
+    expect(fetchMock).not.toHaveBeenCalled();
   });
 });

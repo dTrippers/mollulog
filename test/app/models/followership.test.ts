@@ -1,4 +1,7 @@
 import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { drizzle } from "drizzle-orm/node-postgres";
+import type { Client } from "pg";
+import { FakePostgresClient } from "../../helpers/fake-postgres";
 
 const mockWithIdentityDatabase = jest.fn();
 const mockIdentityDb = {
@@ -10,7 +13,7 @@ jest.mock("~/db/postgres/identity", () => ({
   withIdentityDatabase: (...args: unknown[]) => mockWithIdentityDatabase(...args),
 }));
 
-import { follow, getFollowershipLists, getFollowershipSummary } from "~/models/followership";
+import { follow, getFollowershipLists, getFollowershipSummary, unfollow } from "~/models/followership";
 
 beforeEach(() => {
   jest.clearAllMocks();
@@ -102,5 +105,26 @@ describe("PostgreSQL followership model", () => {
     expect(insertBuilder.values).toBeDefined();
     const valuesBuilder = insertBuilder.values.mock.results[0]?.value as { onConflictDoNothing: jest.Mock };
     expect(valuesBuilder.onConflictDoNothing).toHaveBeenCalledWith({ target: expect.any(Array) });
+  });
+
+  it("unfollows only the named followee of the follower", async () => {
+    const db = new FakePostgresClient({
+      followerships: [
+        { id: 1, followerId: 1, followeeId: 2 },
+        { id: 2, followerId: 1, followeeId: 3 },
+        { id: 3, followerId: 4, followeeId: 2 },
+      ],
+    });
+    mockWithIdentityDatabase.mockImplementation(async (_env, _name, operation: unknown) =>
+      (operation as (value: unknown) => unknown)(drizzle(db as unknown as Client)),
+    );
+
+    await unfollow(env, 1, 2);
+
+    expect(db.statements).toEqual([
+      'delete from "followerships" where ("followerships"."follower_id" = $1 and "followerships"."followee_id" = $2)',
+    ]);
+    expect(db.parameters).toEqual([[1, 2]]);
+    expect(db.tables.followerships.map((row) => row.id)).toEqual([2, 3]);
   });
 });

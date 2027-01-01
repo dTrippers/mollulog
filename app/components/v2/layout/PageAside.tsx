@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import { messages } from "~/messages/layout/page-aside";
 
 export type PageAsideProps = {
   // "extra-wide" shows the Aside only from 96rem of page-available width, for a screen whose main column needs the
@@ -10,9 +12,10 @@ export type PageAsideProps = {
 
 // Omit this component to render no Aside column. Side-by-side layout is CSS-only (see :has(> .v2-aside) in tailwind.css).
 export function PageAside({ revealAt = "side-by-side", children }: PageAsideProps) {
+  const t = messages[useSiteLanguage()];
   return (
     <aside
-      aria-label="보조 도구"
+      aria-label={t.label}
       className="v2-aside"
       data-reveal={revealAt === "extra-wide" ? "extra-wide" : undefined}
     >

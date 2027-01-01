@@ -4,6 +4,7 @@ import {
   type RecruitmentOwnedSnapshot,
   type RecruitmentStacks,
 } from "~/domain/pyroxene-recruitment-goal";
+import { findRecruitmentGroupCompletionEntry } from "~/domain/pyroxene-recruitment-group-entry";
 import { getUserFavoritedStudents } from "~/models/favorite-students";
 import { getPyroxeneUserState } from "~/models/pyroxene-planner";
 import { getRecruitedStudents } from "~/models/recruited-student";
@@ -93,9 +94,7 @@ export async function loadPyroxenePlannerAccount(
         return [];
       }
 
-      const content = contents.find(
-        (content) => content.kind === "event" && content.recruitmentGroupUid === result.recruitmentGroupUid,
-      );
+      const content = findRecruitmentGroupCompletionEntry(contents, result.recruitmentGroupUid);
       return content
         ? [
             {

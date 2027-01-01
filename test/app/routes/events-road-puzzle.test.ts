@@ -19,6 +19,7 @@ function loaderArgs(uid = "event-1") {
   return {
     params: { uid },
     context: { cloudflare: { env, ctx } },
+    request: new Request(`https://mollulog.net/events/${uid}/road-puzzle`),
   } as never;
 }
 

@@ -10,6 +10,7 @@ import {
   classifyRecruitmentOpinion,
   RECRUITMENT_OPINION_MODEL,
   RECRUITMENT_OPINION_SYSTEM_PROMPT,
+  skipRecruitmentOpinionClassification,
 } from "~/models/recruitment-opinion-classifier.server";
 
 jest.mock("~/db/postgres/community", () => ({
@@ -18,7 +19,7 @@ jest.mock("~/db/postgres/community", () => ({
 }));
 jest.mock("~/lib/observability.server", () => ({ getLogger: jest.fn() }));
 const env = { ANTHROPIC_API_KEY: "test-api-key" };
-const logger = { error: jest.fn(), info: jest.fn() };
+const logger = { error: jest.fn(), info: jest.fn(), warn: jest.fn() };
 const originalFetch = globalThis.fetch;
 const fetchMock = jest.fn<typeof fetch>();
 const fail = jest.mocked(failPostgresContentOpinionClassification);
@@ -99,6 +100,18 @@ describe("recruitment opinion classifier", () => {
   it("rejects a missing key before sending an opinion", async () => {
     await expect(classifyRecruitmentOpinion({}, "본문")).rejects.toThrow("Anthropic credentials");
     expect(fetchMock).not.toHaveBeenCalled();
+  });
+  it("stores a failed state for an opinion it does not classify, without calling the model", async () => {
+    fail.mockResolvedValue(true);
+    const job = { postUid: "opinion-1", body: "private opinion" };
+    await skipRecruitmentOpinionClassification(env as Env, job);
+    expect(fail).toHaveBeenCalledWith(expect.objectContaining(env), job, { ctx: undefined });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(logger.warn).toHaveBeenCalledWith("Recruitment opinion classification rate limited", {
+      postUid: "opinion-1",
+      persisted: true,
+      outcome: "rate_limited",
+    });
   });
   it("logs HTTP status without the provider's raw error or opinion", async () => {
     respond({ error: { message: "private raw response" } }, 429);

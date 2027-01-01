@@ -6,9 +6,12 @@ import {
 } from "@heroicons/react/24/outline";
 import { type ReactNode, type Ref, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { formatThousands } from "~/domain/futures/futures-view-model";
 import type { UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
+import { messages as commentMessages } from "~/messages/comments/comment";
+import { messages } from "~/messages/comments/opinion-inline-list";
 import type { NestedComment } from "~/models/content";
 import { ActionMenu, type ActionMenuItem } from "../../primitives/ActionMenu";
 import { Button } from "../../primitives/Button";
@@ -65,6 +68,9 @@ export function OpinionInlineList({
   onRetry,
   onRequestSignIn,
 }: OpinionInlineListProps) {
+  const language = useSiteLanguage();
+  const t = commentMessages[language];
+  const text = messages[language];
   const [visibleCount, setVisibleCount] = useState(INITIAL_VISIBLE);
   const ordered = sortByCreatedAt(comments);
   const visible = ordered.slice(Math.max(0, ordered.length - visibleCount));
@@ -86,7 +92,7 @@ export function OpinionInlineList({
 
       {loading ? (
         <div role="status" aria-busy="true" className="flex flex-col gap-5">
-          <span className="sr-only">의견을 불러오는 중</span>
+          <span className="sr-only">{t.loading}</span>
           {[0, 1, 2].map((key) => (
             <div key={key} className="flex gap-2.5">
               <Skeleton className="size-8 shrink-0 rounded-full" />
@@ -103,16 +109,14 @@ export function OpinionInlineList({
           action={
             <Button size="sm" onClick={onRetry}>
               <ArrowPathIcon className="size-4" aria-hidden="true" />
-              다시 시도
+              {t.retry}
             </Button>
           }
         >
-          의견을 불러오지 못했어요
+          {text.loadFailed}
         </StatusNotice>
       ) : ordered.length === 0 ? (
-        <p className="text-sm text-v2-fg-tertiary">
-          {hidden ? "표시할 의견이 없어요." : "아직 의견이 없어요. 첫 의견을 남겨 보세요."}
-        </p>
+        <p className="text-sm text-v2-fg-tertiary">{hidden ? t.nothingToShow : text.noOpinions}</p>
       ) : (
         <>
           {remaining > 0 ? (
@@ -122,7 +126,7 @@ export function OpinionInlineList({
               className="self-start px-0"
               onClick={() => setVisibleCount((value) => value + VISIBLE_STEP)}
             >
-              이전 의견 {formatThousands(remaining)}개 더 보기
+              {text.earlier({ count: formatThousands(remaining), total: remaining })}
               <ChevronUpIcon className="size-4" aria-hidden="true" />
             </Button>
           ) : null}
@@ -147,10 +151,10 @@ export function OpinionInlineList({
       {unavailable || loading ? null : signedIn ? (
         <div data-region="opinion-composer">
           <CommentComposer
-            label="의견 작성"
-            placeholder="의견을 남겨보세요"
-            shortcutHint="Enter로 등록, Shift+Enter 줄바꿈"
-            submitLabel="등록"
+            label={t.writeOpinion}
+            placeholder={t.opinionPlaceholder}
+            shortcutHint={t.shortcutHint}
+            submitLabel={t.post}
             disabled={submitting}
             onSubmit={onCreate}
           />
@@ -160,9 +164,9 @@ export function OpinionInlineList({
           data-region="opinion-composer-signed-out"
           className="flex min-h-10 items-center gap-2 rounded-md bg-v2-inset py-1.5 pr-1.5 pl-3"
         >
-          <p className="min-w-0 flex-1 text-sm text-v2-fg-secondary">로그인하면 의견을 남길 수 있어요</p>
+          <p className="min-w-0 flex-1 text-sm text-v2-fg-secondary">{t.signInToWrite}</p>
           <Button variant="primary" size="sm" onClick={onRequestSignIn}>
-            로그인
+            {t.signIn}
           </Button>
         </div>
       )}
@@ -189,6 +193,8 @@ function InlineOpinion({
   onUnpin: () => void;
   onOpenThread: () => void;
 }) {
+  const language = useSiteLanguage();
+  const t = commentMessages[language];
   const [firstReply, ...moreReplies] = sortByCreatedAt(comment.subcomments ?? []);
   const [repliesExpanded, setRepliesExpanded] = useState(false);
   // The unfold button leaves the page when pressed, so focus moves to the first reply it revealed.
@@ -203,18 +209,18 @@ function InlineOpinion({
   const menuItems: ActionMenuItem[] = [
     {
       key: "pin",
-      label: comment.pinned ? "고정 해제" : "고정",
+      label: comment.pinned ? t.unpin : t.pin,
       icon: comment.pinned ? BookmarkIcon : BookmarkOutlineIcon,
       onSelect: comment.pinned ? onUnpin : () => onPin(comment.uid),
     },
-    { key: "edit", label: "수정", icon: PencilSquareIcon, onSelect: onOpenThread },
+    { key: "edit", label: t.edit, icon: PencilSquareIcon, onSelect: onOpenThread },
     {
       key: "delete",
-      label: "삭제",
+      label: t.delete,
       icon: TrashIcon,
       danger: true,
       onSelect: () => {
-        if (window.confirm("의견을 삭제할까요?")) onDelete(comment.uid);
+        if (window.confirm(t.entries.opinion.confirmDelete)) onDelete(comment.uid);
       },
     },
   ];
@@ -223,7 +229,7 @@ function InlineOpinion({
     <li className="grid grid-cols-[2rem_minmax(0,1fr)] gap-x-2.5">
       <Link
         to={`/@${comment.sensei.username}`}
-        aria-label={`@${comment.sensei.username} 프로필`}
+        aria-label={t.profile({ username: comment.sensei.username })}
         className="self-start rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
         <SenseiAvatar profileStudentId={comment.sensei.profileStudentId} labels={comment.sensei.labels} />
@@ -233,7 +239,7 @@ function InlineOpinion({
           <OpinionMeta comment={comment} now={now} size="top" />
           {own ? (
             <ActionMenu
-              label="의견 메뉴"
+              label={t.entries.opinion.menu}
               icon={EllipsisHorizontalIcon}
               items={menuItems}
               className="-my-2"
@@ -241,7 +247,12 @@ function InlineOpinion({
             />
           ) : null}
         </div>
-        <p className="mt-1 text-sm leading-[1.55] wrap-break-word whitespace-pre-line text-v2-fg">{comment.body}</p>
+        <p
+          lang={language === "ko" ? undefined : "ko"}
+          className="mt-1 text-sm leading-[1.55] wrap-break-word whitespace-pre-line text-v2-fg"
+        >
+          {comment.body}
+        </p>
         {firstReply ? (
           <ol className="mt-2.5 flex flex-col gap-2.5">
             {(repliesExpanded ? [firstReply, ...moreReplies] : [firstReply]).map((reply, index) => (
@@ -263,7 +274,7 @@ function InlineOpinion({
             }}
             className="mt-1 ml-8 rounded-sm text-xs font-semibold text-v2-accent underline decoration-transparent hover:decoration-current focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
           >
-            답글 {formatThousands(moreReplies.length)}개 더 보기
+            {messages[language].moreReplies({ count: formatThousands(moreReplies.length), total: moreReplies.length })}
           </button>
         ) : null}
         {canReply && (moreReplies.length === 0 || repliesExpanded) ? (
@@ -272,7 +283,7 @@ function InlineOpinion({
             onClick={onOpenThread}
             className="mt-1.5 rounded-sm text-xs text-v2-fg-tertiary hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
           >
-            답글 달기
+            {t.reply}
           </button>
         ) : null}
       </div>
@@ -289,6 +300,7 @@ function InlineReply({
   now: UtcIsoString;
   itemRef?: Ref<HTMLLIElement>;
 }) {
+  const t = commentMessages[useSiteLanguage()];
   return (
     <li
       ref={itemRef}
@@ -297,7 +309,7 @@ function InlineReply({
     >
       <Link
         to={`/@${reply.sensei.username}`}
-        aria-label={`@${reply.sensei.username} 프로필`}
+        aria-label={t.profile({ username: reply.sensei.username })}
         className="self-start rounded-full focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus"
       >
         <SenseiAvatar profileStudentId={reply.sensei.profileStudentId} labels={reply.sensei.labels} size="compact" />
@@ -313,6 +325,7 @@ function InlineReply({
 // The first reply is cut at three lines. A reader can always unfold it here, since the full thread may offer nothing
 // else to a signed-out reader of a single reply.
 function ClampedReply({ body }: { body: string }) {
+  const language = useSiteLanguage();
   const [expanded, setExpanded] = useState(false);
   const [clamped, setClamped] = useState(false);
   const ref = useRef<HTMLParagraphElement>(null);
@@ -330,6 +343,7 @@ function ClampedReply({ body }: { body: string }) {
     <>
       <p
         ref={ref}
+        lang={language === "ko" ? undefined : "ko"}
         className={cn(
           "mt-0.5 text-sm leading-normal wrap-break-word whitespace-pre-line text-v2-fg",
           !expanded && "line-clamp-3",
@@ -343,7 +357,7 @@ function ClampedReply({ body }: { body: string }) {
           onClick={() => setExpanded(true)}
           className="mt-0.5 rounded-sm text-xs font-semibold text-v2-fg-tertiary hover:text-v2-fg focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-v2-focus v2-interaction-transition"
         >
-          더 보기
+          {messages[language].showMore}
         </button>
       ) : null}
     </>
@@ -351,6 +365,8 @@ function ClampedReply({ body }: { body: string }) {
 }
 
 function OpinionMeta({ comment, now, size }: { comment: NestedComment; now: UtcIsoString; size: "top" | "reply" }) {
+  const language = useSiteLanguage();
+  const t = commentMessages[language];
   return (
     <div className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-0.5 text-xs leading-4">
       <Link
@@ -364,18 +380,18 @@ function OpinionMeta({ comment, now, size }: { comment: NestedComment; now: UtcI
         {comment.sensei.username}
       </Link>
       <time dateTime={comment.createdAt} className="tabular-nums text-v2-fg-disabled">
-        {formatRelativePast(comment.createdAt as UtcIsoString, now)}
+        {formatRelativePast(comment.createdAt as UtcIsoString, now, language)}
       </time>
       {comment.visibility === "private" ? (
-        <span title="나만 보기" className="inline-flex items-center gap-1 text-v2-fg-tertiary">
+        <span title={t.onlyMe} className="inline-flex items-center gap-1 text-v2-fg-tertiary">
           <LockClosedIcon className="size-3" aria-hidden="true" />
-          나만 보기
+          {t.onlyMe}
         </span>
       ) : null}
       {comment.pinned ? (
         <span className="inline-flex items-center gap-1 text-v2-accent">
           <BookmarkIcon className="size-3" aria-hidden="true" />
-          고정됨
+          {t.pinned}
         </span>
       ) : null}
     </div>

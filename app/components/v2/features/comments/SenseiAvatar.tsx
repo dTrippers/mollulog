@@ -1,10 +1,15 @@
 import { CheckBadgeIcon, UserIcon } from "@heroicons/react/16/solid";
 import { useHaloMode } from "~/contexts/HaloModeContext";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { ACCOUNT_LABEL_PRESENTATIONS, type AccountLabel, getPrimaryAccountLabel } from "~/domain/account-label";
 import { cn } from "~/lib/utils";
 import { getStudentPortraitPresentation } from "~/models/student-image-policy";
 import { useImageFailure } from "../../primitives/use-image-failure";
 import StudentPortrait from "../students/StudentPortrait";
+import type { SiteLanguage } from "~/lib/site-language";
+
+// The only account label is the official account's. The Korean site writes the label's own name.
+const OFFICIAL_ACCOUNT_NAME: Partial<Record<SiteLanguage, string>> = { en: "Official account", ja: "公式アカウント" };
 
 // The account's profile image: the profile student's image, or the account label's own mark. An official account
 // shows a check badge. With no image, the neutral person placeholder shows.
@@ -20,6 +25,8 @@ export function SenseiAvatar({
 }) {
   const primary = getPrimaryAccountLabel(labels);
   const presentation = primary ? ACCOUNT_LABEL_PRESENTATIONS[primary] : null;
+  const language = useSiteLanguage();
+  const labelName = presentation ? OFFICIAL_ACCOUNT_NAME[language] ?? presentation.name : undefined;
   const { haloMode } = useHaloMode();
   const fallbackPresentation = getStudentPortraitPresentation(profileStudentId, haloMode);
   const imageSrc =
@@ -47,7 +54,7 @@ export function SenseiAvatar({
           <img
             ref={image.ref}
             src={imageSrc}
-            alt={presentation?.profileImageAlt ?? ""}
+            alt={(language === "ko" ? presentation?.profileImageAlt : "MolluLog logo") ?? ""}
             loading="lazy"
             onError={image.onError}
             className="size-full object-cover"
@@ -81,8 +88,8 @@ export function SenseiAvatar({
       {presentation ? (
         <span
           role="img"
-          aria-label={presentation.name}
-          title={presentation.name}
+          aria-label={labelName}
+          title={labelName}
           className={cn(
             "absolute -right-0.5 -bottom-0.5 flex items-center justify-center",
             size === "header" ? "size-5" : "size-3.5",

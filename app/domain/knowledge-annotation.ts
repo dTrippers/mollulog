@@ -20,6 +20,7 @@ type NormalizedCharacter = {
 };
 
 const horizontalWhitespace = /[^\S\r\n]/u;
+const japaneseCharacter = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u;
 const horizontalWhitespaceRuns = /[^\S\r\n]+/gu;
 
 /**
@@ -156,7 +157,8 @@ function getNoWrapTailLength(text: string, start: number): number {
     const codePoint = text.codePointAt(end);
     if (codePoint === undefined) break;
     const character = String.fromCodePoint(codePoint);
-    if (/\s/u.test(character)) break;
+    // Japanese has no spaces between words, so its tail would keep a whole clause on one line.
+    if (/\s/u.test(character) || japaneseCharacter.test(character)) break;
     end += character.length;
   }
   return end - start;

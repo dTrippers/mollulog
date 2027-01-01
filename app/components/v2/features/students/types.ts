@@ -1,5 +1,6 @@
 import type { Attack, Defense, RecruitmentTypeEnum } from "~/graphql/graphql";
 import type { UtcIsoString } from "~/lib/date-time";
+import type { GameTextLanguage } from "~/lib/game-text";
 import type { Role } from "~/models/content.d";
 import type { RecruitmentCompletionMeta } from "~/models/recruitment-result";
 
@@ -13,6 +14,8 @@ export type FutureStudentEntry = {
   studentUid: string | null;
   // Full recruitment name, including the variant in parentheses.
   studentName: string;
+  // The language of the name, when it is not the language of the page: a student the game has no English name for.
+  studentNameLanguage?: GameTextLanguage;
   attackType?: Attack;
   defenseType?: Defense;
   role?: Role;

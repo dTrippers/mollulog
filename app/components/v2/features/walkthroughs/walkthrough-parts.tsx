@@ -1,5 +1,6 @@
-import { ArrowRightIcon, ChevronRightIcon, StarIcon } from "@heroicons/react/16/solid";
+import { ArrowRightIcon, ChevronRightIcon, ExclamationTriangleIcon, StarIcon } from "@heroicons/react/16/solid";
 import type { ReactNode } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   isWalkthroughStrikerSlot,
   type TimelineAction,
@@ -9,11 +10,13 @@ import {
   type WalkthroughUnit,
 } from "~/domain/walkthrough-timeline";
 import { cn } from "~/lib/utils";
+import { v2FocusRing } from "../../layout/styles";
 import { EmptyPartySlot, PartySlotGroups, partySlotWidthClassName } from "../raid-records/PartySlotGroups";
 import { formatRaidStudentName, type RaidPartyStudent } from "../raid-records/raid-party-student";
 import { RoundStudentImage } from "../students/RoundStudentImage";
 import { StudentThumb } from "../students/StudentThumb";
 import { splitVisibleStudentName } from "../students/split-student-name";
+import type { SiteLanguage } from "~/lib/site-language";
 
 export type WalkthroughStudent = RaidPartyStudent;
 export type WalkthroughStudentsByUid = ReadonlyMap<string, WalkthroughStudent>;
@@ -29,13 +32,20 @@ export function walkthroughStudentName(studentsByUid: WalkthroughStudentsByUid, 
 // Portrait marks
 // ---------------------------------------------------------------------------------------------------------------------
 
+const STARTING_SKILL_LABEL: Record<SiteLanguage, (order: number) => string> = {
+  ko: (order) => `시작 스킬 ${order}번`,
+  en: (order) => `Starting skill ${order}`,
+  ja: (order) => `開始スキル${order}番目`,
+};
+
 // The starting skill order on a portrait's top-left corner: 1-3 amber, 4 and later blue, as the raid rank screen marks
 // it.
 export function StartingSkillBadge({ order, className }: { order: number; className?: string }) {
+  const language = useSiteLanguage();
   return (
     <span
       role="img"
-      aria-label={`시작 스킬 ${order}번`}
+      aria-label={STARTING_SKILL_LABEL[language](order)}
       className={cn(
         "pointer-events-none absolute top-0.5 left-0.5 z-10 inline-flex size-3.5 items-center justify-center rounded text-[0.6875rem] leading-none font-bold tabular-nums shadow-sm",
         order <= 3
@@ -86,6 +96,9 @@ export function WalkthroughPartyThumbs({
   groupLabels = false,
   onSelect,
   label,
+  emptySlot,
+  unitBand,
+  itemClassName,
 }: {
   party: Pick<WalkthroughParty, "units" | "startingSkillStudentUids">;
   partySize: WalkthroughTimelineDocument["partySize"];
@@ -95,6 +108,11 @@ export function WalkthroughPartyThumbs({
   groupLabels?: boolean;
   onSelect?: (studentUid: string) => void;
   label: string;
+  // What an empty slot shows in place of the person icon, as a list item with its own key.
+  emptySlot?: (slot: number) => ReactNode;
+  // A band of its own for a portrait, such as a star tier that could not be read.
+  unitBand?: (unit: WalkthroughUnit) => { label: ReactNode; ariaLabel: string } | undefined;
+  itemClassName?: string;
 }) {
   const unitsBySlot = new Map(
     party.units.flatMap((unit) =>
@@ -108,15 +126,16 @@ export function WalkthroughPartyThumbs({
     const { name, variant } = splitVisibleStudentName(student?.name ?? UNKNOWN_STUDENT_NAME);
     const order = startingSkillOrderOf(party, unit.studentUid);
     const tier = unit.snapshot?.tier;
+    const band = unitBand?.(unit);
     return (
-      <li key={unit.slot} className={cn("relative shrink-0", thumbWidth)}>
+      <li key={unit.slot} className={cn("relative shrink-0", thumbWidth, itemClassName)}>
         <StudentThumb
           studentUid={unit.studentUid}
           name={student ? name : UNKNOWN_STUDENT_NAME}
           variant={student ? variant : null}
           fluid
-          scrimLabel={tier !== undefined ? <TierBandLabel tier={tier} /> : undefined}
-          scrimAriaLabel={tier !== undefined ? tierMeaning(tier) : undefined}
+          scrimLabel={band ? band.label : tier !== undefined ? <TierBandLabel tier={tier} /> : undefined}
+          scrimAriaLabel={band ? band.ariaLabel : tier !== undefined ? tierMeaning(tier) : undefined}
           onSelect={onSelect ? () => onSelect(unit.studentUid) : undefined}
           selected={order !== null}
           showSelectedIndicator={false}
@@ -128,7 +147,8 @@ export function WalkthroughPartyThumbs({
   };
   const renderSlot = (slot: number) => {
     const unit = unitsBySlot.get(slot);
-    return unit ? renderThumb(unit) : <EmptyPartySlot key={slot} className={thumbWidth} />;
+    if (unit) return renderThumb(unit);
+    return emptySlot ? emptySlot(slot) : <EmptyPartySlot key={slot} className={thumbWidth} />;
   };
   const strikers = slots.filter((slot) => isWalkthroughStrikerSlot(slot, partySize)).map(renderSlot);
   const specials = slots.filter((slot) => !isWalkthroughStrikerSlot(slot, partySize)).map(renderSlot);
@@ -193,11 +213,31 @@ export function timelineMarkerText(step: Pick<TimelineStep, "marker">): string {
   return step.marker.value ?? "";
 }
 
-function actionAccessibleName(action: TimelineAction, studentsByUid: WalkthroughStudentsByUid): string {
+// Whether a timeline needs the wide timing column: a remaining time with a cost ("03:52.967 · 2.5코") stays on one line
+// there. A timeline with short timings keeps the room for its actions.
+export function hasLongTimelineMarker(steps: readonly Pick<TimelineStep, "marker">[]): boolean {
+  return steps.some((step) => timelineMarkerText(step).length > 10);
+}
+
+// What a reader of a video could not make out about one action.
+export type TimelineActionMark = {
+  // A skill was used, but by whom could not be read.
+  studentUnread?: boolean;
+  // The skill has a target that could not be read.
+  targetMissing?: boolean;
+};
+
+const UNREAD_STUDENT_NAME = "읽지 못한 학생";
+
+function actionAccessibleName(
+  action: TimelineAction,
+  studentsByUid: WalkthroughStudentsByUid,
+  unread: boolean,
+): string {
   const detail = timelineActionDetail(action);
-  if (!action.studentUid) return detail;
+  if (!action.studentUid && !unread) return detail;
   return [
-    walkthroughStudentName(studentsByUid, action.studentUid),
+    unread ? UNREAD_STUDENT_NAME : walkthroughStudentName(studentsByUid, action.studentUid),
     action.targetStudentUid ? `대상 ${walkthroughStudentName(studentsByUid, action.targetStudentUid)}` : null,
     detail || null,
   ]
@@ -212,25 +252,31 @@ export function TimelineActionSequence({
   actions,
   studentsByUid,
   size = "sm",
+  marks,
 }: {
   actions: readonly TimelineAction[];
   studentsByUid: WalkthroughStudentsByUid;
   size?: "sm" | "md";
+  // In the order of `actions`.
+  marks?: readonly (TimelineActionMark | undefined)[];
 }) {
-  const visible = actions.filter((action) => action.studentUid || timelineActionText(action));
+  const visible = actions
+    .map((action, index) => ({ action, mark: marks?.[index] }))
+    .filter(({ action, mark }) => action.studentUid || mark?.studentUnread || timelineActionText(action));
   const faceClassName = size === "md" ? "size-8" : undefined;
   return (
     <span className="flex min-w-0 flex-wrap items-center gap-x-1.5 gap-y-1">
-      {visible.map((action, index) => {
+      {visible.map(({ action, mark }, index) => {
         const detail = timelineActionDetail(action);
+        const unread = !action.studentUid && mark?.studentUnread === true;
         return (
           // biome-ignore lint/suspicious/noArrayIndexKey: actions are an ordered list without their own ids
           <span key={index} className="inline-flex min-w-0 items-center gap-1.5">
             {index > 0 ? <ChevronRightIcon className="size-4 shrink-0 text-v2-fg-tertiary" aria-hidden="true" /> : null}
-            {action.studentUid ? (
+            {action.studentUid || unread ? (
               <span
                 role="img"
-                aria-label={actionAccessibleName(action, studentsByUid)}
+                aria-label={actionAccessibleName(action, studentsByUid, unread)}
                 className="inline-flex items-center gap-1"
               >
                 <span
@@ -239,7 +285,18 @@ export function TimelineActionSequence({
                     action.targetStudentUid && "gap-1 rounded-full bg-v2-action-pair p-[3px]",
                   )}
                 >
-                  <RoundStudentImage studentUid={action.studentUid} size="sm" className={faceClassName} />
+                  {action.studentUid ? (
+                    <RoundStudentImage studentUid={action.studentUid} size="sm" className={faceClassName} />
+                  ) : (
+                    <span
+                      className={cn(
+                        "inline-flex size-6 shrink-0 items-center justify-center rounded-full bg-v2-surface text-xs font-bold text-v2-warning",
+                        faceClassName,
+                      )}
+                    >
+                      ?
+                    </span>
+                  )}
                   {action.targetStudentUid ? (
                     <>
                       <ArrowRightIcon className="size-3.5 shrink-0 text-v2-fg-secondary" aria-hidden="true" />
@@ -258,6 +315,12 @@ export function TimelineActionSequence({
                 {detail}
               </span>
             )}
+            {mark?.targetMissing ? (
+              <span className="inline-flex items-center gap-1 text-xs font-semibold whitespace-nowrap text-v2-warning">
+                <ExclamationTriangleIcon className="size-3.5 shrink-0" aria-hidden="true" />
+                대상<span className="sr-only"> 확인 필요</span>
+              </span>
+            ) : null}
           </span>
         );
       })}
@@ -277,22 +340,93 @@ export function TimelineDivider({ text, children }: { text: string; children?: R
   );
 }
 
+// What a screen adds to one step of a read-only timeline, such as the step's moment in a video.
+export type TimelineStepRow = {
+  anchorId?: string;
+  className?: string;
+  // Shown at the row's end.
+  trailing?: ReactNode;
+  // Makes the whole row a button.
+  onSelect?: () => void;
+  selected?: boolean;
+  marks?: readonly (TimelineActionMark | undefined)[];
+};
+
+// A row with something at its end. The timing column holds a remaining time with a cost on one line.
+const timedRowClassName =
+  "grid min-h-11 w-full grid-cols-[minmax(0,8.75rem)_minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 rounded-md bg-v2-inset px-3 py-2 text-left max-[345px]:grid-cols-[5rem_minmax(0,1fr)_auto] sm:grid-cols-[1rem_8.75rem_minmax(0,1fr)_auto]";
+
+function TimedStepRow({
+  step,
+  number,
+  row,
+  studentsByUid,
+}: {
+  step: TimelineStep;
+  number: number;
+  row: TimelineStepRow;
+  studentsByUid: WalkthroughStudentsByUid;
+}) {
+  const content = (
+    <>
+      <span className="hidden text-xs text-v2-fg-tertiary tabular-nums sm:block">{number}</span>
+      <span className="text-sm font-semibold [overflow-wrap:anywhere] text-v2-link tabular-nums">
+        {timelineMarkerText(step) || "시점 없음"}
+      </span>
+      <TimelineActionSequence actions={step.actions} studentsByUid={studentsByUid} marks={row.marks} />
+      <span className="justify-self-end">{row.trailing}</span>
+    </>
+  );
+  return (
+    <li id={row.anchorId} className={cn("scroll-mt-[calc(var(--mobile-header-height,0px)+1rem)]", row.className)}>
+      {row.onSelect ? (
+        <button
+          type="button"
+          onClick={row.onSelect}
+          aria-current={row.selected || undefined}
+          className={cn(
+            timedRowClassName,
+            "cursor-pointer hover:bg-v2-filled-hover v2-interaction-transition",
+            row.selected && "ring-2 ring-v2-ai-hue-sky ring-inset",
+            v2FocusRing,
+          )}
+        >
+          {content}
+        </button>
+      ) : (
+        <div className={timedRowClassName}>{content}</div>
+      )}
+    </li>
+  );
+}
+
 // A party's timeline, read-only: number, timing, actions, and note in one row on wide screens; the note drops under the
 // actions on narrow ones.
 export function WalkthroughTimelineSteps({
   steps,
   studentsByUid,
   label,
+  stepRow,
+  newestFirst = false,
 }: {
   steps: readonly TimelineStep[];
   studentsByUid: WalkthroughStudentsByUid;
   label: string;
+  stepRow?: (step: TimelineStep) => TimelineStepRow | undefined;
+  // Lists the last step on top. Each step keeps its number.
+  newestFirst?: boolean;
 }) {
-  const ordered = [...steps].sort((left, right) => left.order - right.order);
+  const ordered = [...steps].sort((left, right) => left.order - right.order).map((step, index) => ({ step, index }));
+  if (newestFirst) ordered.reverse();
+  const wideMarker = hasLongTimelineMarker(steps);
   return (
     <ol aria-label={label} className="flex list-none flex-col gap-1">
-      {ordered.map((step, index) =>
-        step.kind === "divider" ? (
+      {ordered.map(({ step, index }) => {
+        const row = stepRow?.(step);
+        if (row) {
+          return <TimedStepRow key={step.uid} step={step} number={index + 1} row={row} studentsByUid={studentsByUid} />;
+        }
+        return step.kind === "divider" ? (
           <li key={step.uid} className="flex min-h-9 items-center gap-3 px-3">
             <span className="hidden w-4 shrink-0 text-xs text-v2-fg-tertiary tabular-nums sm:block">{index + 1}</span>
             <TimelineDivider text={step.note ?? ""} />
@@ -300,7 +434,12 @@ export function WalkthroughTimelineSteps({
         ) : (
           <li
             key={step.uid}
-            className="grid min-h-11 grid-cols-[5rem_minmax(0,1fr)] items-center gap-x-3 gap-y-1 rounded-md bg-v2-inset px-3 py-2 sm:grid-cols-[1rem_5.5rem_minmax(0,1fr)_minmax(0,0.6fr)]"
+            className={cn(
+              "grid min-h-11 items-center gap-x-3 gap-y-1 rounded-md bg-v2-inset px-3 py-2",
+              wideMarker
+                ? "grid-cols-[minmax(0,8.75rem)_minmax(0,1fr)] max-[345px]:grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[1rem_8.75rem_minmax(0,1fr)_minmax(0,0.6fr)]"
+                : "grid-cols-[5rem_minmax(0,1fr)] sm:grid-cols-[1rem_5.5rem_minmax(0,1fr)_minmax(0,0.6fr)]",
+            )}
           >
             <span className="hidden text-xs text-v2-fg-tertiary tabular-nums sm:block">{index + 1}</span>
             <span className="text-sm font-semibold [overflow-wrap:anywhere] text-v2-link tabular-nums">
@@ -315,8 +454,8 @@ export function WalkthroughTimelineSteps({
               <span className="hidden sm:block" />
             )}
           </li>
-        ),
-      )}
+        );
+      })}
     </ol>
   );
 }

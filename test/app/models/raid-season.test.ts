@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { afterAll, beforeAll, beforeEach, describe, expect, it, jest } from "@jest/globals";
 import type { RaidSchedule, RaidScheduleListItem } from "~/models/raid";
 import { getAllRaidSchedules, getRaidSchedule, warmRaidCache } from "~/models/raid";
 import type { TimelineRaidRow } from "~/models/timeline-content.server";
@@ -99,6 +99,15 @@ function rowOfNightmare(glRaidSeasonIndex: number | null = 91): TimelineRaidRow 
     raidSeason: { glRaidSeasonIndex },
   });
 }
+
+// The forecast season of the fixtures runs until 2026-12-28.
+beforeAll(() => {
+  jest.useFakeTimers({ advanceTimers: true, now: new Date("2026-12-25T00:00:00Z") });
+});
+
+afterAll(() => {
+  jest.useRealTimers();
+});
 
 beforeEach(() => {
   jest.clearAllMocks();

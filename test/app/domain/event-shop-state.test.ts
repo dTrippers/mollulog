@@ -1,6 +1,8 @@
 import { describe, expect, it } from "@jest/globals";
 import {
   createDefaultEventShopState,
+  type EventShopState,
+  eventShopSaveBase,
   eventShopStatesEqual,
   mergeEventShopStateChanges,
   normalizeEventShopState,
@@ -158,5 +160,35 @@ describe("event shop state", () => {
       "item-a": ["student-a"],
       "item-b": ["student-b"],
     });
+  });
+});
+
+describe("base of a save that passes an unacknowledged one", () => {
+  const plan = (ticket: number | undefined, round: number): EventShopState => ({
+    ...createDefaultEventShopState([], []),
+    itemQuantities: ticket === undefined ? {} : { ticket },
+    minigameStartRound: round,
+  });
+
+  it("ends with the newer state for every mix of confirmed, sent, and newer values", () => {
+    const tickets = [undefined, 1, 2, 3];
+    const rounds = [1, 2, 3];
+    const lost: string[] = [];
+    for (const [b, p, c] of tickets.flatMap((b) => tickets.flatMap((p) => tickets.map((c) => [b, p, c])))) {
+      for (const [bRound, pRound, cRound] of rounds.flatMap((x) =>
+        rounds.flatMap((y) => rounds.map((z) => [x, y, z])),
+      )) {
+        const [confirmed, sent, next] = [plan(b, bRound), plan(p, pRound), plan(c, cRound)];
+        const base = eventShopSaveBase(confirmed, [sent], next);
+        const landed = mergeEventShopStateChanges(base, next, sent);
+        expect(landed).toEqual(normalizeEventShopState(next));
+        const dropped = mergeEventShopStateChanges(base, next, confirmed);
+        if (!eventShopStatesEqual(dropped, next)) lost.push(`${b} ${p} ${c}`);
+      }
+    }
+    // One request cannot name both values a removal may meet, so it follows the sent one, which normally arrives.
+    expect([...new Set(lost)].sort()).toEqual(
+      ["1 2 undefined", "1 3 undefined", "2 1 undefined", "2 3 undefined", "3 1 undefined", "3 2 undefined"].sort(),
+    );
   });
 });

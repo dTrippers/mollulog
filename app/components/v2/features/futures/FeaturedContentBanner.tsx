@@ -1,8 +1,11 @@
 import { ArrowDownIcon, XMarkIcon } from "@heroicons/react/16/solid";
-import { cn } from "~/lib/utils";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
+import { cn } from "~/lib/utils";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { v2FocusRing } from "../../layout/styles";
 import { ContentMedia } from "./ContentMedia";
+import { ContentName } from "./ContentName";
 import { getFutureMediaTypeLabel } from "./labels";
 import type { FutureViewContent } from "./types";
 
@@ -12,29 +15,29 @@ type FeaturedContentBannerProps = {
 };
 
 function FeaturedContentText({ content }: { content: FutureViewContent }) {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <span className="min-w-0 flex-1">
-      <span className="block truncate text-sm leading-5 font-semibold text-v2-fg">새로운 컨텐츠가 추가됐어요</span>
+      <span className="block truncate text-sm leading-5 font-semibold text-v2-fg">{t.featured}</span>
       <span className="block truncate text-xs leading-4 text-v2-fg-secondary">
-        {content.name.replace(/\r?\n/g, " ")}
+        <ContentName name={content.name} segments={content.nameSegments} singleLine />
       </span>
     </span>
   );
 }
 
 function FeaturedContentMedia({ content }: { content: FutureViewContent }) {
+  const language = useSiteLanguage();
   return (
     <ContentMedia
-      source={
-        selectFutureMediaSource({
-          hidden: content.isSpoiler,
-          isRaid: content.raid !== null,
-          boss: content.raid?.boss ?? null,
-          eventImage: content.eventImage,
-        })
-      }
+      source={selectFutureMediaSource({
+        hidden: content.isSpoiler,
+        isRaid: content.raid !== null,
+        boss: content.raid?.boss ?? null,
+        eventImage: content.eventImage,
+      })}
       contentType={content.contentType}
-      typeLabel={getFutureMediaTypeLabel(content)}
+      typeLabel={getFutureMediaTypeLabel(content, language)}
       size="row"
     />
   );
@@ -78,6 +81,7 @@ export function FeaturedContentFloatingBanner({
   onJump,
   onDismiss,
 }: FeaturedContentBannerProps & { onDismiss: () => void }) {
+  const t = futuresMessages[useSiteLanguage()];
   return (
     <div className="flex h-14 w-full min-w-0 items-center gap-0.5 rounded-lg bg-v2-accent-subtle/94 p-1 shadow-lg backdrop-blur-md">
       <button
@@ -93,7 +97,7 @@ export function FeaturedContentFloatingBanner({
       </button>
       <button
         type="button"
-        aria-label="닫기"
+        aria-label={t.close}
         onClick={onDismiss}
         className={cn(
           "relative inline-flex size-7 shrink-0 items-center justify-center rounded-md text-v2-fg-tertiary before:absolute before:inset-x-0 before:-inset-y-2 before:content-[''] hover:bg-v2-hover hover:text-v2-fg v2-interaction-transition",

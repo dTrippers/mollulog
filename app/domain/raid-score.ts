@@ -1,3 +1,6 @@
+import type { SiteLanguage } from "~/lib/site-language";
+import { messages } from "~/messages/raid-score/raid-score";
+
 export type Difficulty = "normal" | "hard" | "very_hard" | "hardcore" | "extreme" | "insane" | "torment" | "lunatic";
 
 export type RaidScoreRange = {
@@ -125,15 +128,20 @@ export function timeForBoss(boss: Boss): 180 | 240 | 270 {
   return 240;
 }
 
-export function timeToScore(boss: Boss, difficulty: Difficulty, clearTimeMillisec: number): number {
+export function timeToScore(
+  boss: Boss,
+  difficulty: Difficulty,
+  clearTimeMillisec: number,
+  language: SiteLanguage = "ko",
+): number {
   if (clearTimeMillisec < 0 || clearTimeMillisec > 3600000) {
-    throw new Error("소요 시간은 0 ~ 60분 사이여야 해요");
+    throw new Error(messages[language].clearTimeOutOfRange);
   }
 
   const timePerBoss = timeForBoss(boss);
   const hpScore = RAID_HP_SCORE[difficulty][timePerBoss];
   if (hpScore === null) {
-    throw new Error("선택한 보스는 아직 해당 난이도가 개최되지 않았어요");
+    throw new Error(messages[language].difficultyNotHeld);
   }
 
   const difficultyScore = RAID_DIFFICULTY_SCORE[difficulty];
@@ -144,6 +152,7 @@ export function timeToScore(boss: Boss, difficulty: Difficulty, clearTimeMillise
 export function scoreToDifficultyAndTime(
   boss: Boss,
   score: number,
+  language: SiteLanguage = "ko",
 ): { difficulty: Difficulty; clearTimeMillisec: number } {
   const timePerBoss = timeForBoss(boss);
   const difficulties: Difficulty[] = [
@@ -174,7 +183,7 @@ export function scoreToDifficultyAndTime(
     }
   }
 
-  throw new Error("유효하지 않은 점수에요");
+  throw new Error(messages[language].invalidScore);
 }
 
 const BOSS_TIMES = [180, 240, 270] as const;

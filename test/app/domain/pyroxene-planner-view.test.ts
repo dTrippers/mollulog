@@ -2,6 +2,7 @@ import { describe, expect, it } from "@jest/globals";
 import { buildBalanceChartPoints } from "~/components/v2/features/pyroxene/BalanceChart";
 import {
   buildPlannerTimelineRows,
+  getActivePyroxenePackages,
   getPyroxeneEventStatus,
   numberTargetEvents,
   type PlannerTimelineRowOptions,
@@ -183,5 +184,45 @@ describe("pyroxene planner view", () => {
       [1, ["s-a"]],
       [2, ["s-b"]],
     ]);
+  });
+});
+
+describe("getActivePyroxenePackages", () => {
+  const now = new Date("2026-12-20T12:00:00+09:00");
+  const daysAgo = (days: number) => dayjs(now).subtract(days, "day").toDate();
+
+  it.each([
+    { source: "package_ap", boughtDaysAgo: 13, repeats: false, expected: { startedDaysAgo: 13, activeDays: 14 } },
+    { source: "package_ap", boughtDaysAgo: 15, repeats: false, expected: null },
+    { source: "package_onetime", boughtDaysAgo: 15, repeats: false, expected: { startedDaysAgo: 15, activeDays: 30 } },
+    { source: "package_onetime", boughtDaysAgo: 29, repeats: false, expected: { startedDaysAgo: 29, activeDays: 30 } },
+    { source: "package_onetime", boughtDaysAgo: 31, repeats: false, expected: null },
+    // Repurchased every 14 days: bought 40 days ago, the running purchase is the one from 12 days ago.
+    { source: "package_ap", boughtDaysAgo: 40, repeats: true, expected: { startedDaysAgo: 12, activeDays: 14 } },
+  ] as const)("$source bought $boughtDaysAgo days ago (repurchased: $repeats)", (row) => {
+    const gain = {
+      uid: "package",
+      source: row.source,
+      date: daysAgo(row.boughtDaysAgo),
+      description: "패키지 (초회)",
+      autoRepurchase: row.repeats,
+    };
+    const item: PyroxeneScheduleItem = row.repeats
+      ? { repeatedGain: { ...gain, repeatIntervalDays: 14 } }
+      : { onetimeGain: gain };
+
+    expect(getActivePyroxenePackages([item], now)).toEqual(
+      row.expected
+        ? [
+            {
+              uid: "package",
+              source: row.source,
+              date: daysAgo(row.expected.startedDaysAgo),
+              name: "패키지",
+              activeDays: row.expected.activeDays,
+            },
+          ]
+        : [],
+    );
   });
 });

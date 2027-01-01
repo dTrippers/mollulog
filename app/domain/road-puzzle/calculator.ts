@@ -54,10 +54,11 @@ function scaleRewards(rewards: readonly RewardItem[], amount: number): RewardIte
 
 function getSortRank(name: string | undefined): number {
   if (!name) return 4;
-  if (name.includes("렌치")) return 0;
-  if (name.includes("엘레프")) return 1;
-  if (name.includes("청휘석")) return 2;
-  if (name.includes("크레딧")) return 3;
+  // The name is the game data's, in the language of the page; an English page shows Japanese where English is missing.
+  if (/렌치|Wrench|レンチ/.test(name)) return 0;
+  if (/엘레프|Eleph|神名文字/.test(name)) return 1;
+  if (/청휘석|Pyroxene|青輝石/.test(name)) return 2;
+  if (/크레딧|Credit|クレジット/.test(name)) return 3;
   return 4;
 }
 

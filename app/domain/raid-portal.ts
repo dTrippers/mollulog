@@ -1,6 +1,8 @@
 // The raid index (/raids): seasons, their platinum clears and student usage, as plain data the loader serializes and the
 // screen filters on the client. Nothing here reads a clock or a network.
 
+import type { GameTextLanguage } from "~/lib/game-text";
+
 export type RaidPortalRaidType = "total_assault" | "elimination";
 export type RaidPortalDefenseType = "light" | "heavy" | "special" | "elastic";
 export type RaidPortalStudentRole = "striker" | "special";
@@ -17,6 +19,8 @@ export type RaidPortalSeason = {
   terrain: string | null;
   bossUid: string;
   bossName: string | null;
+  // Set when the boss name is not in the language of the page.
+  bossNameLanguage?: GameTextLanguage;
   // One entry per armor the season runs, in the order BAQL lists them, with the highest difficulty open to it.
   defenses: { defenseType: string; difficulty: string | null }[];
   // A season MolluLog forecasts from the Japanese server's schedule; its dates may still change.

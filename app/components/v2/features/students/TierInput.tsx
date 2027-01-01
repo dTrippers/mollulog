@@ -1,6 +1,9 @@
 import { StarIcon } from "@heroicons/react/16/solid";
 import { type FocusEventHandler, type KeyboardEventHandler, useRef, useState } from "react";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
+import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
+import { messages } from "~/messages/students/tier-input";
 import { Popover } from "../../primitives/Popover";
 import type { NumberInputFlowNavigationInputProps } from "../../primitives/use-number-input-flow-navigation";
 import { getTierMeaning, TierStarPicker } from "./TierStarPicker";
@@ -25,6 +28,11 @@ export type TierInputProps = {
 };
 
 export { getTierMeaning };
+
+/** The accessible name of the popover with the tiers. */
+export function tierPickerLabel(label: string, language: SiteLanguage): string {
+  return messages[language].picker({ label });
+}
 
 // The visible face of a tier: a star and the number up to 5, and the exclusive weapon icon with its level after 5 (the
 // GrowthTier pattern).
@@ -61,6 +69,7 @@ export function TierInput({
   onChange,
   className,
 }: TierInputProps) {
+  const language = useSiteLanguage();
   const [open, setOpen] = useState(false);
   const triggerRef = useRef<HTMLButtonElement>(null);
   return (
@@ -71,7 +80,7 @@ export function TierInput({
         data-number-input-flow={flowProps["data-number-input-flow"]}
         onFocus={flowProps.onFocus as FocusEventHandler<HTMLButtonElement>}
         onKeyDown={flowProps.onKeyDown as KeyboardEventHandler<HTMLButtonElement>}
-        aria-label={`${label} ${value === null ? "선택" : getTierMeaning(value)}`}
+        aria-label={`${label} ${value === null ? messages[language].unselected : getTierMeaning(value, language)}`}
         aria-describedby={describedBy}
         aria-haspopup="dialog"
         aria-expanded={open}
@@ -94,7 +103,7 @@ export function TierInput({
       </button>
       <Popover
         open={open}
-        label={`${label} 성급 선택`}
+        label={tierPickerLabel(label, language)}
         onClose={() => setOpen(false)}
         returnFocusRef={triggerRef}
         className="w-fit p-3"

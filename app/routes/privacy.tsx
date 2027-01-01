@@ -1,10 +1,11 @@
 import { type MetaFunction, useLoaderData } from "react-router";
-import LegalDocument from "~/components/features/legal/LegalDocument";
+import { LegalDocument } from "~/components/v2/features/legal/LegalDocument";
+import { PageHeader, PageMain, V2Page } from "~/components/v2/layout";
 import privacy from "~/content/legal/privacy.md?raw";
-import { renderMarkdownToSafeHtml } from "~/lib/markdown.server";
+import { renderLegalDocument } from "~/lib/legal-document.server";
 import { socialMeta } from "~/lib/seo";
 
-export const loader = () => ({ html: renderMarkdownToSafeHtml(privacy) });
+export const loader = () => renderLegalDocument(privacy);
 
 export const meta: MetaFunction = ({ location }) => {
   const title = "개인정보처리방침";
@@ -17,6 +18,13 @@ export const meta: MetaFunction = ({ location }) => {
 };
 
 export default function Privacy() {
-  const { html } = useLoaderData<typeof loader>();
-  return <LegalDocument html={html} />;
+  const { title, html } = useLoaderData<typeof loader>();
+  return (
+    <V2Page width="reading">
+      <PageHeader title={title} />
+      <PageMain>
+        <LegalDocument html={html} />
+      </PageMain>
+    </V2Page>
+  );
 }

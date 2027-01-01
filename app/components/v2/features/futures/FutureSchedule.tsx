@@ -1,6 +1,7 @@
 import { ChevronRightIcon } from "@heroicons/react/16/solid";
 import { useMemo, useState } from "react";
 import { Link } from "react-router";
+import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import {
   buildFutureRecruitmentTableRows,
   type FutureRecruitmentTableContent,
@@ -13,6 +14,7 @@ import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
 import { buildScheduleGroups } from "~/domain/futures/schedule-recruitment-groups";
 import { formatInstant, isInstantAfter, isInstantBefore, type UtcIsoString } from "~/lib/date-time";
 import { cn } from "~/lib/utils";
+import { messages as futuresMessages } from "~/messages/futures/futures";
 import { getV2LinkTransitionProps } from "../../layout/screen-transition";
 import { v2FocusRing } from "../../layout/styles";
 import { Button } from "../../primitives/Button";
@@ -20,6 +22,7 @@ import { hasVariantName, StudentSlot } from "../students/StudentSlot";
 import { StudentThumbList } from "../students/StudentThumbList";
 import type { FutureStudentEntry } from "../students/types";
 import { ContentMedia } from "./ContentMedia";
+import { ContentName } from "./ContentName";
 import { ContentHighlightOverlay } from "./FeaturedContentBanner";
 import { getFutureMediaTypeLabel } from "./labels";
 import type { FutureViewContent } from "./types";
@@ -51,6 +54,7 @@ export function FutureSchedule({
   highlightedScheduleTargetKey,
   highlightAnimationKey = 0,
 }: FutureScheduleProps) {
+  const t = futuresMessages[useSiteLanguage()];
   const [openKey, setOpenKey] = useState<string | null>(null);
   const byUid = useMemo(() => new Map(contents.map((content) => [content.uid, content])), [contents]);
   const tableContents = useMemo<FutureRecruitmentTableContent[]>(
@@ -106,7 +110,7 @@ export function FutureSchedule({
   if (rows.length === 0) {
     return (
       <p className="rounded-lg bg-v2-surface p-v2-block-p text-sm text-v2-fg-secondary">
-        표로 표시할 모집 정보가 없어요.
+        {t.emptyTable}
       </p>
     );
   }
@@ -122,13 +126,13 @@ export function FutureSchedule({
         <thead>
           <tr className="text-xs font-semibold text-v2-fg-tertiary">
             <th scope="col" className="px-3 py-2 text-right">
-              기간
+              {t.period}
             </th>
             <th scope="col" className="px-3 py-2 text-left">
-              모집 학생
+              {t.recruitedStudents}
             </th>
             <th scope="col" className="px-3 py-2 text-left">
-              개최 컨텐츠
+              {t.heldContents}
             </th>
           </tr>
         </thead>
@@ -186,10 +190,12 @@ function ScheduleRow({
   highlightedScheduleTargetKey?: string | null;
   highlightAnimationKey: number;
 }) {
+  const language = useSiteLanguage();
+  const t = futuresMessages[language];
   const ongoing = isInstantBefore(row.since, now) && isInstantAfter(row.until, now);
   const heldContents = [...row.events, ...row.raids, ...row.campaigns];
   const groups = groupRecruitmentsForRow(row, byUid, revealedSpoilers);
-  const scheduleGroups = buildScheduleGroups(groups, { since: row.since, until: row.until }, timeZone);
+  const scheduleGroups = buildScheduleGroups(groups, { since: row.since, until: row.until }, timeZone, language);
 
   return (
     <tr className="border-t border-v2-inset align-top">
@@ -200,7 +206,7 @@ function ScheduleRow({
       {!row.hideRecruitmentCell ? (
         <td rowSpan={row.recruitmentRowSpan} className="px-3 py-3">
           <div className="space-y-3">
-            {ongoing ? <p className="text-xs font-semibold text-v2-live">● 진행 중</p> : null}
+            {ongoing ? <p className="text-xs font-semibold text-v2-live">{t.ongoingMark}</p> : null}
             <div className="space-y-5">
               {scheduleGroups.map((group) => (
                 <div
@@ -212,11 +218,15 @@ function ScheduleRow({
                 >
                   {group.showName || group.showPeriod ? (
                     <p className="flex items-baseline gap-1.5 text-xs">
-                      {group.showName ? <span className="font-medium whitespace-pre-line text-v2-fg-secondary">{group.name}</span> : null}
+                      {group.showName ? (
+                        <span className="font-medium whitespace-pre-line text-v2-fg-secondary">
+                          <ContentName name={group.name} segments={byUid.get(group.uid)?.nameSegments} />
+                        </span>
+                      ) : null}
                       {group.showPeriod ? (
                         <span className="text-v2-fg-tertiary tabular-nums">
                           {`${formatInstant(group.since, { timeZone, format: "MM/DD" })} ~ ${
-                            group.until ? formatInstant(group.until, { timeZone, format: "MM/DD" }) : "미정"
+                            group.until ? formatInstant(group.until, { timeZone, format: "MM/DD" }) : t.undecided
                           }`}
                         </span>
                       ) : null}
@@ -322,6 +332,8 @@ function HeldContent({
   highlightedContentUid?: string | null;
   highlightAnimationKey?: number;
 }) {
+  const language = useSiteLanguage();
+  const t = futuresMessages[language];
   if (!view) {
     return null;
   }
@@ -335,9 +347,9 @@ function HeldContent({
     rowUntil: row.until,
     timeZone,
     contentType: content.contentType,
+    language,
   });
-  const typeLabel = getFutureMediaTypeLabel(view);
-  const name = content.name;
+  const typeLabel = getFutureMediaTypeLabel(view, language);
 
   if (!visible) {
     return (
@@ -346,9 +358,9 @@ function HeldContent({
         tabIndex={-1}
         className="v2-featured-target relative flex min-h-v2-row-min items-center gap-2"
       >
-        <span className="text-sm font-semibold text-v2-fg">스포일러가 포함되어 있어요</span>
+        <span className="text-sm font-semibold text-v2-fg">{t.spoilerNotice}</span>
         <Button variant="secondary" size="sm" onClick={() => onRevealSpoiler(content.uid)}>
-          내용 보기
+          {t.showContent}
         </Button>
         {highlightedContentUid === content.uid && highlightAnimationKey > 0 ? (
           <ContentHighlightOverlay animationKey={highlightAnimationKey} />
@@ -373,7 +385,7 @@ function HeldContent({
       <div className="min-w-0 flex-1">
         <p className="text-xs text-v2-fg-tertiary">{typeLabel}</p>
         <p className={cn("text-sm font-semibold whitespace-pre-line text-v2-fg", linkable && "underline decoration-transparent group-hover:decoration-current v2-interaction-transition")}>
-          {name}
+          <ContentName name={content.name} segments={view.nameSegments} />
         </p>
         {periodLabel ? <p className="text-xs text-v2-fg-tertiary tabular-nums">{periodLabel}</p> : null}
       </div>

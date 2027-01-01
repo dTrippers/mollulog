@@ -19,6 +19,7 @@ import {
   useWalkthroughViewerWindow,
 } from "~/components/features/walkthrough-timeline/useWalkthroughViewerWindow";
 import { FeedbackSheet } from "~/components/v2/features/feedback/FeedbackSheet";
+import { TimelineSourceVideoSection } from "~/components/v2/features/timeline-extraction/TimelineSourceVideo";
 import { GuideBodyContent } from "~/components/v2/features/walkthroughs/GuideBodyContent";
 import type { GuideMentionContext } from "~/components/v2/features/walkthroughs/GuideMentionChip";
 import {
@@ -64,6 +65,7 @@ import { compareInstantDesc, formatInstant } from "~/lib/date-time";
 import { routeError } from "~/lib/http-errors";
 import { getLogger } from "~/lib/observability.server";
 import { socialMeta } from "~/lib/seo";
+import { localizedPath, parseSiteAddress } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { getNumberedKoreanRaidSchedules } from "~/models/raid-season.server";
 import { getSenseiById, isSenseiProfileVisibleTo } from "~/models/sensei";
@@ -72,6 +74,11 @@ import {
   toWalkthroughRouteStudent,
   walkthroughReferencedStudentUids,
 } from "./timelines._components/timeline-route-data.server";
+import {
+  copyTimelineVideo,
+  readTimelineVideo,
+  removeTimelineVideo,
+} from "./timeline-extractor._components/source-video.server";
 import { hideOnOwnerOnlyTimeline, type PageShareHandle } from "~/lib/page-share";
 
 const NOT_FOUND_MESSAGE = "공략/타임라인을 찾을 수 없어요.";
@@ -95,6 +102,7 @@ export const handle = { pageShare: hideOnOwnerOnlyTimeline } satisfies PageShare
 
 export const loader = async ({ context, request, params }: LoaderFunctionArgs) => {
   const { env, ctx } = context.cloudflare;
+  const { language } = parseSiteAddress(new URL(request.url).pathname);
   const demo = isDemoWalkthroughTimelineUid(params.uid);
   const [storedTimeline, currentUser] = await Promise.all([
     params.uid && !demo ? getPostgresWalkthroughTimeline(env, params.uid, { ctx }) : null,
@@ -110,7 +118,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   if (storedTimeline && (!author || !isSenseiProfileVisibleTo(author, currentUser?.id))) {
     throw routeError(404, "timeline.not_found", NOT_FOUND_MESSAGE);
   }
-  const [students, raids, engagementByUid, canLike] = await Promise.all([
+  const [students, raids, engagementByUid, canLike, sourceVideo] = await Promise.all([
     getAllStudentsMap(env, true),
     getNumberedKoreanRaidSchedules(env, { ctx }),
     storedTimeline
@@ -119,6 +127,7 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
     storedTimeline
       ? canPostgresWalkthroughTimelineReceiveLike(env, storedTimeline.uid, currentUser?.id, { ctx })
       : Promise.resolve(false),
+    storedTimeline ? readTimelineVideo(env, ctx, storedTimeline.uid) : null,
   ]);
   const bossSchedules = raids
     .filter((raid) => raid.raidBoss.uid === timeline.bossUid)
@@ -153,9 +162,11 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
           defenseType: timeline.defenseType,
         }).toString()}`
       : null,
+    // The shared link is the Korean page, the only one search engines index.
     detailUrl: new URL(`/timelines/${timeline.uid}`, request.url).toString(),
-    viewerUrl: new URL(`/timelines/${timeline.uid}/viewer`, request.url).toString(),
+    viewerUrl: new URL(localizedPath(`/timelines/${timeline.uid}/viewer`, language), request.url).toString(),
     students: referencedStudents,
+    sourceVideo,
   };
 };
 
@@ -183,6 +194,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
     }
     const cloned = await clonePostgresWalkthroughTimeline(env, params.uid, currentUser.id, { ctx });
     if (!cloned) throw routeError(404, "timeline.not_found", "복제할 타임라인을 찾을 수 없어요.");
+    await copyTimelineVideo(env, ctx, { fromTimelineUid: params.uid, toTimelineUid: cloned.uid });
     return redirect(`/timelines/${cloned.uid}/edit`);
   }
   if (intent === "delete") {
@@ -191,6 +203,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
         ctx,
       });
       if (!deleted) throw routeError(403, "timeline.forbidden", "이 타임라인을 삭제할 수 없어요.");
+      await removeTimelineVideo(env, ctx, params.uid);
       return redirect("/timelines?mine=1");
     } catch (error) {
       if (error instanceof Response) throw error;
@@ -223,6 +236,7 @@ export default function WalkthroughTimelineDetailPage() {
     detailUrl,
     viewerUrl,
     students,
+    sourceVideo,
   } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   const navigation = useNavigation();
@@ -394,6 +408,8 @@ export default function WalkthroughTimelineDetailPage() {
               실제 공략이 아닌 기능 안내용 예시예요.
             </StatusNotice>
           ) : null}
+
+          {sourceVideo ? <TimelineSourceVideoSection video={sourceVideo} playable /> : null}
 
           <section aria-labelledby="formation-title" className="flex flex-col gap-3">
             <h2 id="formation-title" className="text-base font-semibold text-v2-fg">

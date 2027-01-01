@@ -1,0 +1,136 @@
+{
+  "resourceInventoryFilterPanel": {
+    "findByName": "이름으로 찾기",
+    "namePlaceholder": "재화 이름",
+    "rarity": "등급",
+    "ownership": "보유 상태",
+    "shortageOnly": "부족 재화만"
+  },
+  "resourceInventoryModel": {
+    "underOneStudent": "1명분 미만",
+    "students": "{count}명분",
+    "noMatch": "조건에 맞는 재화가 없어요",
+    "noMatchingShortage": "조건에 맞는 부족 재화가 없어요",
+    "noShortageInCalculated": "계산된 필요량으로는 부족한 재화가 없어요",
+    "noShortage": "부족한 재화가 없어요",
+    "noGoals": "학생들의 성장 목표를 선택하여 필요 재화량을 계산해보세요",
+    "noNeededInCalculated": "계산된 범위에서는 여기에 필요한 재화가 없어요",
+    "noNeeded": "여기에는 성장 목표에 필요한 재화가 없어요",
+    "nothingToShow": "표시할 재화가 없어요",
+    "choiceBoxes": "선택 상자",
+    "universal": "만능",
+    "sources": {
+      "level": "학생 레벨",
+      "tier": "성급",
+      "skill": "스킬",
+      "equipment": "장비 티어",
+      "gear": "애용품",
+      "ability": "능력 개방",
+      "relationship": "인연"
+    }
+  },
+  "resourcePageLinks": {
+    "resourcePlannerDescription": "재화별 보유·필요 수량 관리",
+    "farmingCalculator": "파밍 계산기",
+    "farmingCalculatorShort": "파밍 계산기",
+    "farmingCalculatorDescription": "필요 장비를 얻을 스테이지 계산",
+    "scanner": "스크린샷 인식기",
+    "scannerShort": "스크린샷 인식기",
+    "scannerDescription": "아이템 스크린샷에서 보유 재화 인식",
+    "studentGrowthShort": "학생 성장 플래너",
+    "studentGrowthDescription": "성장 목표에 필요한 재화 계산"
+  },
+  "resourceThumb": {
+    "item": "아이템",
+    "noImage": "이미지 없음",
+    "noImageOf": "{name} 이미지 없음",
+    "showName": "{name} 이름 표시",
+    "showNameWithCount": "{name} {count}개 이름 표시"
+  },
+  "farming": {
+    "title": "파밍 계산기",
+    "description": "필요 장비를 얻기 위한 스테이지를 확인해요",
+    "settings": "계산 설정",
+    "difficulty": "스테이지 난이도",
+    "normal": "노말",
+    "hard": "하드",
+    "highTierFirst": "상위티어 우선",
+    "highTierFirstDescription": "설계도 단가를 반영하여 계산해요",
+    "apply": "적용"
+  },
+  "needCompositionBar": {
+    "own": "보유",
+    "choiceBox": "선택 상자 사용",
+    "universal": "만능 설계도로 대체",
+    "shortage": "부족"
+  },
+  "expBalanceSummary": {
+    "required": "필요 경험치",
+    "owned": "보유 경험치",
+    "surplus": "여유 경험치",
+    "shortage": "부족 경험치"
+  },
+  "inventoryTile": {
+    "shortageSuffix": "개 부족",
+    "surplusSuffix": "개 여유",
+    "required": "필요",
+    "owned": "보유",
+    "quantityLabel": "{name} 보유 수량"
+  },
+  "inventoryTileDetail": {
+    "requiredOf": "필요 {count}개 중",
+    "owned": "보유",
+    "count": "{count}개",
+    "universalRate": "{total, plural, other {T{tier} 설계도 1개를 대체하려면 만능 설계도 {cost}개가 필요해요.}}",
+    "universalUsed": "{total, plural, other {만능 설계도 {count}개 사용}}"
+  },
+  "needBreakdownContent": {
+    "expSummary": "필요 경험치 {total} · 학생 {students}명",
+    "itemSummary": "필요 {total}개 · 학생 {students}명",
+    "count": "{count}개",
+    "gap": "(필요량 일부 계산 못함)",
+    "gapNote": "표시한 학생은 필요량을 일부 계산하지 못해, 실제보다 적을 수 있어요."
+  },
+  "resourceInventoryEditor": {
+    "modes": {
+      "all": "전체",
+      "needed": "필요한 재화",
+      "shortage": "부족한 재화"
+    },
+    "equipmentExpNote": "장비는 티어마다 최대 레벨까지 올린다고 보고 계산해요.",
+    "weaponExpNote": "무기 종류에 맞는 재료와 공이는 1.5배 경험치로, 나머지 재료는 기본 경험치로 계산해요.",
+    "keyboardHint": "{key}+↓ 필요량 내역 보기",
+    "requirementGap": "일부 학생의 필요량을 계산하지 못해, 필요 수량이 실제보다 적을 수 있어요.",
+    "expBreakdown": "{title} 필요 경험치 내역",
+    "itemBreakdown": "{title} 필요량 내역",
+    "unsavedSummary": "변경 사항이 있습니다",
+    "unsavedNote": "{total, plural, other {변경된 재화 {count}개를 저장합니다.}}",
+    "reset": "되돌리기",
+    "saving": "저장 중...",
+    "saveAgain": "다시 저장",
+    "save": "저장",
+    "leaveConfirm": "저장하지 않은 변경 사항이 있어요. 페이지를 벗어나시겠어요?",
+    "credit": "크레딧",
+    "creditNeeded": "필요 크레딧",
+    "shortageCount": "{count}종 부족",
+    "sectionGap": "필요량이 빠졌을 수 있어요",
+    "relationshipCalculator": "인연 랭크 계산기",
+    "viewLabel": "{title} 보기",
+    "fromLevelOne": "레벨 1 → 90 기준 {equivalent}"
+  },
+  "inventory": {
+    "title": "재화 플래너",
+    "description": "각 재화의 보유·필요 수량을 관리해요",
+    "filter": "검색 및 필터",
+    "filterApplied": "(적용 중)",
+    "signInRequired": "로그인이 필요해요",
+    "unsupportedMethod": "지원하지 않는 요청 방식이에요",
+    "invalidRequest": "요청 형식이 올바르지 않아요",
+    "itemsRequired": "저장할 재화가 필요해요",
+    "invalidItems": "저장할 재화를 확인해주세요",
+    "nothingChanged": "변경된 보유 재화가 없어요",
+    "@saveFailed": "A failure on the server is one neutral message, whichever step failed (MLLG-184 D4).",
+    "saveFailed": "보유 재화를 저장하지 못했어요. 잠시 후 다시 시도해 주세요.",
+    "catalogFailed": "만능 설계도 정보를 불러오지 못했어요."
+  }
+}

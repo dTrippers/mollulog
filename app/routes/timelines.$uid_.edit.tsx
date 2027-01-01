@@ -15,8 +15,10 @@ import { getAllStudentsMap } from "~/models/student";
 import {
   loadTimelineEditorOptions,
   parseWalkthroughFormData,
+  validateWalkthroughExSkillLevels,
   walkthroughStudentNameLookup,
 } from "./timelines._components/timeline-route-data.server";
+import { readTimelineVideo } from "./timeline-extractor._components/source-video.server";
 
 type ActionData = { error: string };
 
@@ -40,7 +42,11 @@ export const loader = async ({ context, request, params }: LoaderFunctionArgs) =
   if (!timeline) throw routeError(404, "timeline.not_found", NOT_FOUND_MESSAGE);
   if (timeline.userId !== currentUser.id)
     throw routeError(403, "timeline.forbidden", "이 타임라인을 수정할 수 없어요.");
-  return { timeline, ...(await loadTimelineEditorOptions(env, currentUser.id)) };
+  const [options, sourceVideo] = await Promise.all([
+    loadTimelineEditorOptions(env, currentUser.id),
+    readTimelineVideo(env, context.cloudflare.ctx, timeline.uid),
+  ]);
+  return { timeline, sourceVideo, ...options };
 };
 
 export const action = async ({ context, request, params }: ActionFunctionArgs) => {
@@ -52,6 +58,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
   try {
     const input = parseWalkthroughFormData(await request.formData());
     const students = await getAllStudentsMap(env, true);
+    validateWalkthroughExSkillLevels(input.document, students);
     const updated = await updatePostgresWalkthroughTimelineWithCommunityPost(
       env,
       params.uid,
@@ -75,7 +82,7 @@ export const action = async ({ context, request, params }: ActionFunctionArgs) =
 };
 
 export default function EditWalkthroughTimelinePage() {
-  const { timeline, students, bosses, recruitedSnapshots } = useLoaderData<typeof loader>();
+  const { timeline, students, bosses, recruitedSnapshots, sourceVideo } = useLoaderData<typeof loader>();
   const actionData = useActionData<typeof action>();
   return (
     <WalkthroughEditorForm
@@ -92,6 +99,7 @@ export default function EditWalkthroughTimelinePage() {
       recruitedSnapshots={recruitedSnapshots}
       draftStorageKey={`walkthrough-timeline:draft:${timeline.uid}`}
       actionError={actionData?.error ?? null}
+      sourceVideo={sourceVideo}
     />
   );
 }

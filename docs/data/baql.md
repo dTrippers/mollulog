@@ -139,6 +139,10 @@ is a data result and should remain distinct from an upstream failure.
 - `fetchSourceCached` caches BAQL reference data in models; normalize timestamps
   in new payloads as described above.
 - `fetchRouteCached` caches a composed screen result (including SWR) in views.
+- `app/views/student-page.server.ts` is an exception: it keeps BAQL's raw answers
+  for a student's page, and the models add the Korean release and the names on
+  every read. Raise a read's version there whenever its query changes. An action
+  that checks a save calls the model without this cache.
 - Cache responsibility belongs to the read or composition layer, not the route.
 - Cron and background work that needs a forced refresh uses the `forceRefresh`
   pattern.

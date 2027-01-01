@@ -71,13 +71,31 @@ describe("OCR student apply contract", () => {
     mockedGetActiveSensei.mockResolvedValue({ id: 7 } as never);
     mockedGetLogger.mockReturnValue(logger);
     mockedGetDraft.mockResolvedValue(null);
-    mockedGetAllStudentsMap.mockResolvedValue({ "10000": {} } as never);
+    mockedGetAllStudentsMap.mockResolvedValue({ "10000": { uid: "10000", exSkillMaxLevel: 5 } } as never);
     mockedGetOcrJob.mockResolvedValue({
       uid: "job-1",
       jobKind: "student_detail_video_v1",
       status: "review_ready",
       result: fixture,
     } as never);
+  });
+
+  it("rejects EX 6 from a direct request for a student capped at 5", async () => {
+    const response = expectDataResult<{ error: string }>(
+      await action({
+        request: new Request("https://mollulog.net/api/ocr/jobs/job-1/apply", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            students: [{ studentUid: "10000", current: { tier: 7, skillEx: 6 }, confirmedFields: ["tier", "skillEx"] }],
+          }),
+        }),
+        context: { cloudflare: { env, ctx } },
+        params: { jobUid: "job-1" },
+      } as never),
+    );
+    expect(response.init?.status).toBe(400);
+    expect(mockedCreateAndApply).not.toHaveBeenCalled();
   });
 
   it("reports confirmed values that conflict with the stored student state as a rule error", async () => {

@@ -79,7 +79,7 @@ function toTimestamp(value: string | Date): number {
   return date.getTime();
 }
 
-// Only one banner runs at a time and dismissed banners expire on their own, so a short history is enough to keep
+// One banner per language runs at a time and dismissed banners expire on their own, so a short history is enough to keep
 // the preference cookie small.
 export const MAX_DISMISSED_SITE_BANNER_UIDS = 20;
 const MAX_SITE_BANNER_UID_LENGTH = 64;

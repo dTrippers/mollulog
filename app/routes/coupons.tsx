@@ -26,6 +26,7 @@ import {
   ScreenTabs,
   V2Page,
 } from "~/components/v2/layout";
+import { pageDocumentTitle } from "~/components/v2/layout/untranslated-page-title";
 import { Button, v2ButtonClassName } from "~/components/v2/primitives/Button";
 import { SaveToast } from "~/components/v2/primitives/SaveToast";
 import { StatusNotice } from "~/components/v2/primitives/StatusNotice";
@@ -55,11 +56,11 @@ const AVAILABLE_EMPTY_IMAGE_URL = "https://assets.mollulog.net/assets/videos/sit
 // Remaining time and a deadline that passes while the page is open are re-read on this interval.
 const NOW_REFRESH_MS = 30_000;
 
-export const meta: MetaFunction = ({ location }) => {
+export const meta: MetaFunction = ({ location, matches }) => {
   const title = "블루 아카이브 쿠폰 목록";
   const description = "블루 아카이브 인게임 재화를 획득할 수 있는 쿠폰 목록";
   return [
-    { title: `${title} | 몰루로그` },
+    { title: pageDocumentTitle(`${title} | 몰루로그`, { location, matches }) },
     { name: "description", content: description },
     ...socialMeta({ title, description, pathname: location.pathname }),
     canonicalLink(location.pathname),
