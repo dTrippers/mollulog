@@ -4,7 +4,7 @@ import { syncEventContentsList } from "~/models/event-content";
 import { getFurnitureCatalogSource, getTranslatedFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
 import { getItemCatalogResources } from "~/models/item-catalog";
-import { getMainStories } from "~/models/main-story";
+import { getMainStories, getTranslatedMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
 import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
@@ -379,6 +379,30 @@ describe("runScheduledJobs", () => {
       await runTick(env);
       expect(store.has(storiesKey)).toBe(true);
       expect(store.has(SOURCE_FORCED_REFRESH_MARKER_KEY)).toBe(true);
+    });
+
+    it.each([
+      "en",
+      "ja",
+    ] as const)("refreshes the %s sources again after one of their writes timed out", async (language) => {
+      const markerKey = `source::cron-source-refresh::v3::language=${language}::name=baql-sources`;
+      const translatedKey = `source::main-story::v2::all:${language}`;
+      jest
+        .mocked(getTranslatedMainStories)
+        .mockImplementation((env, language, forceRefresh) =>
+          fetchSourceCached(env, `source::main-story::v2::all:${language}`, async () => [], forceRefresh),
+        );
+      const { env, store, slow } = createStoringEnv();
+      slow.put.add(translatedKey);
+
+      await runTick(env);
+      expect(store.has(markerKey)).toBe(false);
+
+      slow.put.clear();
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+      await runTick(env);
+      expect(store.has(translatedKey)).toBe(true);
+      expect(store.has(markerKey)).toBe(true);
     });
   });
 
