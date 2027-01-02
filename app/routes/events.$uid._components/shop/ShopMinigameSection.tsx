@@ -529,7 +529,8 @@ function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; confi
   const id = useId();
   const language = useSiteLanguage();
   const t = eventLocationMessages[language];
-  const shopText = messages[language];
+  // The cost and the rewards stand under the same two headings as in the box gacha's card.
+  const boxText = boxGachaMessages[language];
   const eventLocation = config.eventLocation ?? { status: "unavailable" as const };
   const runs = plan.state.minigamePlayCount;
   const model = useMemo(
@@ -543,52 +544,55 @@ function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; confi
   const cost = plan.minigamePaymentCosts?.[0];
   return (
     <MinigameCard>
-      <LabeledRow label={shopText.playCount} htmlFor={`${id}-count`}>
+      <LabeledRow label={messages[language].playCount} htmlFor={`${id}-count`}>
         <Stepper id={`${id}-count`} value={runs} onChange={plan.actions.setMinigamePlayCount} />
       </LabeledRow>
       {runs > 0 ? (
         <>
           {cost ? (
-            <AmountRow
-              total
-              label={
-                <span className="min-w-0 truncate">
-                  <span className="font-semibold text-v2-fg">{shopText.needed}</span>{" "}
-                  <span className="text-v2-fg-secondary" lang={gameNameLang(cost.resourceName, language)}>
-                    {cost.resourceName}
-                  </span>
-                </span>
-              }
-              uid={cost.resourceUid}
-              type={cost.resourceType}
-              imageUrl={cost.imageUrl}
-              name={cost.resourceName}
-              amount={formatCount(cost.quantity)}
-            />
-          ) : null}
-          <div>
-            <ExpectedRewards caption={t.expectedRewards} rewards={rewards} />
-            {extra.oparts.length > 0 ? (
-              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                {extra.oparts.map((oparts, index) => (
-                  <div key={oparts[0].resourceUid} className="flex items-center gap-2">
-                    {index > 0 ? <span className="text-xs text-v2-fg-tertiary">{t.or}</span> : null}
-                    <div className="flex gap-1">
-                      {oparts.map((reward) => (
-                        <RewardThumb key={`${reward.resourceType}:${reward.resourceUid}`} reward={reward} />
-                      ))}
-                    </div>
-                  </div>
-                ))}
+            <section>
+              <h3 className="text-sm font-semibold text-v2-fg">{boxText.costLabel}</h3>
+              <div className="mt-2 flex items-center gap-2">
+                <ResourceThumb
+                  itemUid={cost.resourceUid}
+                  resourceType={cost.resourceType}
+                  name={cost.resourceName ?? undefined}
+                  imageUrl={cost.imageUrl ?? undefined}
+                  size="drop"
+                  tooltip
+                />
+                <span className="text-sm font-semibold tabular-nums text-v2-fg">{formatCount(cost.quantity)}</span>
               </div>
-            ) : null}
-          </div>
-          {extra.missions ? (
-            <ExpectedRewards caption={t.missionRewards} rewards={extra.missions} />
-          ) : (
-            <p className="text-xs text-v2-fg-tertiary">{t.missionsMissing}</p>
-          )}
-          <ExpectedRewards caption={t.totalRewards} rewards={extra.totalRewards} />
+            </section>
+          ) : null}
+          <section>
+            <h3 className="text-sm font-semibold text-v2-fg">{boxText.rewardLabel}</h3>
+            <div className="mt-2 flex flex-col gap-3">
+              <div>
+                <ExpectedRewards caption={t.expectedRewards} rewards={rewards} />
+                {extra.oparts.length > 0 ? (
+                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                    {extra.oparts.map((oparts, index) => (
+                      <div key={oparts[0].resourceUid} className="flex items-center gap-2">
+                        {index > 0 ? <span className="text-xs text-v2-fg-tertiary">{t.or}</span> : null}
+                        <div className="flex gap-1">
+                          {oparts.map((reward) => (
+                            <RewardThumb key={`${reward.resourceType}:${reward.resourceUid}`} reward={reward} />
+                          ))}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+                ) : null}
+              </div>
+              {extra.missions ? (
+                <ExpectedRewards caption={t.missionRewards} rewards={extra.missions} />
+              ) : (
+                <p className="text-xs text-v2-fg-tertiary">{t.missionsMissing}</p>
+              )}
+              <ExpectedRewards caption={t.totalRewards} rewards={extra.totalRewards} />
+            </div>
+          </section>
         </>
       ) : null}
     </MinigameCard>

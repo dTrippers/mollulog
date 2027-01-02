@@ -6,6 +6,7 @@ import { MemoryRouter } from "react-router";
 import type { MinigameConfig } from "~/domain/event-shop";
 import { deriveEventLocationModel, eventLocationRewardGroups } from "~/domain/event-shop/event-location";
 import { calculateMinigamePaymentCosts } from "~/domain/event-shop/utils";
+import { boxGachaLocale } from "~/locales/ko";
 import { messages } from "~/messages/event-minigames/event-location";
 import { transformEventLocation } from "~/models/event-location-content";
 import { ShopMinigameSection } from "~/routes/events.$uid._components/shop/ShopMinigameSection";
@@ -56,6 +57,10 @@ describe("the event location in the shop calculator", () => {
     const { container } = renderCard(28);
     expect(screen.getByText(t.menuTitle)).toBeTruthy();
     expect(container.textContent).toContain("14,000");
+    expect(screen.getAllByRole("heading", { level: 3 }).map((heading) => heading.textContent)).toEqual([
+      boxGachaLocale.costLabel,
+      boxGachaLocale.rewardLabel,
+    ]);
     for (const caption of [t.expectedRewards, t.missionRewards, t.totalRewards]) {
       expect(screen.getByText(caption)).toBeTruthy();
     }
