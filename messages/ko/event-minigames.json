@@ -363,7 +363,8 @@
   "eventLocation": {
     "menuTitle": "이벤트 스케줄",
     "expectedRewards": "기대 보상",
-    "or": "또는",
+    "oparts": "오파츠 · 장소에 따라 종류가 달라져요",
+    "opartsTotal": "총 {count}",
     "unavailable": "이벤트 스케줄 정보가 아직 없어요.",
     "invalid": "이벤트 스케줄 정보가 올바르지 않아 계산할 수 없어요."
   }

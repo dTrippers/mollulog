@@ -5,7 +5,7 @@ import {
   type EventLocationConfig,
   type EventLocationData,
   type EventLocationModel,
-  eventLocationOpartsRewards,
+  eventLocationOparts,
   eventLocationRewardGroups,
 } from "~/domain/event-shop/event-location";
 import { calculateMinigamePaymentCosts, calculateMinigameRewards } from "~/domain/event-shop/utils";
@@ -47,11 +47,28 @@ describe("event location data", () => {
     expect(m.ranks.map(({ startRun }) => startRun)).toEqual([0, 1, 3, 6, 10, 15, 21, 28]);
   });
 
-  it("derives the two kinds of oparts from the zones that differ", () => {
-    const kinds = model().oparts.map(({ resourceKeys }) => resourceKeys.map((key) => key.split(":")[1]));
-    expect(kinds).toHaveLength(2);
-    expect(kinds[0].every((uid) => PHAESTOS.includes(uid))).toBe(true);
-    expect(kinds[1].every((uid) => ROMA.includes(uid))).toBe(true);
+  it("tells the oparts, which depend on the place, from the rewards every place pays", () => {
+    const uids = [...model().opartsKeys].map((key) => key.split(":")[1]);
+    expect(uids.every((uid) => [...PHAESTOS, ...ROMA].includes(uid))).toBe(true);
+    expect(uids).toHaveLength(6);
+  });
+
+  it("is invalid when the places do not pay the same amounts, as a count of runs then has no single answer", () => {
+    const config = availableConfig();
+    const zones = config.zones.map((zone, index) =>
+      index !== 1
+        ? zone
+        : {
+            ...zone,
+            rewardTiers: zone.rewardTiers.map((tier) => ({
+              ...tier,
+              rewards: tier.rewards.map((reward) =>
+                ROMA.includes(reward.resourceUid) ? { ...reward, quantity: reward.quantity + 1 } : reward,
+              ),
+            })),
+          },
+    );
+    expect(deriveEventLocationModel({ ...config, zones })).toBeNull();
   });
 
   it("is unavailable without data and invalid with a broken ladder", () => {
@@ -107,7 +124,7 @@ describe("event location runs in the shop calculation", () => {
     const started = performance.now();
     expect(calculateMinigamePaymentCosts(config, 10_000_000)[0].quantity).toBe(5_000_000_000);
     expect(quantityOf(calculateMinigameRewards(config, 10_000_000), CREDIT)).toBeGreaterThan(1e9);
-    expect(eventLocationOpartsRewards(m, 10_000_000)).toHaveLength(2);
+    expect(eventLocationOparts(m, 10_000_000)).toHaveLength(3);
     expect(performance.now() - started).toBeLessThan(500);
   });
 });
@@ -115,24 +132,26 @@ describe("event location runs in the shop calculation", () => {
 describe("event location oparts", () => {
   const m = model();
 
-  it("keeps the two kinds of oparts apart", () => {
-    const oparts = eventLocationOpartsRewards(m, 28);
-    expect(oparts).toHaveLength(2);
-    expect(uidsOf(oparts[0]).every((uid) => PHAESTOS.includes(uid))).toBe(true);
-    // The first run has no place with the second kind, so its sure piece of the first kind stays in the sum.
-    expect(oparts[1].filter(({ resourceUid }) => !ROMA.includes(resourceUid))).toMatchObject([
-      { resourceUid: PHAESTOS[0], quantity: 1 },
+  it("sums the oparts by rarity, with the pieces of every kind the runs can pay", () => {
+    const oparts = eventLocationOparts(m, 28);
+    expect(oparts.map(({ rarity, quantity }) => [rarity, quantity])).toEqual([
+      [1, 90],
+      [2, 39.9],
+      [3, 6.5],
     ]);
-    expect(uidsOf(oparts[1]).filter((uid) => ROMA.includes(uid)).length).toBeGreaterThan(0);
+    for (const { resources } of oparts) {
+      expect(resources).toHaveLength(2);
+      expect(PHAESTOS).toContain(resources[0].resourceUid);
+      expect(ROMA).toContain(resources[1].resourceUid);
+    }
   });
 
-  it("offers only the kind the first run can pay: one place is open at rank 1", () => {
-    const oparts = eventLocationOpartsRewards(m, 1);
-    expect(oparts).toHaveLength(1);
-    expect(uidsOf(oparts[0]).every((uid) => PHAESTOS.includes(uid))).toBe(true);
+  it("shows only the kind the first run can pay: one place is open at rank 1", () => {
+    const oparts = eventLocationOparts(m, 1);
+    expect(oparts.map(({ resources, quantity }) => [uidsOf(resources), quantity])).toEqual([[[PHAESTOS[0]], 1]]);
   });
 
   it("gives nothing for no runs", () => {
-    expect(eventLocationOpartsRewards(m, 0)).toEqual([]);
+    expect(eventLocationOparts(m, 0)).toEqual([]);
   });
 });

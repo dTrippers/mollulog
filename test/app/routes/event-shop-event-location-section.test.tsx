@@ -54,7 +54,10 @@ describe("the event location in the shop calculator", () => {
       boxGachaLocale.rewardLabel,
     ]);
     expect(screen.getByText(t.expectedRewards)).toBeTruthy();
-    expect(screen.getAllByText(t.or)).toHaveLength(1);
+    expect(screen.getByText(t.oparts)).toBeTruthy();
+    expect(screen.getAllByRole("listitem").map((row) => row.textContent)).toEqual(
+      ["90", "39.9", "6.5"].map((count) => t.opartsTotal({ count })),
+    );
   });
 
   it("has the run count as its only input, which is the shop plan's play count, and no link to a page of its own", () => {

@@ -362,7 +362,8 @@
   "eventLocation": {
     "menuTitle": "Event Lessons",
     "expectedRewards": "Expected rewards",
-    "or": "or",
+    "oparts": "Artifacts · type depends on location",
+    "opartsTotal": "Total {count}",
     "unavailable": "Event Lesson details aren't available yet.",
     "invalid": "Couldn't check the Event Lesson settings."
   }

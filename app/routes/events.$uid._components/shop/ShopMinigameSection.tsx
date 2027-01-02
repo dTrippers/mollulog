@@ -17,11 +17,11 @@ import {
 } from "~/domain/event-shop";
 import { type BoxGachaBox, groupBoxGachaBoxes } from "~/domain/event-shop/box-gacha";
 import { cardGameRemaining, cardGameResourceKey, cardGameRunCounts } from "~/domain/event-shop/card-game";
-import { deriveEventLocationModel, eventLocationOpartsRewards } from "~/domain/event-shop/event-location";
+import { deriveEventLocationModel, eventLocationOparts, eventLocationResourceKey } from "~/domain/event-shop/event-location";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import { getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { calculateTreasureHuntRoundEstimates } from "~/domain/event-shop/treasure-hunt";
-import { calculateMinigameRewards, hasVariableMinigamePayment } from "~/domain/event-shop/utils";
+import { calculateMinigameRewards, hasVariableMinigamePayment, resourceCountLabel } from "~/domain/event-shop/utils";
 import { getRoadPuzzleRoundRows, getRoadPuzzleTotalCost } from "~/domain/road-puzzle/calculator";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import type { SiteLanguage } from "~/lib/site-language";
@@ -537,10 +537,10 @@ function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; confi
     () => (eventLocation.status === "available" ? deriveEventLocationModel(eventLocation.config) : null),
     [eventLocation],
   );
-  const opartsKinds = useMemo(() => (model ? eventLocationOpartsRewards(model, runs) : null), [model, runs]);
+  const oparts = useMemo(() => (model ? eventLocationOparts(model, runs) : null), [model, runs]);
   const rewards = useMemo(() => calculateMinigameRewards(config, runs), [config, runs]);
   if (eventLocation.status === "unavailable") return <StatusNotice tone="neutral">{t.unavailable}</StatusNotice>;
-  if (!opartsKinds) return <StatusNotice tone="danger">{t.invalid}</StatusNotice>;
+  if (!oparts) return <StatusNotice tone="danger">{t.invalid}</StatusNotice>;
   const cost = plan.minigamePaymentCosts?.[0];
   return (
     <MinigameCard>
@@ -569,19 +569,31 @@ function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; confi
             <h3 className="text-sm font-semibold text-v2-fg">{boxText.rewardLabel}</h3>
             <div className="mt-2">
               <ExpectedRewards caption={t.expectedRewards} rewards={rewards} />
-              {opartsKinds.length > 0 ? (
-                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                  {opartsKinds.map((oparts, index) => (
-                    <div key={oparts.map(({ resourceUid }) => resourceUid).join("|")} className="flex items-center gap-2">
-                      {index > 0 ? <span className="text-xs text-v2-fg-tertiary">{t.or}</span> : null}
-                      <div className="flex gap-1">
-                        {oparts.map((reward) => (
-                          <RewardThumb key={`${reward.resourceType}:${reward.resourceUid}`} reward={reward} />
+              {oparts.length > 0 ? (
+                <>
+                  <p className="mt-2 mb-1.5 text-xs text-v2-fg-tertiary">{t.oparts}</p>
+                  <ul className="flex flex-col gap-1">
+                    {oparts.map(({ rarity, resources, quantity }) => (
+                      <li key={rarity} className="flex flex-wrap items-center gap-1">
+                        {resources.map((resource) => (
+                          <ResourceThumb
+                            key={eventLocationResourceKey(resource)}
+                            itemUid={resource.resourceUid}
+                            resourceType={resource.resourceType}
+                            name={resource.resourceName ?? undefined}
+                            imageUrl={resource.imageUrl ?? undefined}
+                            rarity={resource.rarity}
+                            size="drop"
+                            tooltip
+                          />
                         ))}
-                      </div>
-                    </div>
-                  ))}
-                </div>
+                        <span className="ml-1 text-sm font-semibold tabular-nums text-v2-fg">
+                          {t.opartsTotal({ count: resourceCountLabel(quantity) })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
               ) : null}
             </div>
           </section>

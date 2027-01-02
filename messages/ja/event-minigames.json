@@ -362,7 +362,8 @@
   "eventLocation": {
     "menuTitle": "イベントスケジュール",
     "expectedRewards": "予想報酬",
-    "or": "または",
+    "oparts": "オーパーツ・種類は場所によって変わります",
+    "opartsTotal": "合計{count}",
     "unavailable": "イベントスケジュールの情報はまだ利用できません。",
     "invalid": "イベントスケジュールの設定を確認できませんでした。"
   }

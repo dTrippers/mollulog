@@ -46,19 +46,15 @@ export type EventLocationRankStep = {
   startRun: number;
 };
 
-// The oparts one kind of zone pays. Which kind a run pays depends on the place chosen in the game.
-export type EventLocationOparts = {
-  zoneUids: string[];
-  // Every piece of the oparts the zones pay.
-  resourceKeys: string[];
-};
-
 export type EventLocationModel = {
   config: EventLocationConfig;
   ranks: EventLocationRankStep[];
-  // The kinds of oparts the places pay instead of one another. Empty when every place pays the same rewards.
-  oparts: EventLocationOparts[];
+  // The rewards only some of the places pay: the oparts, whose kind depends on the place chosen for a run.
+  opartsKeys: ReadonlySet<string>;
 };
+
+// The oparts of one rarity the runs pay in total, whichever places they go to, and the resources it is made of.
+export type EventLocationOparts = { rarity: number | null; resources: RewardItem[]; quantity: number };
 
 const unique = <T>(values: readonly T[]): T[] => [...new Set(values)];
 
@@ -96,39 +92,45 @@ function tierAt(zone: EventLocationZone, rank: number): EventLocationTier | null
   return best;
 }
 
-function deriveOparts(zones: readonly EventLocationZone[]): EventLocationOparts[] {
+// The rewards the zones do not all pay.
+function deriveOpartsKeys(zones: readonly EventLocationZone[]): Set<string> {
   const perZone = zones.map(
     (zone) => new Set(zone.rewardTiers.flatMap(({ rewards }) => rewards.map(eventLocationResourceKey))),
   );
-  // The oparts of a zone are the rewards the other zones do not all pay: the pieces that tell the zones apart.
-  const kinds = new Map<string, EventLocationOparts>();
-  zones.forEach((zone, index) => {
-    const resourceKeys = [...perZone[index]].filter((key) => !perZone.every((keys) => keys.has(key))).sort();
-    if (resourceKeys.length === 0) return;
-    const id = resourceKeys.join("|");
-    const kind = kinds.get(id) ?? { zoneUids: [], resourceKeys };
-    kind.zoneUids.push(zone.uid);
-    kinds.set(id, kind);
-  });
-  return kinds.size < 2 ? [] : [...kinds.values()];
+  return new Set(perZone.flatMap((keys) => [...keys].filter((key) => !perZone.every((other) => other.has(key)))));
 }
+
+const openZones = (zones: readonly EventLocationZone[], rank: number) =>
+  zones.filter((zone) => zone.rank <= rank).sort((a, b) => a.rank - b.rank);
+
+// The expected rewards of one run by resource, with the oparts by rarity instead: what a run at `rank` pays in every place.
+function expectedAmounts(zone: EventLocationZone, rank: number, opartsKeys: ReadonlySet<string>): Map<string, Decimal> {
+  const amounts = new Map<string, Decimal>();
+  for (const reward of tierAt(zone, rank)?.rewards ?? []) {
+    if (!(reward.probability > 0)) continue;
+    const resourceKey = eventLocationResourceKey(reward);
+    const key = opartsKeys.has(resourceKey) ? `oparts:${reward.rarity ?? ""}` : resourceKey;
+    amounts.set(key, (amounts.get(key) ?? new Decimal(0)).plus(new Decimal(reward.quantity).times(reward.probability)));
+  }
+  return amounts;
+}
+
+const sameAmounts = (a: ReadonlyMap<string, Decimal>, b: ReadonlyMap<string, Decimal>) =>
+  a.size === b.size && [...a].every(([key, amount]) => b.get(key)?.equals(amount));
 
 // The model the calculation reads, or null when the data does not describe a usable ladder of ranks and rewards. `null` is
 // the loader's `invalid`: it is never hidden as an empty result.
 export function deriveEventLocationModel(config: EventLocationConfig): EventLocationModel | null {
   const ranks = deriveRankSteps(config);
   if (!ranks) return null;
-  // A zone that opens at a rank must pay something at that rank.
-  if (config.zones.some((zone) => tierAt(zone, zone.rank) === null)) return null;
-  return { config, ranks, oparts: deriveOparts(config.zones) };
-}
-
-// The zone a run at `rank` uses: an open zone that pays the oparts, else any open zone (the lowest). All zones of one tier
-// pay the same rewards apart from the oparts, so which one of several matches does not matter.
-function zoneFor(model: EventLocationModel, rank: number, oparts: EventLocationOparts | null): EventLocationZone {
-  const open = model.config.zones.filter((zone) => zone.rank <= rank).sort((a, b) => a.rank - b.rank);
-  const preferred = oparts ? open.filter((zone) => oparts.zoneUids.includes(zone.uid)) : [];
-  return preferred[preferred.length - 1] ?? open[0];
+  const opartsKeys = deriveOpartsKeys(config.zones);
+  // A count of runs says nothing about the places, so it has one answer only while every open place pays the same amounts.
+  // That holds in all five events of 2027-01 (808, 817, 824, 855 and 862).
+  for (const { rank } of ranks) {
+    const [first, ...others] = openZones(config.zones, rank).map((zone) => expectedAmounts(zone, rank, opartsKeys));
+    if (first.size === 0 || others.some((amounts) => !sameAmounts(first, amounts))) return null;
+  }
+  return { config, ranks, opartsKeys };
 }
 
 // Sums items of the same resource, each counted `times`.
@@ -142,44 +144,51 @@ function sumRewards(entries: readonly { item: RewardItem; times: number }[]): Re
   return [...sums.values()].map(({ item, quantity }) => ({ ...item, quantity: quantity.toNumber() }));
 }
 
-// The expected rewards of one run at `rank`: quantity × probability, summed by resource. Without a kind of oparts they are
-// the rewards every place pays; with one, the pieces of the place the run goes to: of another kind while no place of the
-// chosen kind is open.
-function runRewards(model: EventLocationModel, rank: number, oparts: EventLocationOparts | null): RewardItem[] {
-  const opartsKeys = new Set(model.oparts.flatMap(({ resourceKeys }) => resourceKeys));
-  const counts = (key: string) => opartsKeys.has(key) === (oparts !== null);
-  const rewards = tierAt(zoneFor(model, rank, oparts), rank)?.rewards ?? [];
+// The expected rewards every place pays for one run at `rank`: quantity × probability, summed by resource.
+function commonRewards(model: EventLocationModel, rank: number): RewardItem[] {
+  const [zone] = openZones(model.config.zones, rank);
   return sumRewards(
-    rewards
-      .filter((reward) => reward.probability > 0 && counts(eventLocationResourceKey(reward)))
+    (tierAt(zone, rank)?.rewards ?? [])
+      .filter((reward) => reward.probability > 0 && !model.opartsKeys.has(eventLocationResourceKey(reward)))
       .map(({ probability, ...item }) => ({ item, times: probability })),
   );
 }
 
 // The rewards of the runs in the form every minigame of the shop uses, so the shop calculator and the AP planner count the
-// runs like any other play count. The oparts are left out, because a count does not say which kind the Sensei collects.
+// runs like any other play count. The oparts are left out, because a count does not say which kinds the Sensei collects.
 export function eventLocationRewardGroups(model: EventLocationModel): RewardGroup[] {
   return model.ranks.map(({ rank, runs, startRun }) => ({
     rounds: runs === null ? { gte: startRun + 1 } : Array.from({ length: runs }, (_, index) => startRun + index + 1),
     payments: [],
-    rewards: runRewards(model, rank, null),
+    rewards: commonRewards(model, rank),
   }));
 }
 
-// The expected oparts when the runs go to the places of one kind as soon as one is open: one list per kind, of which the
-// Sensei gets one. They are counted by rank, so a count of any size costs the same. While the runs leave no choice yet,
-// every kind gives the same pieces, and there is one list.
-export function eventLocationOpartsRewards(model: EventLocationModel, runs: number): RewardItem[][] {
-  const choices = new Map<string, RewardItem[]>();
-  for (const kind of model.oparts) {
-    const rewards = sumRewards(
-      model.ranks.flatMap((step) => {
-        const times = Math.min(Math.max(0, runs - step.startRun), step.runs ?? Number.POSITIVE_INFINITY);
-        return times > 0 ? runRewards(model, step.rank, kind).map((item) => ({ item, times })) : [];
-      }),
-    );
-    if (rewards.length === 0) continue;
-    choices.set(rewards.map((item) => `${eventLocationResourceKey(item)}=${item.quantity}`).join("|"), rewards);
+// The expected oparts of the runs by rarity, lowest first. The Sensei picks a place for every run, so the kinds can mix in
+// any ratio, but the total of a rarity stays the same. They are counted by rank, so a count of any size costs the same.
+export function eventLocationOparts(model: EventLocationModel, runs: number): EventLocationOparts[] {
+  const byRarity = new Map<number | null, { resources: Map<string, RewardItem>; quantity: Decimal }>();
+  for (const { rank, startRun, runs: length } of model.ranks) {
+    const times = Math.min(Math.max(0, runs - startRun), length ?? Number.POSITIVE_INFINITY);
+    if (times === 0) continue;
+    openZones(model.config.zones, rank).forEach((zone, index) => {
+      for (const { probability, ...item } of tierAt(zone, rank)?.rewards ?? []) {
+        const key = eventLocationResourceKey(item);
+        if (!(probability > 0) || !model.opartsKeys.has(key)) continue;
+        const rarity = item.rarity ?? null;
+        const entry = byRarity.get(rarity) ?? { resources: new Map(), quantity: new Decimal(0) };
+        if (!entry.resources.has(key)) entry.resources.set(key, item);
+        // Every open place pays the same amount, so the first one stands for the run.
+        if (index === 0) entry.quantity = entry.quantity.plus(new Decimal(item.quantity).times(probability).times(times));
+        byRarity.set(rarity, entry);
+      }
+    });
   }
-  return [...choices.values()];
+  return [...byRarity]
+    .map(([rarity, { resources, quantity }]) => ({
+      rarity,
+      resources: [...resources.values()],
+      quantity: quantity.toNumber(),
+    }))
+    .sort((a, b) => (a.rarity ?? 0) - (b.rarity ?? 0));
 }
