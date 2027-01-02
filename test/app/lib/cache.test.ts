@@ -327,9 +327,7 @@ describe("fetchCached", () => {
 
     await expect(result).resolves.toEqual(freshData);
     expect(fn).toHaveBeenCalledTimes(1);
-    expect(kv.put).toHaveBeenCalledWith("youtube", envelope(freshData, now), {
-      expirationTtl: DEFAULT_KV_EXPIRATION_TTL,
-    });
+    expect(kv.put).not.toHaveBeenCalled();
     expect(console.error).toHaveBeenCalledWith(
       "[io-watchdog] timeout",
       expect.objectContaining({
@@ -349,10 +347,8 @@ describe("fetchCached", () => {
 
     const { env, kv } = createEnv(null);
     kv.get.mockImplementation(() => never<string | null>());
-    kv.put.mockImplementation(() => never<undefined>());
 
-    // The read and the write of the first key, then the read of the second one: three timeouts in a row.
-    for (const key of ["youtube", "raids"]) {
+    for (const key of ["youtube", "raids", "events"]) {
       const data = [`fresh-${key}`];
       const result = fetchCached(
         env,
@@ -360,11 +356,10 @@ describe("fetchCached", () => {
         jest.fn(async () => data),
         60 * 30,
       );
-      await jest.advanceTimersByTimeAsync(4_000);
+      await jest.advanceTimersByTimeAsync(2_000);
       await expect(result).resolves.toEqual(data);
     }
-    expect(kv.get).toHaveBeenCalledTimes(2);
-    expect(kv.put).toHaveBeenCalledTimes(1);
+    expect(kv.get).toHaveBeenCalledTimes(3);
 
     kv.get.mockClear();
     kv.put.mockClear();
@@ -1755,6 +1750,111 @@ describe("KV timeout circuit", () => {
       await expect(late).resolves.toBe(false);
     }
     expect(circuitOpenCount()).toBe(1);
+  });
+
+  it("keeps the count when a KV error that is not a timeout comes between", async () => {
+    const { env, kv } = createEnv(null);
+    kv.get.mockImplementation(() => never<string | null>());
+
+    await timeOut(read(env));
+    await timeOut(read(env));
+    kv.get.mockRejectedValueOnce(new Error("KV GET failed: 500"));
+    await read(env);
+    expect(circuitOpenCount()).toBe(0);
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(1);
+  });
+
+  it("starts the cooldown over when an operation that was waiting times out after the circuit opened", async () => {
+    const { env, kv } = createEnv(null);
+    kv.get.mockImplementation(() => never<string | null>());
+
+    await timeOut(read(env));
+    await timeOut(read(env));
+    const third = read(env);
+    await jest.advanceTimersByTimeAsync(1_000);
+    const waiting = read(env);
+    await jest.advanceTimersByTimeAsync(1_000);
+    await third;
+    expect(circuitOpenCount()).toBe(1);
+    await jest.advanceTimersByTimeAsync(1_000);
+    await waiting;
+    expect(circuitOpenCount()).toBe(1);
+
+    kv.get.mockReset();
+    kv.get.mockResolvedValue(envelope(true));
+    await jest.advanceTimersByTimeAsync(cooldownMs - 1);
+    await expect(read(env)).resolves.toBe(false);
+    expect(kv.get).not.toHaveBeenCalled();
+    await jest.advanceTimersByTimeAsync(1);
+    await expect(read(env)).resolves.toBe(true);
+  });
+
+  describe("while reads and writes both hang", () => {
+    function createHangingEnv() {
+      const { env, kv } = createEnv(null);
+      kv.get.mockImplementation(() => never<string | null>());
+      kv.put.mockImplementation(() => never<undefined>());
+      return { env, kv };
+    }
+
+    const loadAfter = <T>(ms: number, data: T) =>
+      jest.fn(
+        () =>
+          new Promise<T>((resolve) => {
+            setTimeout(() => resolve(data), ms);
+          }),
+      );
+
+    it("finishes a cached read inside another one before the outer deadline", async () => {
+      const { env } = createHangingEnv();
+      const load = loadAfter(1_250, ["raid"]);
+      const result = fetchRouteCached(env, undefined, "route::navigation-bar::v6::raw", () =>
+        fetchSourceCached(env, "source::raid-schedule::v1::region=gl", load),
+      );
+      const settled = expect(result).resolves.toEqual(["raid"]);
+
+      // The outer read, the inner read and the load. No write is waited for.
+      await jest.advanceTimersByTimeAsync(2_000 + 2_000 + 1_250);
+      await settled;
+    });
+
+    it("shares one slow regeneration between callers", async () => {
+      const { env } = createHangingEnv();
+      const load = loadAfter(3_000, ["item"]);
+      const first = fetchSourceCached(env, "source::student-favorite-item::v1::all", load);
+      await jest.advanceTimersByTimeAsync(100);
+      const second = fetchSourceCached(env, "source::student-favorite-item::v1::all", load);
+      await jest.advanceTimersByTimeAsync(4_900);
+
+      await expect(Promise.all([first, second])).resolves.toEqual([["item"], ["item"]]);
+      expect(load).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  it("writes only the batch values whose read did not time out, unless the refresh is forced", async () => {
+    const entries = ["a", "b"].map((key) => ({ key, dataKey: `source::thing::v1::uid=${key}` }));
+    const { env, kv } = createEnv(null);
+    kv.get.mockImplementation((key: string) =>
+      key.endsWith("uid=a") ? never<string | null>() : Promise.resolve(null),
+    );
+    const load = async (keys: string[]) => new Map(keys.map((key) => [key, `loaded-${key}`]));
+    const loaded = new Map([
+      ["a", "loaded-a"],
+      ["b", "loaded-b"],
+    ]);
+    const writtenKeys = () => kv.put.mock.calls.map(([key]) => key);
+
+    const ordinary = fetchLazySourceCachedBatch(env, entries, load, 60);
+    await jest.advanceTimersByTimeAsync(timeoutMs);
+    await expect(ordinary).resolves.toEqual(loaded);
+    expect(writtenKeys()).toEqual([entries[1].dataKey]);
+
+    kv.put.mockClear();
+    const forced = fetchLazySourceCachedBatch(env, entries, load, 60, true);
+    await jest.advanceTimersByTimeAsync(timeoutMs);
+    await expect(forced).resolves.toEqual(loaded);
+    expect(writtenKeys()).toEqual(entries.map(({ dataKey }) => dataKey));
   });
 
   it("counts write timeouts by the same rules", async () => {
