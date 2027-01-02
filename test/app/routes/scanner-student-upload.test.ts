@@ -177,6 +177,38 @@ describe("student scanner upload selection", () => {
     expect(uploads.every(([url, name]) => url === `url-${name}`)).toBe(true);
   });
 
+  it("starts no further upload and reports no progress after one upload failed", async () => {
+    const images = Array.from({ length: 10 }, (_, index) => file(`student-${index}.png`, "image/png", 10));
+    const started: string[] = [];
+    let progressReports = 0;
+    const requestJson: NonNullable<StudentUploadSubmissionOptions["requestJson"]> = async <T>() =>
+      ({
+        jobUid: "image-job",
+        quota: imageQuota,
+        images: images.map(({ name }) => ({ imageUid: name, filename: name, uploadUrl: name })),
+      }) as T;
+
+    const result = await submitStudentUploadSelection({ images, video: null }, false, {
+      hashFile: async () => "sha",
+      requestJson,
+      uploadFile: async ({ url, onProgress }) => {
+        started.push(url);
+        if (url === "student-0.png") throw new Error("network");
+        await new Promise((resolve) => setTimeout(resolve, 2));
+        onProgress?.(10);
+      },
+      onUploadProgress: () => {
+        progressReports += 1;
+      },
+      reportUploadFailure: () => {},
+    });
+    await new Promise((resolve) => setTimeout(resolve, 20));
+
+    expect(result.failures).toHaveLength(1);
+    expect(started).toHaveLength(STUDENT_FILE_CONCURRENCY);
+    expect(progressReports).toBe(0);
+  });
+
   it("attempts the image branch when video hashing fails and preserves the fulfilled job", async () => {
     const image = file("student.png", "image/png", 10);
     const video = file("students.mp4", "video/mp4", 20);

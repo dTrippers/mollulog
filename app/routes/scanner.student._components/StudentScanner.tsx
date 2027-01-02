@@ -439,6 +439,9 @@ export async function submitStudentUploadSelection(
   };
 
   const uploadFileWithProgress = async (progress: BranchProgress, url: string, file: File, contentType: string) => {
+    // Another file of this submission failed: start no further upload and report no progress over a new try.
+    const failed = () => progress.failedFileBytes !== undefined;
+    if (failed()) return;
     let previousUploadedBytes = 0;
     try {
       await uploadFile({
@@ -446,6 +449,7 @@ export async function submitStudentUploadSelection(
         file,
         contentType,
         onProgress: (uploaded) => {
+          if (failed()) return;
           const delta = Math.max(0, uploaded - previousUploadedBytes);
           previousUploadedBytes = Math.max(previousUploadedBytes, uploaded);
           uploadedBytes += delta;
