@@ -105,9 +105,6 @@ is part of the address, never of a cookie or a header, so each language is index
 
 - `~/lib/site-language` is the only place that knows the prefix. The Worker runs the same routes under one router
   basename per language, so links, `navigate`, and `useLocation` use the site path without the prefix.
-- `isJapaneseSiteOpen` in `~/lib/japanese-site` keeps the Japanese site closed in production: `/ja` addresses lead to the
-  Korean ones, and no page or sitemap names them. List the languages a visitor can open with `openSiteLanguages()` or
-  `siteLanguagesOf(sitePath)`, not with `SITE_LANGUAGES`.
 - `request.url`, `formAction`, `nextUrl` in `shouldRevalidate`, `window.location`, and the pending `useNavigation().location`
   keep the prefix. Never compare them with a site path directly. Read them with
   `parseSiteAddress`, and write an address that leaves the router (a cookie, a canonical link) with `localizedPath`.

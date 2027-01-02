@@ -1,5 +1,3 @@
-import { isJapaneseSiteOpen } from "./japanese-site";
-
 export const SITE_LANGUAGES = ["ko", "en", "ja"] as const;
 export type SiteLanguage = (typeof SITE_LANGUAGES)[number];
 
@@ -14,11 +12,6 @@ export function isTranslatedLanguage(language: SiteLanguage): language is Transl
   return language !== DEFAULT_SITE_LANGUAGE;
 }
 
-/** The languages a visitor can choose. */
-export function openSiteLanguages(): SiteLanguage[] {
-  return SITE_LANGUAGES.filter((language) => language !== "ja" || isJapaneseSiteOpen());
-}
-
 export function isSiteLanguage(value: string): value is SiteLanguage {
   return SITE_LANGUAGES.includes(value as SiteLanguage);
 }
@@ -29,7 +22,7 @@ export function isSiteLanguage(value: string): value is SiteLanguage {
  */
 export function siteLanguageOfTag(tag: string): SiteLanguage {
   const language = tag.toLowerCase().split("-")[0];
-  return openSiteLanguages().find((siteLanguage) => siteLanguage === language) ?? "en";
+  return SITE_LANGUAGES.find((siteLanguage) => siteLanguage === language) ?? "en";
 }
 
 /** The locale each language writes its numbers in. */
@@ -188,7 +181,7 @@ export function localizeSiteLinks(html: string, language: SiteLanguage): string 
 
 /** The languages a visitor can open a screen in, in the order its alternates are listed. */
 export function siteLanguagesOf(sitePath: string): SiteLanguage[] {
-  return openSiteLanguages().filter((language) => isSitePathReady(sitePath, language));
+  return SITE_LANGUAGES.filter((language) => isSitePathReady(sitePath, language));
 }
 
 export function withoutTrailingSlash(pathname: string): string {

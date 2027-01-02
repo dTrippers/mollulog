@@ -7,7 +7,7 @@ import { useHaloMode } from "~/contexts/HaloModeContext";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { trackGoogleAnalyticsEvent } from "~/lib/google-analytics-events.client";
 import { submitPreference } from "~/lib/preference-submission.client";
-import { localizedPath, openSiteLanguages, type SiteLanguage } from "~/lib/site-language";
+import { localizedPath, SITE_LANGUAGES, type SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
 import { messages } from "~/messages/layout/navigation-settings-popover";
 import { v2FocusRing } from "../styles";
@@ -147,7 +147,7 @@ function LanguageLinks({
   const { pathname, search } = useLocation();
   return (
     <nav aria-label={label} className="flex gap-0.5 rounded-md bg-v2-inset p-0.5">
-      {openSiteLanguages().map((language) => {
+      {SITE_LANGUAGES.map((language) => {
         const isMarked = language === (switchingTo ?? currentLanguage);
         return (
           <a

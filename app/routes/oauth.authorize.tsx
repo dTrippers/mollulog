@@ -24,7 +24,7 @@ import {
   withoutImpliedReadScopes,
 } from "~/domain/mollulog-api-spec";
 import { metaSiteLanguage, socialMeta } from "~/lib/seo";
-import { DEFAULT_SITE_LANGUAGE, isTranslatedLanguage, localizedPath, openSiteLanguages, parseSiteAddress, type SiteLanguage, siteLanguageOfTag } from "~/lib/site-language";
+import { DEFAULT_SITE_LANGUAGE, isTranslatedLanguage, localizedPath, parseSiteAddress, type SiteLanguage, siteLanguageOfTag } from "~/lib/site-language";
 import { getApiScopeText } from "~/locales/api-scope-messages";
 import { messages } from "~/messages/developers/oauth-consent";
 import {
@@ -281,7 +281,7 @@ function invalidRequest(reason: InvalidReason) {
  */
 async function readerLanguage(env: Env, request: Request): Promise<SiteLanguage> {
   const { siteLanguage } = await getPreference(env, request);
-  if (siteLanguage && openSiteLanguages().includes(siteLanguage)) return siteLanguage;
+  if (siteLanguage) return siteLanguage;
   // The first of `ko;q=1, en;q=0.9`, without its weight.
   const [browserLanguage] = (request.headers.get("Accept-Language") ?? "").split(/[,;]/).map((tag) => tag.trim());
   return /^[a-z]/i.test(browserLanguage) ? siteLanguageOfTag(browserLanguage) : DEFAULT_SITE_LANGUAGE;
