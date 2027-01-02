@@ -14,7 +14,6 @@ export const eventLocationBaqlSource = {
     },
   },
   runsPerVisitorChange: 5,
-  collectionUnlockRanks: [2, 4, 5, 8],
   zones: [
     {
       uid: "9000",

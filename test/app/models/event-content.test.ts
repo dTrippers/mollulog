@@ -1164,7 +1164,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v10::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v11::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1200,7 +1200,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v10::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v11::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1211,7 +1211,7 @@ describe("getEventShopContent", () => {
     await getEventShopContent(env, "main-story-timeline", true, undefined, "en");
     expect(mockedFetchLazySourceCached).toHaveBeenLastCalledWith(
       env,
-      "source::event-shop::v10::contentUid=linked-event::language=en::runType=permanent",
+      "source::event-shop::v11::contentUid=linked-event::language=en::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1227,7 +1227,7 @@ describe("getEventShopContent", () => {
     await expect(getEventShopContent(env, "main-story-timeline")).rejects.toThrow("shop query failed");
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v10::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v11::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1893,7 +1893,7 @@ describe("getEventMinigameType", () => {
     });
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v10::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v11::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -2080,6 +2080,8 @@ describe("event snapshots that BAQL has not filled yet", () => {
       const minigame = shop?.minigameConfig;
       expect(minigame?.minigameType).toBe("event_location");
       expect(minigame?.payment).toMatchObject({ resourceUid: "80880", resourceName: "이벤트 포인트", quantity: 500 });
+      // The shop counts the runs with the same reward groups as every other minigame: one per rank.
+      expect(minigame?.rewardGroups).toHaveLength(8);
       expect(minigame?.eventLocation?.status).toBe("available");
       if (minigame?.eventLocation?.status === "available") {
         expect(minigame.eventLocation.config.missions?.completion?.count).toBe(7);

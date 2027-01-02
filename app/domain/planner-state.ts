@@ -1,7 +1,6 @@
 import type { ApPlannerState } from "~/domain/ap-planner";
 import { DEFAULT_CARD_FLIP_STRATEGY } from "~/domain/event-shop";
 import type { CardGamePlan } from "~/domain/event-shop/card-game";
-import type { EventLocationPlan } from "~/domain/event-shop/event-location";
 import { type EventShopState, normalizeEventShopState } from "~/domain/event-shop-state";
 import type { GrowthPlannerState } from "~/domain/growth-planner";
 import type { GuestPyroxeneResources } from "~/domain/guest-pyroxene-planner";
@@ -79,9 +78,6 @@ export type JankenPlannerProgress = Record<string, JankenPlannerEntry>;
 // The card game plans, keyed by the shop state uid like the shop plan they belong to but stored apart from it.
 export type CardGamePlannerProgress = Record<string, CardGamePlan>;
 
-// The event location (이벤트 스케줄) plans, keyed by the shop state uid like the card game plans.
-export type EventLocationPlannerProgress = Record<string, EventLocationPlan>;
-
 export type PlannerStateDocumentV1 = {
   schemaVersion: 1;
   pyroxene: {
@@ -95,8 +91,6 @@ export type PlannerStateDocumentV1 = {
   jankenProgress: JankenPlannerProgress;
   // Absent until a card game plan is saved.
   cardGameProgress?: CardGamePlannerProgress;
-  // Absent until an event location plan is saved.
-  eventLocationProgress?: EventLocationPlannerProgress;
   ap: ApPlannerState | null;
   // The student growth planner's sort choice. Absent until the Sensei picks one; the default order applies meanwhile.
   growth?: GrowthPlannerState;
@@ -116,7 +110,6 @@ export type PlannerStateProjectionRows = {
   eventShops: readonly unknown[];
   jankenProgress?: unknown;
   cardGameProgress?: unknown;
-  eventLocationProgress?: unknown;
 };
 
 export class PlannerStateProjectionError extends Error {
@@ -224,30 +217,6 @@ export function normalizeCardGamePlannerProgress(value: unknown): CardGamePlanne
   const result: CardGamePlannerProgress = {};
   for (const [uid, raw] of Object.entries(value)) {
     const plan = uid ? normalizeCardGamePlan(raw) : null;
-    if (!plan) return null;
-    result[uid] = plan;
-  }
-  return result;
-}
-
-// A stored event location plan: the runs are non-negative integers and the oparts, when chosen, a uid. The model the
-// plan is read against belongs to the data, which falls back to its first choice for an unknown uid.
-export function normalizeEventLocationPlan(value: unknown): EventLocationPlan | null {
-  if (!isRecord(value)) return null;
-  const { targetRuns, doneRuns, opartsUid, editedAt } = value;
-  if (!isNonNegativeInteger(targetRuns) || !isNonNegativeInteger(doneRuns)) return null;
-  if (!(opartsUid === null || (typeof opartsUid === "string" && opartsUid.length > 0))) return null;
-  if (editedAt === undefined) return { targetRuns, doneRuns, opartsUid };
-  if (!isNonNegativeInteger(editedAt)) return null;
-  return { targetRuns, doneRuns, opartsUid, editedAt };
-}
-
-export function normalizeEventLocationPlannerProgress(value: unknown): EventLocationPlannerProgress | null {
-  if (value === undefined) return {};
-  if (!isRecord(value)) return null;
-  const result: EventLocationPlannerProgress = {};
-  for (const [uid, raw] of Object.entries(value)) {
-    const plan = uid ? normalizeEventLocationPlan(raw) : null;
     if (!plan) return null;
     result[uid] = plan;
   }
@@ -461,8 +430,6 @@ export function projectPlannerStateDocument(rows: PlannerStateProjectionRows): P
   if (!jankenProgress) return invalid("janken_progress.payload");
   const cardGameProgress = normalizeCardGamePlannerProgress(rows.cardGameProgress);
   if (!cardGameProgress) return invalid("card_game_progress.payload");
-  const eventLocationProgress = normalizeEventLocationPlannerProgress(rows.eventLocationProgress);
-  if (!eventLocationProgress) return invalid("event_location_progress.payload");
 
   return {
     schemaVersion: 1,
@@ -476,7 +443,6 @@ export function projectPlannerStateDocument(rows: PlannerStateProjectionRows): P
     eventShops: Object.fromEntries(Object.entries(eventShops).sort(([left], [right]) => left.localeCompare(right))),
     jankenProgress,
     ...(Object.keys(cardGameProgress).length > 0 ? { cardGameProgress } : {}),
-    ...(Object.keys(eventLocationProgress).length > 0 ? { eventLocationProgress } : {}),
     ap: null,
   };
 }

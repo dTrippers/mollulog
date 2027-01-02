@@ -362,10 +362,11 @@
   "@janken": "The empty prefixes are where the English sentence puts the words that come before the link.",
   "eventLocation": {
     "menuTitle": "이벤트 스케줄",
-    "detailLink": "세부 설정",
-    "noPlan": "계획을 세우지 않았어요",
-    "summary": "{done, plural, =0 {{target, number}회} other {{target, number}회 · 완료 {done, number}회}}",
-    "pointsRequired": "필요 이벤트 포인트",
+    "expectedRewards": "예상 보상",
+    "or": "또는",
+    "missionRewards": "미션 보상",
+    "missionsMissing": "미션 정보 없음",
+    "totalRewards": "누적 보상",
     "unavailable": "이벤트 스케줄 정보를 아직 사용할 수 없어요.",
     "invalid": "이벤트 스케줄 설정을 확인하지 못했어요."
   }

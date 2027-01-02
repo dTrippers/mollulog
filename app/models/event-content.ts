@@ -32,6 +32,7 @@ import { pageRecruitmentList, readPageRecruitments } from "~/models/recruitment-
 import { eventCardImageUrl } from "./assets";
 import { hasCardGameMissions, transformCardGame, transformCardGameMissions } from "./card-game-content";
 import { transformEventLocation } from "./event-location-content";
+import { deriveEventLocationModel, eventLocationRewardGroups } from "~/domain/event-shop/event-location";
 import type { RunType } from "./timeline-content";
 import { getEventScheduleRows } from "./timeline-content.server";
 import { getTimelineContent, getTimelineContents } from "./timeline-dates.server";
@@ -322,7 +323,7 @@ const eventContentShopContentQuery = graphql(`
       }
       stageTotalRewards(runType: $runType) {
         requiredAmount
-        items { amount resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
+        items { amount resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
       }
       minigameConfigs(runType: $runType) {
         minigameType
@@ -428,15 +429,13 @@ const eventContentShopContentQuery = graphql(`
         }
         eventLocation {
           runCost { quantity resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } ... on Emblem { imageUrl(lang: ko) } } }
-          runsPerVisitorChange
-          collectionUnlockRanks
           zones {
             uid rank rankUpPoints
             rewardTiers {
-              minRank relationshipExp elephQuantity elephProbability
+              minRank
               rewards {
                 quantity probability
-                resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } }
+                resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } }
               }
             }
           }
@@ -1134,6 +1133,8 @@ function transformMinigameConfigs(
   const cardGameEntryCost = transformedCardGame?.status === "available" ? transformedCardGame.config.entryCost : null;
   const eventLocationRunCost =
     transformedEventLocation?.status === "available" ? transformedEventLocation.config.runCost : null;
+  const eventLocationModel =
+    transformedEventLocation?.status === "available" ? deriveEventLocationModel(transformedEventLocation.config) : null;
   const paymentResource = cardFlipPayment
     ? {
         type: cardFlipPayment.resourceType,
@@ -1209,7 +1210,9 @@ function transformMinigameConfigs(
         serverConfig.payment.quantity,
     },
     payments,
-    rewardGroups: serverConfig.rewardGroups.map((group) => ({
+    rewardGroups: eventLocationModel
+      ? eventLocationRewardGroups(eventLocationModel)
+      : serverConfig.rewardGroups.map((group) => ({
       rounds: resolveRounds(group.condition),
       payments: group.payments.flatMap((payment) =>
         payment.resource
@@ -1280,7 +1283,7 @@ export async function getEventShopContentForMetadata(
     cacheKey(
       "source",
       "event-shop",
-      10,
+      11,
       cacheQuery({ contentUid: shopContentUid, runType, ...(translated ? { language } : {}) }),
     ),
     async () => {

@@ -31,7 +31,7 @@ function planWith(overrides: Partial<EventShopPlanContext> = {}) {
 
 describe("final rewards", () => {
   const reward = { resourceType: ResourceTypeEnum.Item, resourceUid: "expected-item", resourceName: "예상 재화", quantity: 7 };
-  const finalRewards = (minigameType: "card_game" | "event_location" | "dice") =>
+  const finalRewards = (minigameType: "card_game" | "dice") =>
     render(
       createElement(ShopFinalRewardsSection, {
         plan: createEventShopPlan({
@@ -41,8 +41,7 @@ describe("final rewards", () => {
       }),
     ).container.textContent;
 
-  it("counts the rewards of a minigame that keeps its own plan, whose runs are not the shop's play count", () => {
-    expect(finalRewards("event_location")).toContain("7");
+  it("counts the rewards of the card game, which keeps its own plan and whose runs are not the shop's play count", () => {
     expect(finalRewards("card_game")).toContain("7");
     expect(finalRewards("dice")).toBe("");
   });

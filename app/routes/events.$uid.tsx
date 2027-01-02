@@ -21,11 +21,7 @@ import { useDisplayTimeZone } from "~/contexts/TimeZoneProvider";
 import { timelineContentEventImage } from "~/domain/event-image";
 import { selectFutureMediaSource } from "~/domain/futures/futures-view-model";
 import { compareInstantAsc, nowUtcIso } from "~/lib/date-time";
-import {
-  isCardGamePlanSaveSubmission,
-  isEventLocationPlanSaveSubmission,
-  isEventShopStateSubmission,
-} from "~/lib/revalidation";
+import { isCardGamePlanSaveSubmission, isEventShopStateSubmission } from "~/lib/revalidation";
 import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib/site-language";
 import { gameTerms } from "~/locales";
 import { messages } from "~/messages/event-detail/page";
@@ -136,7 +132,6 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
 export const shouldRevalidate: ShouldRevalidateFunction = (args) =>
   !isEventShopStateSubmission(args) &&
   !isCardGamePlanSaveSubmission(args) &&
-  !isEventLocationPlanSaveSubmission(args) &&
   (hasEventSelector(parseSiteAddress(args.currentUrl.pathname).sitePath, args.currentParams.uid ?? "") !==
     hasEventSelector(parseSiteAddress(args.nextUrl.pathname).sitePath, args.nextParams.uid ?? "") ||
     args.defaultShouldRevalidate);

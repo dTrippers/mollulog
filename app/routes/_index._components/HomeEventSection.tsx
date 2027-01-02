@@ -37,7 +37,6 @@ const entryIcon = {
   simulator: SparklesIcon,
   "card-flip": RectangleStackIcon,
   "card-game": RectangleStackIcon,
-  "event-location": RectangleStackIcon,
   janken: RectangleStackIcon,
   "treasure-hunt": Squares2X2Icon,
   "road-puzzle": MapIcon,

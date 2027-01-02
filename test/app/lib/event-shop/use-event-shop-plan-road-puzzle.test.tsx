@@ -68,15 +68,7 @@ const roadPuzzleSolution: RoadPuzzleSolution = {
 jest.mock("~/lib/event-shop/hooks", () => ({
   useAutoSave: () => ({ isSaving: false, saveError: null, retrySave: jest.fn() }),
   useBonusCalculation: () => ({ appliedBonusRatios: {} }),
-  useShopCalculations: (params: {
-    holdCalculations?: boolean;
-    jankenStagePlays: Record<string, number>;
-    state: ShopState;
-  }) => {
-    // The event location's baseline calculation counts no minigame run (the state here plays one), and is not the shop's.
-    if (params.state.minigamePlayCount === 0) {
-      return { ...emptyCalculationResult, isCalculating: false, isReady: false, isUserCalculating: false };
-    }
+  useShopCalculations: (params: { holdCalculations?: boolean; jankenStagePlays: Record<string, number> }) => {
     mockLastCalculationHold = Boolean(params.holdCalculations);
     mockLatestJankenStagePlays = params.jankenStagePlays;
     if (mockResolveAfterStableJankenPlays && mockPreviousJankenStagePlays === params.jankenStagePlays) {
@@ -171,12 +163,6 @@ const input: EventShopControllerInput = {
   },
   cardGame: {
     plan: { games: [{ progress: 0, done: false }], sweeps: 0, sweepsDone: 0 },
-    setPlan: () => undefined,
-    calculationPlan: null,
-    persistence: { isSaving: false, saveError: null, retrySave: () => undefined },
-  },
-  eventLocation: {
-    plan: { targetRuns: 0, doneRuns: 0, opartsUid: null },
     setPlan: () => undefined,
     calculationPlan: null,
     persistence: { isSaving: false, saveError: null, retrySave: () => undefined },

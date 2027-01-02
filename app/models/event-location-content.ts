@@ -4,11 +4,11 @@ import {
   type EventLocationConfig,
   type EventLocationData,
   type EventLocationMissions,
-  type EventLocationRewardItem,
   type EventLocationTier,
   type EventLocationTotalReward,
   type EventLocationZone,
 } from "~/domain/event-shop/event-location";
+import type { RewardItem } from "~/domain/event-shop";
 import type { EventContentShopContentQuery, ResourceTypeEnum } from "~/graphql/graphql";
 
 type ServerEventContent = NonNullable<EventContentShopContentQuery["eventContent"]>;
@@ -22,15 +22,14 @@ type ServerResource = {
   name: string;
   rarity?: number;
   imageUrl?: string | null;
-  category?: string;
 };
 
 // The mission condition types of the event location: a rank reached at the location, and completing other missions.
 const RANK_MISSION = "reset_academy_location_at_specific_rank";
 const COMPLETE_MISSION = "reset_complete_mission";
 
-function rewardFields(resource: ServerResource, quantity: number): EventLocationRewardItem {
-  const { type, uid, name, rarity, imageUrl, category } = resource;
+function rewardFields(resource: ServerResource, quantity: number): RewardItem {
+  const { type, uid, name, rarity, imageUrl } = resource;
   return {
     resourceType: type,
     resourceUid: uid,
@@ -38,7 +37,6 @@ function rewardFields(resource: ServerResource, quantity: number): EventLocation
     quantity,
     ...(imageUrl !== undefined ? { imageUrl } : {}),
     ...(rarity !== undefined ? { rarity } : {}),
-    ...(category !== undefined ? { category } : {}),
   };
 }
 
@@ -53,8 +51,8 @@ function parseProbability(value: unknown): number | null {
   return probability >= 0 && probability <= 1 ? probability : null;
 }
 
-// BAQL returns null for an event location it has no detail for yet (unavailable); one that misses a value the screen
-// needs, or whose values contradict each other, is invalid. The missions and the rewards for points come with the event
+// BAQL returns null for an event location it has no detail for yet (unavailable); one that misses a value the
+// calculation needs, or whose values contradict each other, is invalid. The missions and the rewards for points come with the event
 // run, not with the minigame config, so they are handed in.
 export function transformEventLocation(
   eventLocation: ServerEventLocation | null | undefined,
@@ -63,10 +61,9 @@ export function transformEventLocation(
 ): EventLocationData {
   if (!eventLocation) return { status: "unavailable" };
   const invalid = { status: "invalid" } as const;
-  const { runCost, runsPerVisitorChange, collectionUnlockRanks, zones } = eventLocation;
+  const { runCost, zones } = eventLocation;
   if (!runCost.resource || !isNonNegativeInteger(runCost.quantity) || runCost.quantity === 0) return invalid;
-  if (!isNonNegativeInteger(runsPerVisitorChange) || runsPerVisitorChange === 0) return invalid;
-  if (!collectionUnlockRanks.every(isNonNegativeInteger) || zones.length === 0) return invalid;
+  if (zones.length === 0) return invalid;
 
   const transformedZones: EventLocationZone[] = [];
   for (const zone of zones) {
@@ -81,28 +78,14 @@ export function transformEventLocation(
     }
     const rewardTiers: EventLocationTier[] = [];
     for (const tier of zone.rewardTiers) {
-      const elephProbability = parseProbability(tier.elephProbability);
-      if (
-        !isNonNegativeInteger(tier.minRank) ||
-        !isNonNegativeInteger(tier.relationshipExp) ||
-        !isNonNegativeInteger(tier.elephQuantity) ||
-        elephProbability === null
-      ) {
-        return invalid;
-      }
+      if (!isNonNegativeInteger(tier.minRank)) return invalid;
       const rewards: EventLocationChanceReward[] = [];
       for (const reward of tier.rewards) {
         const probability = parseProbability(reward.probability);
         if (!reward.resource || !isNonNegativeInteger(reward.quantity) || probability === null) return invalid;
         rewards.push({ ...rewardFields(reward.resource, reward.quantity), probability });
       }
-      rewardTiers.push({
-        minRank: tier.minRank,
-        relationshipExp: tier.relationshipExp,
-        elephQuantity: tier.elephQuantity,
-        elephProbability,
-        rewards,
-      });
+      rewardTiers.push({ minRank: tier.minRank, rewards });
     }
     transformedZones.push({ uid: zone.uid, rank: zone.rank, rankUpPoints: zone.rankUpPoints, rewardTiers });
   }
@@ -111,8 +94,6 @@ export function transformEventLocation(
   if (!totalRewards) return invalid;
   const config: EventLocationConfig = {
     runCost: rewardFields(runCost.resource, runCost.quantity),
-    runsPerVisitorChange,
-    collectionUnlockRanks: [...collectionUnlockRanks].sort((a, b) => a - b),
     zones: transformedZones,
     missions: transformEventLocationMissions(missions),
     totalRewards,
@@ -129,7 +110,7 @@ export function transformEventLocationTotalRewards(
   const rewards: EventLocationTotalReward[] = [];
   for (const { requiredAmount, items } of stageTotalRewards ?? []) {
     if (!isNonNegativeInteger(requiredAmount) || requiredAmount === 0) return null;
-    const transformed: EventLocationRewardItem[] = [];
+    const transformed: RewardItem[] = [];
     for (const { amount, resource } of items) {
       if (!resource || !isNonNegativeInteger(amount)) return null;
       transformed.push(rewardFields(resource, amount));
@@ -141,7 +122,7 @@ export function transformEventLocationTotalRewards(
 
 // The event location's missions of the event run: one per rank, and the one that rewards completing them all, which is
 // the `reset_complete_mission` whose parameters are exactly the rank missions' uids. null when there is no rank mission:
-// the screen then says the mission information is missing instead of leaving the missions out unannounced.
+// the card then says the mission information is missing instead of leaving the missions out unannounced.
 export function transformEventLocationMissions(
   missions: readonly ServerEventLocationMission[] | null | undefined,
 ): EventLocationMissions | null {

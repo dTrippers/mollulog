@@ -332,10 +332,8 @@ export function ShopFinalRewardsSection({ plan }: { plan: EventShopPlanContext }
       quantity: totalQuantity,
     });
   }
-  // The card game and the event location keep their run counts in their own plans, not in the shop's play count.
-  const ownPlan =
-    plan.minigameConfig?.minigameType === "card_game" || plan.minigameConfig?.minigameType === "event_location";
-  const gameRewards = ownPlan
+  // The card game keeps its run count in its own plan, not in the shop's play count.
+  const gameRewards = plan.minigameConfig?.minigameType === "card_game"
     ? (plan.minigameRewards ?? [])
     : plan.state.minigamePlayCount > 0
       ? (plan.minigameRewards ??

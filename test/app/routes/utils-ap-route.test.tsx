@@ -40,11 +40,7 @@ import type { MinigameConfig, ShopResource, Stage } from "~/domain/event-shop";
 import { calculateShopApRequirement } from "~/domain/event-shop/calculations/calculate-shop-ap";
 import { cardGameRemaining, type CardGamePlan } from "~/domain/event-shop/card-game";
 import { cardGameFixtureView } from "~/domain/event-shop/card-game-fixture";
-import {
-  deriveEventLocationModel,
-  type EventLocationPlan,
-  eventLocationRemaining,
-} from "~/domain/event-shop/event-location";
+import { deriveEventLocationModel, eventLocationRewardGroups } from "~/domain/event-shop/event-location";
 import { transformEventLocation } from "~/models/event-location-content";
 import { createDefaultEventShopState } from "~/domain/event-shop-state";
 import { createDefaultJankenPlannerEntry, deriveJankenPlan } from "~/domain/event-shop/janken";
@@ -106,7 +102,6 @@ function loaderData(overriddenRequiredQuantities: Record<string, number> = {}) {
       ],
       jankenProgress: {},
       cardGameProgress: {},
-      eventLocationProgress: {},
     },
     shopEvents: [previous, next].map((event) => ({
       timelineUid: event.uid,
@@ -388,6 +383,22 @@ describe("AP planner route", () => {
       expect(expected.itemBreakdown.toPlayMinigame[armband.resourceUid]).toBe(16000);
     });
 
+    it("counts a signed-out plan on the shop defaults when the shop itself was never edited", () => {
+      const { data } = cardGameData(null);
+      const envelope = createEmptyGuestPlanner();
+      envelope.document.ap = data.accountState.apPlanner as never;
+      envelope.document.cardGameProgress = { "next-shop": nine };
+      mockGuestSnapshot = { status: "ready", envelope, legacySources: {} };
+      try {
+        const card = renderNextCard({ ...data, signedIn: false, accountState: null } as never);
+        // The shop default buys nothing; the 18,000 armbands of the 9 runs cost 3,600 AP.
+        expect(card?.calculationError).toBeNull();
+        expect(card?.calculation?.requiredAp).toBe(3600);
+      } finally {
+        mockGuestSnapshot = null;
+      }
+    });
+
     it("plans no card game run without a saved plan, as the shop calculator does", () => {
       const { data } = cardGameData(null);
       const card = renderNextCard(data);
@@ -414,7 +425,7 @@ describe("AP planner route", () => {
       minigameType: "event_location",
       payment: points,
       payments: [],
-      rewardGroups: [],
+      rewardGroups: eventLocationRewardGroups(model),
       eventLocation,
     };
     const pointsResource = { type: ResourceTypeEnum.Item, uid: points.resourceUid, name: "이벤트 포인트" };
@@ -442,80 +453,27 @@ describe("AP planner route", () => {
       purchaseTiers: [{ tierIndex: 1, startQuantity: 0, quantity: 1, unitPrice: 10, paymentResource: pointsResource }],
       shopAmount: 1,
     };
-    const plan = (targetRuns: number, doneRuns = 0): EventLocationPlan => ({ targetRuns, doneRuns, opartsUid: "110" });
 
-    function eventLocationData(saved: EventLocationPlan | null) {
+    it.each([
+      // The 10 points of the shop item and the 14,000 of the runs: 14,010 points are 141 quests of 20 AP.
+      [28, 2820],
+      [0, 20],
+    ])("counts the event points of the shop plan's %i runs", (runs, ap) => {
       const data = loaderData();
       const shop = data.shopEvents[1] as unknown as IntegratedPlannerShopEvent;
-      const shopState = shop.accountState;
-      if (!shopState) throw new Error("Expected AP shop fixture.");
+      if (!shop.accountState) throw new Error("Expected AP shop fixture.");
       shop.shopStateUid = "next-shop";
       shop.content = { stages: [quest as never], shopResources: [shopResource], eventRewardBonus: [], minigameConfig };
       shop.accountState = {
-        ...shopState,
+        ...shop.accountState,
         includeFirstClear: false,
         itemQuantities: { [shopResource.uid]: 1 },
         enabledStages: { [quest.uid]: true },
+        minigamePlayCount: runs,
       };
-      if (saved) (data.accountState.eventLocationProgress as Record<string, EventLocationPlan>)["next-shop"] = saved;
-      return { data, shopState: shop.accountState };
-    }
-
-    // What the shop calculator asks of the same plan: the event points and the rewards of the runs not marked done.
-    function shopCalculatorAp(saved: EventLocationPlan, shopState: NonNullable<IntegratedPlannerShopEvent["accountState"]>) {
-      const remaining = eventLocationRemaining(model, saved);
-      return calculateShopApRequirement({
-        state: { ...shopState, minigamePlayCount: remaining.runs },
-        stages: [quest],
-        shopResources: [shopResource],
-        appliedBonusRatio: {},
-        minigamePaymentCosts: remaining.runs > 0 ? [remaining.cost] : [],
-        minigameRewards: remaining.rewards,
-        minigameConfig,
-      });
-    }
-
-    it("counts the saved plan's remaining runs' event points, as the shop calculator does", () => {
-      const { data, shopState } = eventLocationData(plan(28));
-      const expected = shopCalculatorAp(plan(28), shopState);
-      // The 10 points of the shop item and the 14,000 of the plan: 14,010 points are 141 quests of 20 AP.
-      expect(expected.totalApWithExtras).toBe(2820);
-
       const card = renderNextCard(data);
-
       expect(card?.calculationError).toBeNull();
-      expect(card?.calculation?.requiredAp).toBe(expected.totalApWithExtras);
-    });
-
-    it("leaves the runs marked done out", () => {
-      const { data, shopState } = eventLocationData(plan(28, 8));
-      const expected = shopCalculatorAp(plan(28, 8), shopState);
-      // 20 runs remain, which are 10,000 points; with the shop item, 10,010 points are 101 quests of 20 AP.
-      expect(expected.totalApWithExtras).toBe(2020);
-      expect(renderNextCard(data)?.calculation?.requiredAp).toBe(expected.totalApWithExtras);
-    });
-
-    it("counts a signed-out plan on the shop defaults when the shop itself was never edited", () => {
-      const { data } = eventLocationData(null);
-      const envelope = createEmptyGuestPlanner();
-      envelope.document.ap = data.accountState.apPlanner as never;
-      envelope.document.eventLocationProgress = { "next-shop": plan(28) };
-      mockGuestSnapshot = { status: "ready", envelope, legacySources: {} };
-      try {
-        const card = renderNextCard({ ...data, signedIn: false, accountState: null } as never);
-        // 14,000 points are 140 quests of 20 AP; the shop default buys nothing.
-        expect(card?.calculationError).toBeNull();
-        expect(card?.calculation?.requiredAp).toBe(2800);
-      } finally {
-        mockGuestSnapshot = null;
-      }
-    });
-
-    it("plans no event location run without a saved plan, as the shop calculator does", () => {
-      const { data, shopState } = eventLocationData(null);
-      const expected = shopCalculatorAp({ targetRuns: 0, doneRuns: 0, opartsUid: null }, shopState);
-      expect(expected.totalApWithExtras).toBe(20);
-      expect(renderNextCard(data)?.calculation?.requiredAp).toBe(20);
+      expect(card?.calculation?.requiredAp).toBe(ap);
     });
   });
 

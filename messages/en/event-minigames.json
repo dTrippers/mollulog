@@ -361,10 +361,11 @@
   },
   "eventLocation": {
     "menuTitle": "Event Lessons",
-    "detailLink": "Details",
-    "noPlan": "No plan yet",
-    "summary": "{done, plural, =0 {{target, plural, one {# run} other {# runs}}} other {{target, plural, one {# run} other {# runs}} · {done, number} done}}",
-    "pointsRequired": "Event Points Needed",
+    "expectedRewards": "Expected rewards",
+    "or": "or",
+    "missionRewards": "Mission rewards",
+    "missionsMissing": "No mission data",
+    "totalRewards": "Total point rewards",
     "unavailable": "Event Lesson details aren't available yet.",
     "invalid": "Couldn't check the Event Lesson settings."
   }

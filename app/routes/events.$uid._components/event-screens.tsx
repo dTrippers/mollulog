@@ -22,7 +22,6 @@ export type EventDetailTabKey =
   | "simulator"
   | "card-flip"
   | "card-game"
-  | "event-location"
   | "treasure-hunt"
   | "road-puzzle"
   | "janken";
@@ -36,7 +35,6 @@ export function getActiveEventDetailTab(pathname: string, uid: string): EventDet
   if (pathname === `/events/${uid}/recruitment-simulator`) return "simulator";
   if (pathname === `/events/${uid}/shop/card-flip`) return "card-flip";
   if (pathname === `/events/${uid}/shop/card-game`) return "card-game";
-  if (pathname === `/events/${uid}/shop/event-location`) return "event-location";
   if (pathname === `/events/${uid}/treasure-hunt`) return "treasure-hunt";
   if (pathname === `/events/${uid}/road-puzzle`) return "road-puzzle";
   if (pathname === `/events/${uid}/shop/janken`) return "janken";
@@ -117,17 +115,6 @@ export function buildEventScreens({
       description: text.minigameDescription,
       Icon: RectangleStackIcon,
       link: `/events/${uid}/shop/card-game`,
-      disabled: shopDisabled,
-      disabledReason: shopDisabledReason,
-    });
-  }
-  if (minigameType === "event_location") {
-    screens.push({
-      key: "event-location",
-      text: entryPoints["event-location"],
-      description: text.minigameDescription,
-      Icon: RectangleStackIcon,
-      link: `/events/${uid}/shop/event-location`,
       disabled: shopDisabled,
       disabledReason: shopDisabledReason,
     });

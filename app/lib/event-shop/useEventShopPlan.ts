@@ -1,15 +1,10 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { useSiteLanguage } from "~/contexts/SiteLanguageContext";
 import { calculateCardFlipStrategyComparison } from "~/domain/card-flip-strategy";
-import type { MinigameConfig, MinigamePayment, RewardItem, RoadPuzzleMap } from "~/domain/event-shop";
+import type { MinigameConfig, RoadPuzzleMap } from "~/domain/event-shop";
 import { buildCollectableResources } from "~/domain/event-shop/calculations/collectable-resources";
 import { calculateResourceLedger } from "~/domain/event-shop/calculations/ledger";
 import { type CardGamePlan, cardGameRemaining, deriveCardGameDisplay } from "~/domain/event-shop/card-game";
-import {
-  deriveEventLocationModel,
-  type EventLocationPlan,
-  eventLocationRemaining,
-} from "~/domain/event-shop/event-location";
 import {
   convertClueSearchCostsToPoints,
   filterClueSearchShopResources,
@@ -32,8 +27,6 @@ import { useRoadPuzzleStats } from "~/lib/event-shop/hooks/useRoadPuzzleStats";
 import { useTreasureHuntStats } from "~/lib/event-shop/hooks/useTreasureHuntStats";
 import type {
   CardGamePlanPersistenceState,
-  EventLocationApState,
-  EventLocationPlanPersistenceState,
   EventShopPlanContext,
   TreasureHuntSectionState,
 } from "~/lib/event-shop/plan-context";
@@ -41,8 +34,6 @@ import type { EventShopState } from "~/models/event-shop-state";
 
 const EMPTY_ROAD_PUZZLE_MAPS: RoadPuzzleMap[] = [];
 const EMPTY_JANKEN_STAGE_PLAYS: Record<string, number> = {};
-const NO_MINIGAME_PAYMENTS: MinigamePayment[] = [];
-const NO_MINIGAME_REWARDS: RewardItem[] = [];
 
 export type EventShopControllerInput = {
   stages: EventShopPlanContext["stages"];
@@ -71,13 +62,6 @@ export type EventShopControllerInput = {
     calculationPlan: CardGamePlan | null;
     persistence: CardGamePlanPersistenceState;
   };
-  eventLocation: {
-    plan: EventLocationPlan;
-    setPlan: (plan: EventLocationPlan) => void;
-    // What the shop calculator counts; null until the event location has a plan.
-    calculationPlan: EventLocationPlan | null;
-    persistence: EventLocationPlanPersistenceState;
-  };
 };
 
 export function useEventShopPlan(input: EventShopControllerInput) {
@@ -103,7 +87,6 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     jankenDefaultProgress,
     jankenPersistence,
     cardGame,
-    eventLocation,
   } = input;
   const clueSearchExchange = useMemo(
     () => resolveClueSearchExchange(minigameConfig, shopResources),
@@ -277,20 +260,6 @@ export function useEventShopPlan(input: EventShopControllerInput) {
       cardGameConfig && cardGame.calculationPlan ? cardGameRemaining(cardGameConfig, cardGame.calculationPlan) : null,
     [cardGame.calculationPlan, cardGameConfig],
   );
-  const eventLocationData =
-    minigameConfig?.minigameType === "event_location" ? (minigameConfig.eventLocation ?? null) : null;
-  const eventLocationModel = useMemo(
-    () => (eventLocationData?.status === "available" ? deriveEventLocationModel(eventLocationData.config) : null),
-    [eventLocationData],
-  );
-  // The shop calculator plans only the remaining runs of the plan it counts; without a counted plan it plans none.
-  const eventLocationRemainingRuns = useMemo(
-    () =>
-      eventLocationModel && eventLocation.calculationPlan
-        ? eventLocationRemaining(eventLocationModel, eventLocation.calculationPlan)
-        : null,
-    [eventLocation.calculationPlan, eventLocationModel],
-  );
   const selectedCardFlipResult =
     cardFlipComparison?.find(({ strategy }) => strategy === state.cardFlipStrategy) ?? null;
   const roadPuzzleCalculation = useRoadPuzzleStats(roadPuzzle?.maps ?? EMPTY_ROAD_PUZZLE_MAPS, Boolean(roadPuzzle));
@@ -401,10 +370,6 @@ export function useEventShopPlan(input: EventShopControllerInput) {
       const { resource, quantity } = cardGameRemainingRuns.entry;
       return [{ ...resource, quantity }];
     }
-    if (minigameConfig.minigameType === "event_location") {
-      if (!eventLocationRemainingRuns || eventLocationRemainingRuns.runs === 0) return [];
-      return [eventLocationRemainingRuns.cost];
-    }
     const costs = calculateMinigamePaymentCosts(
       minigameConfig,
       state.minigamePlayCount,
@@ -417,7 +382,6 @@ export function useEventShopPlan(input: EventShopControllerInput) {
   }, [
     cardGameRemainingRuns,
     clueSearchExchange,
-    eventLocationRemainingRuns,
     minigameConfig,
     roadPuzzleTotalCost,
     selectedCardFlipResult,
@@ -429,7 +393,6 @@ export function useEventShopPlan(input: EventShopControllerInput) {
   const minigameRewards = useMemo(() => {
     if (minigameConfig?.minigameType === "card_flip") return selectedCardFlipResult?.rewards ?? [];
     if (minigameConfig?.minigameType === "card_game") return cardGameRemainingRuns?.rewards ?? [];
-    if (minigameConfig?.minigameType === "event_location") return eventLocationRemainingRuns?.rewards ?? [];
     if (minigameConfig?.minigameType === "road_puzzle") {
       return roadPuzzle
         ? getRoadPuzzleTotalRewards(roadPuzzle, Math.max(1, state.minigameStartRound), state.minigamePlayCount)
@@ -440,7 +403,6 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     return estimate ? [...estimate.treasureRewards, ...estimate.openCellRewards] : [];
   }, [
     cardGameRemainingRuns,
-    eventLocationRemainingRuns,
     isTreasureHunt,
     minigameConfig,
     roadPuzzle,
@@ -457,33 +419,11 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     (roadPuzzleCalculation.status !== "ready" || roadPuzzleTotalCost === null);
   const minigameConfigForCalculations =
     isTreasureHunt || holdTreasureHuntCalculations || holdRoadPuzzleCalculationInput ? null : minigameConfig;
-  // The play count of the card game and the event location is not a shop input: the calculation counts the runs not done.
-  const calculationState = useMemo(() => {
-    const runs = cardGameRemainingRuns?.runs ?? eventLocationRemainingRuns?.runs;
-    return runs === undefined ? state : { ...state, minigamePlayCount: runs };
-  }, [cardGameRemainingRuns, eventLocationRemainingRuns, state]);
-  // The AP the event location plan costs on top of the shop plan: the shop calculation with the remaining runs' event
-  // points, less the same calculation without them. This one comes before the shop's own calculation, which stays the last
-  // calculation of the hook, and it runs only while the event location has runs to count.
-  const eventLocationHasRuns = (eventLocationRemainingRuns?.runs ?? 0) > 0;
-  const baselineState = useMemo(() => ({ ...state, minigamePlayCount: 0 }), [state]);
-  const baselineCalculations = useShopCalculations({
-    state: baselineState,
-    stages,
-    shopResources: visibleShopResources,
-    appliedBonusRatio: appliedBonusRatios,
-    minigamePaymentCosts: NO_MINIGAME_PAYMENTS,
-    minigameRewards: NO_MINIGAME_REWARDS,
-    excludedShopResourceUids: clueSearchExchange?.hiddenShopResourceUids,
-    minigameConfig: minigameConfigForCalculations,
-    jankenClearedStageUids: jankenEntry.progress.clearedStageUids,
-    jankenStagePlays,
-    jankenScore: {
-      currentScore: jankenEntry.progress.cumulativeScore,
-      averageScore: jankenEntry.goals.averageScore,
-    },
-    holdCalculations: !eventLocationHasRuns,
-  });
+  // The card game's play count is not a shop input: the calculation counts the runs not marked settled.
+  const calculationState = useMemo(
+    () => (cardGameRemainingRuns ? { ...state, minigamePlayCount: cardGameRemainingRuns.runs } : state),
+    [cardGameRemainingRuns, state],
+  );
   const stageCalculations = useShopCalculations({
     state: calculationState,
     stages,
@@ -501,26 +441,6 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     },
     holdCalculations: holdTreasureHuntCalculations || holdRoadPuzzleCalculationInput,
   });
-  const eventLocationAp = useMemo<EventLocationApState | null>(() => {
-    if (!eventLocationModel) return null;
-    if (!eventLocationRemainingRuns || eventLocationRemainingRuns.runs === 0) return { status: "ready", ap: 0 };
-    const costUid = eventLocationRemainingRuns.cost.resourceUid;
-    // A required quantity the user typed in the shop calculator replaces what the plans add, so this plan adds no AP.
-    if (state.overriddenRequiredQuantities[costUid] !== undefined) return { status: "manual" };
-    if (stageCalculations.calculationFailed || baselineCalculations.calculationFailed) return { status: "failed" };
-    if (!stageCalculations.isReady || !baselineCalculations.isReady) return { status: "pending" };
-    if ((stageCalculations.unobtainableTargets[costUid] ?? 0) > 0) return { status: "unobtainable" };
-    return {
-      status: "ready",
-      ap: Math.max(0, stageCalculations.totalApWithExtras - baselineCalculations.totalApWithExtras),
-    };
-  }, [
-    baselineCalculations,
-    eventLocationModel,
-    eventLocationRemainingRuns,
-    stageCalculations,
-    state.overriddenRequiredQuantities,
-  ]);
   const holdRoadPuzzleCalculations =
     isRoadPuzzle &&
     state.minigamePlayCount > 0 &&
@@ -558,11 +478,6 @@ export function useEventShopPlan(input: EventShopControllerInput) {
     cardGameCalculationPlan: cardGame.calculationPlan,
     cardGameShop,
     cardGamePersistence: cardGame.persistence,
-    eventLocationPlan: eventLocation.plan,
-    setEventLocationPlan: eventLocation.setPlan,
-    eventLocationCalculationPlan: eventLocation.calculationPlan,
-    eventLocationAp,
-    eventLocationPersistence: eventLocation.persistence,
     state,
     actions,
     minigameConfig,

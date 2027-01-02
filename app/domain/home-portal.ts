@@ -80,9 +80,6 @@ export function getHomeEntryPoints(
   if (minigameType === "card_game" && shopAvailable) {
     points.push({ key: "card-game", label: labels["card-game"], href: `/events/${content.uid}/shop/card-game` });
   }
-  if (minigameType === "event_location" && shopAvailable) {
-    points.push({ key: "event-location", label: labels["event-location"], href: `/events/${content.uid}/shop/event-location` });
-  }
   if (minigameType === "janken" && shopAvailable) {
     points.push({ key: "janken", label: labels.janken, href: `/events/${content.uid}/shop/janken` });
   }

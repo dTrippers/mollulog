@@ -1,5 +1,4 @@
 import type { CardGamePlan } from "~/domain/event-shop/card-game";
-import type { EventLocationPlan } from "~/domain/event-shop/event-location";
 import type { EventShopState } from "~/domain/event-shop-state";
 import {
   createEmptyGuestEventShopPlanner,
@@ -26,7 +25,6 @@ import {
   mergeGuestPlannerLegacyChanges,
   normalizeGuestPlanner,
   setGuestPlannerCardGamePlan,
-  setGuestPlannerEventLocationPlan,
 } from "~/domain/guest-planner";
 import {
   createEmptyGuestPyroxenePlanner,
@@ -578,14 +576,6 @@ export function flushGuestPlannerEventShopPlan(
  */
 export function writeGuestPlannerCardGamePlan(shopStateUid: string, plan: CardGamePlan): GuestPlannerSnapshot {
   return updateGuestPlannerImmediately((envelope) => setGuestPlannerCardGamePlan(envelope, shopStateUid, plan));
-}
-
-/** Writes the event location plan against a fresh synchronous storage read, one write per edit, as the card game does. */
-export function writeGuestPlannerEventLocationPlan(
-  shopStateUid: string,
-  plan: EventLocationPlan,
-): GuestPlannerSnapshot {
-  return updateGuestPlannerImmediately((envelope) => setGuestPlannerEventLocationPlan(envelope, shopStateUid, plan));
 }
 
 export function resetGuestPlanner(): Promise<GuestPlannerSnapshot> {

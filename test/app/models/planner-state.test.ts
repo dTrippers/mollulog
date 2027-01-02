@@ -10,7 +10,6 @@ import {
   isPlannerStateRevisionConflictError,
   PLANNER_STATE_REVISION_CONFLICT_MESSAGE,
   saveCardGamePlan,
-  saveEventLocationPlan,
   saveGrowthPlannerSortOrder,
   saveJankenPlannerEntry,
   updateApPlannerState,
@@ -171,41 +170,6 @@ describe("planner state model", () => {
       await expect(
         saveCardGamePlan(env, 7, "shop-1", plan(3), { createClient: () => client as unknown as Client }),
       ).rejects.toThrow("Invalid card game plan.");
-    });
-  });
-
-  describe("saving the event location plan", () => {
-    const plan = (targetRuns: number, editedAt?: number) => ({
-      targetRuns,
-      doneRuns: 0,
-      opartsUid: "110",
-      ...(editedAt === undefined ? {} : { editedAt }),
-    });
-
-    it("keeps the newest edit when the older request arrives last", async () => {
-      const client = createClient();
-      const options = { createClient: () => client as unknown as Client };
-      expect(await saveEventLocationPlan(env, 7, "shop-1", plan(30, 2000), options)).toEqual(plan(30, 2000));
-      expect(await saveEventLocationPlan(env, 7, "shop-1", plan(28, 1000), options)).toEqual(plan(30, 2000));
-      const document = await getPlannerState(env, 7, options);
-      expect(document.eventLocationProgress?.["shop-1"]).toEqual(plan(30, 2000));
-      expect(document).not.toHaveProperty("cardGameProgress");
-    });
-
-    it("stores a plan of another shop state apart, and a plan stored without a stamp is the oldest", async () => {
-      const client = createClient();
-      const options = { createClient: () => client as unknown as Client };
-      const base = await getPlannerState(env, 7, options);
-      client.tables.planner_states[0].document = { ...base, eventLocationProgress: { "shop-1": plan(4) } };
-      expect(await saveEventLocationPlan(env, 7, "shop-1", plan(5, 1), options)).toEqual(plan(5, 1));
-      expect(await saveEventLocationPlan(env, 7, "shop-2", plan(1, 1), options)).toEqual(plan(1, 1));
-    });
-
-    it("rejects a plan without a stamp", async () => {
-      const client = createClient();
-      await expect(
-        saveEventLocationPlan(env, 7, "shop-1", plan(3), { createClient: () => client as unknown as Client }),
-      ).rejects.toThrow("Invalid event location plan.");
     });
   });
 

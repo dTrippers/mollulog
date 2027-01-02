@@ -19,11 +19,6 @@ import { calculateMinigamePaymentCosts } from "~/domain/event-shop/utils";
 import { DEFAULT_CARD_FLIP_STRATEGY } from "~/domain/event-shop";
 import { createDefaultEventShopState } from "~/domain/event-shop-state";
 import { type CardGamePlan, cardGameRemaining } from "~/domain/event-shop/card-game";
-import {
-  deriveEventLocationModel,
-  type EventLocationPlan,
-  eventLocationRemaining,
-} from "~/domain/event-shop/event-location";
 import { createDefaultJankenPlannerEntry, deriveJankenPlan, getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { resolveCardFlipMinigameInputs } from "~/domain/card-flip-strategy";
 import { useGuestPlanner } from "~/components/features/futures";
@@ -530,7 +525,6 @@ function calculateShopRequiredAp(
   state: PlannerStateDocumentV1["eventShops"][string],
   savedJankenEntry: JankenPlannerEntry | null,
   savedCardGamePlan: CardGamePlan | null,
-  savedEventLocationPlan: EventLocationPlan | null,
 ): {
   requiredAp: number;
   breakdown: { firstClearAp: number; questSweepAp: number; extraSweepAp: number };
@@ -593,15 +587,6 @@ function calculateShopRequiredAp(
       : null;
   const cardGameRemainingRuns =
     cardGameConfig && savedCardGamePlan ? cardGameRemaining(cardGameConfig, savedCardGamePlan) : null;
-  // The event location, likewise, plans only the runs of the saved plan not marked done.
-  const eventLocationModel =
-    minigameConfig?.minigameType === "event_location" && minigameConfig.eventLocation?.status === "available"
-      ? deriveEventLocationModel(minigameConfig.eventLocation.config)
-      : null;
-  const eventLocationRemainingRuns =
-    eventLocationModel && savedEventLocationPlan
-      ? eventLocationRemaining(eventLocationModel, savedEventLocationPlan)
-      : null;
   const bonusSummary = calculateBonusSummary({
     eventRewardBonus,
     selectedStudentUids: state.selectedBonusStudentUids,
@@ -626,16 +611,12 @@ function calculateShopRequiredAp(
         ? cardGameRemainingRuns && cardGameRemainingRuns.runs > 0
           ? [{ ...cardGameRemainingRuns.entry.resource, quantity: cardGameRemainingRuns.entry.quantity }]
           : []
-        : minigameConfig.minigameType === "event_location"
-          ? eventLocationRemainingRuns && eventLocationRemainingRuns.runs > 0
-            ? [eventLocationRemainingRuns.cost]
-            : []
-          : calculateMinigamePaymentCosts(
-              minigameConfig,
-              state.minigamePlayCount,
-              state.minigamePaymentQuantityMode,
-              state.minigameStartRound,
-            )
+        : calculateMinigamePaymentCosts(
+            minigameConfig,
+            state.minigamePlayCount,
+            state.minigamePaymentQuantityMode,
+            state.minigameStartRound,
+          )
     : undefined;
   const minigamePaymentCosts =
     minigameConfig?.minigameType === "card_flip"
@@ -648,15 +629,9 @@ function calculateShopRequiredAp(
       ? (cardFlipInputs?.rewards ?? [])
       : minigameConfig?.minigameType === "card_game"
         ? (cardGameRemainingRuns?.rewards ?? [])
-        : minigameConfig?.minigameType === "event_location"
-          ? (eventLocationRemainingRuns?.rewards ?? [])
-          : undefined;
+        : undefined;
   const calculation = calculateShopApRequirement({
-    state: (cardGameRemainingRuns
-      ? { ...state, minigamePlayCount: cardGameRemainingRuns.runs }
-      : eventLocationRemainingRuns
-        ? { ...state, minigamePlayCount: eventLocationRemainingRuns.runs }
-        : state) as ShopState,
+    state: (cardGameRemainingRuns ? { ...state, minigamePlayCount: cardGameRemainingRuns.runs } : state) as ShopState,
     stages,
     shopResources: visibleShopResources,
     appliedBonusRatio,
@@ -679,19 +654,19 @@ function calculateShopRequiredAp(
   };
 }
 
-// A signed-out visitor who planned only the minigame has no saved shop plan. The shop calculator counts that minigame plan
+// A signed-out visitor who planned only the card game has no saved shop plan. The shop calculator counts that plan
 // on the shop defaults, so the same defaults stand in here.
 function getGuestShopState(
   plans: ReturnType<typeof guestPlannerEventShopPlans>,
   shop: IntegratedPlannerShopEvent,
-  hasMinigamePlan: boolean,
+  hasCardGamePlan: boolean,
 ) {
   if (!shop.shopStateUid) return null;
   const saved = plans.find(
     (plan) => plan.shopStateUid === shop.shopStateUid && plan.timelineUid === shop.timelineUid,
   )?.state;
   if (saved) return saved;
-  return hasMinigamePlan && shop.content ? createDefaultEventShopState(shop.content.stages, []) : null;
+  return hasCardGamePlan && shop.content ? createDefaultEventShopState(shop.content.stages, []) : null;
 }
 
 function getJankenEntry(
@@ -705,13 +680,6 @@ function getCardGamePlan(
   shop: IntegratedPlannerShopEvent,
   progress: PlannerStateDocumentV1["cardGameProgress"] | undefined,
 ): CardGamePlan | null {
-  return shop.shopStateUid ? (progress?.[shop.shopStateUid] ?? null) : null;
-}
-
-function getEventLocationPlan(
-  shop: IntegratedPlannerShopEvent,
-  progress: PlannerStateDocumentV1["eventLocationProgress"] | undefined,
-): EventLocationPlan | null {
   return shop.shopStateUid ? (progress?.[shop.shopStateUid] ?? null) : null;
 }
 
@@ -794,9 +762,6 @@ export default function ApPlannerRoute() {
   const cardGameProgress = loaderData.signedIn
     ? loaderData.accountState?.cardGameProgress
     : guestEnvelope?.document.cardGameProgress;
-  const eventLocationProgress = loaderData.signedIn
-    ? loaderData.accountState?.eventLocationProgress
-    : guestEnvelope?.document.eventLocationProgress;
   const guestApState = guestEnvelope?.document.ap ?? null;
   const apState = loaderData.signedIn ? (loaderData.accountState?.apPlanner ?? null) : guestApState;
   const effectiveApState = apState ?? createEmptyApPlannerState();
@@ -875,11 +840,7 @@ export default function ApPlannerRoute() {
     const shopStateOf = (shop: IntegratedPlannerShopEvent) =>
       loaderData.signedIn
         ? shop.accountState
-        : getGuestShopState(
-            guestPlans,
-            shop,
-            getCardGamePlan(shop, cardGameProgress) !== null || getEventLocationPlan(shop, eventLocationProgress) !== null,
-          );
+        : getGuestShopState(guestPlans, shop, getCardGamePlan(shop, cardGameProgress) !== null);
     const invalidPlannedEventUids = new Set(
       allEvents.flatMap((entry) => {
         if (!effectiveApState.eventPlans[entry.timelineUid] || entry.shop.status !== "available") return [];
@@ -891,7 +852,6 @@ export default function ApPlannerRoute() {
             shopState,
             getJankenEntry(entry.shop, jankenProgress),
             getCardGamePlan(entry.shop, cardGameProgress),
-            getEventLocationPlan(entry.shop, eventLocationProgress),
           );
           return !required || required.hasUnobtainableTargets ? [entry.timelineUid] : [];
         } catch {
@@ -936,7 +896,6 @@ export default function ApPlannerRoute() {
             shopState,
             getJankenEntry(entry.shop, jankenProgress),
             getCardGamePlan(entry.shop, cardGameProgress),
-            getEventLocationPlan(entry.shop, eventLocationProgress),
           );
           shopTargetExists = !required || required.hasUnobtainableTargets || hasApShopTarget(required.requiredAp);
           if (!required) {
@@ -988,7 +947,6 @@ export default function ApPlannerRoute() {
     actionEventUid,
     allEvents,
     cardGameProgress,
-    eventLocationProgress,
     effectiveApState,
     events,
     guestErrors,

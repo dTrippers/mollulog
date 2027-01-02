@@ -17,7 +17,7 @@ import {
 } from "~/domain/event-shop";
 import { type BoxGachaBox, groupBoxGachaBoxes } from "~/domain/event-shop/box-gacha";
 import { cardGameRemaining, cardGameResourceKey, cardGameRunCounts } from "~/domain/event-shop/card-game";
-import { deriveEventLocationModel, eventLocationRemaining } from "~/domain/event-shop/event-location";
+import { deriveEventLocationModel, eventLocationExtraRewards } from "~/domain/event-shop/event-location";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import { getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { calculateTreasureHuntRoundEstimates } from "~/domain/event-shop/treasure-hunt";
@@ -60,18 +60,13 @@ export function ShopMinigameSection({ plan }: { plan: EventShopPlanContext }) {
       ? { label: t.janken, to: `/events/${plan.eventUid}/shop/janken` }
       : type === "card_game"
         ? { label: cardGameMessages[language].shopCell.detailLink, to: `/events/${plan.eventUid}/shop/card-game` }
-        : type === "event_location"
-          ? {
-              label: eventLocationMessages[language].detailLink,
-              to: `/events/${plan.eventUid}/shop/event-location`,
-            }
-          : type === "card_flip"
-            ? { label: t.cardFlip, to: `/events/${plan.eventUid}/shop/card-flip` }
-            : type === "treasure_hunt"
-              ? { label: t.treasureHunt, to: `/events/${plan.eventUid}/treasure-hunt` }
-              : type === "road_puzzle"
-                ? { label: t.roadPuzzle, to: roadPuzzleViewerLink(plan, plan.state.minigamePlayCount) }
-                : null;
+        : type === "card_flip"
+          ? { label: t.cardFlip, to: `/events/${plan.eventUid}/shop/card-flip` }
+          : type === "treasure_hunt"
+            ? { label: t.treasureHunt, to: `/events/${plan.eventUid}/treasure-hunt` }
+            : type === "road_puzzle"
+              ? { label: t.roadPuzzle, to: roadPuzzleViewerLink(plan, plan.state.minigamePlayCount) }
+              : null;
 
   return (
     <ShopSection id="shop-minigame-title" region="minigame">
@@ -228,6 +223,23 @@ function AmountRow({
   );
 }
 
+function RewardThumb({ reward, large = false }: { reward: RewardItem; large?: boolean }) {
+  const language = useSiteLanguage();
+  return (
+    <ResourceThumb
+      itemUid={reward.resourceUid}
+      resourceType={reward.resourceType}
+      name={reward.resourceName ?? cardFlipMessages[language].resourceNameUnavailable}
+      imageUrl={reward.imageUrl ?? undefined}
+      rarity={reward.rarity}
+      size={large ? "md" : "drop"}
+      labelPlacement={large ? "corner" : "inset"}
+      quantity={reward.quantity}
+      tooltip
+    />
+  );
+}
+
 function ExpectedRewards({
   caption,
   rewards,
@@ -249,17 +261,10 @@ function ExpectedRewards({
       <p className="mb-1.5 text-xs text-v2-fg-tertiary">{caption}</p>
       <div className={cn("flex flex-wrap items-center", large ? "gap-2 rounded-md bg-v2-canvas p-2" : "gap-1")}>
         {shown.map((reward) => (
-          <ResourceThumb
+          <RewardThumb
             key={`${reward.resourceType}:${reward.resourceUid}:${reward.rarity ?? ""}`}
-            itemUid={reward.resourceUid}
-            resourceType={reward.resourceType}
-            name={reward.resourceName ?? cardFlipMessages[language].resourceNameUnavailable}
-            imageUrl={reward.imageUrl ?? undefined}
-            rarity={reward.rarity}
-            size={large ? "md" : "drop"}
-            labelPlacement={large ? "corner" : "inset"}
-            quantity={reward.quantity}
-            tooltip
+            reward={reward}
+            large={large}
           />
         ))}
         {hidden > 0 ? (
@@ -518,43 +523,74 @@ function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
   );
 }
 
-// The event location's cell: how many runs the saved plan has, and the event points the runs not yet done cost. The plan
-// itself is edited on the event location tab.
+// The event location: the run count, the event points it costs and what it gives. The shop result and the AP planner count
+// the expected rewards every place pays; the oparts, the missions and the rewards for points are shown here only.
 function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
-  const t = eventLocationMessages[useSiteLanguage()];
+  const id = useId();
+  const language = useSiteLanguage();
+  const t = eventLocationMessages[language];
+  const shopText = messages[language];
   const eventLocation = config.eventLocation ?? { status: "unavailable" as const };
+  const runs = plan.state.minigamePlayCount;
   const model = useMemo(
     () => (eventLocation.status === "available" ? deriveEventLocationModel(eventLocation.config) : null),
     [eventLocation],
   );
-  const calculationPlan = plan.eventLocationCalculationPlan;
-  if (eventLocation.status === "invalid" || (eventLocation.status === "available" && !model)) {
-    return <StatusNotice tone="danger">{t.invalid}</StatusNotice>;
-  }
-  if (eventLocation.status !== "available" || !model) {
-    return <StatusNotice tone="neutral">{t.unavailable}</StatusNotice>;
-  }
-  if (!calculationPlan) {
-    return (
-      <MinigameCard>
-        <span className="text-xs text-v2-fg-secondary">{t.noPlan}</span>
-      </MinigameCard>
-    );
-  }
-  const { cost } = eventLocationRemaining(model, calculationPlan);
+  const extra = useMemo(() => (model ? eventLocationExtraRewards(model, runs) : null), [model, runs]);
+  const rewards = useMemo(() => calculateMinigameRewards(config, runs), [config, runs]);
+  if (eventLocation.status === "unavailable") return <StatusNotice tone="neutral">{t.unavailable}</StatusNotice>;
+  if (!extra) return <StatusNotice tone="danger">{t.invalid}</StatusNotice>;
+  const cost = plan.minigamePaymentCosts?.[0];
   return (
     <MinigameCard>
-      <span className="text-[0.8125rem] font-semibold tabular-nums text-v2-fg">
-        {t.summary({ target: calculationPlan.targetRuns, done: calculationPlan.doneRuns })}
-      </span>
-      <AmountRow
-        label={<span className="min-w-0 truncate text-v2-fg-secondary">{t.pointsRequired}</span>}
-        uid={cost.resourceUid}
-        type={cost.resourceType}
-        imageUrl={cost.imageUrl}
-        name={cost.resourceName}
-        amount={formatCount(cost.quantity)}
-      />
+      <LabeledRow label={shopText.playCount} htmlFor={`${id}-count`}>
+        <Stepper id={`${id}-count`} value={runs} onChange={plan.actions.setMinigamePlayCount} />
+      </LabeledRow>
+      {runs > 0 ? (
+        <>
+          {cost ? (
+            <AmountRow
+              total
+              label={
+                <span className="min-w-0 truncate">
+                  <span className="font-semibold text-v2-fg">{shopText.needed}</span>{" "}
+                  <span className="text-v2-fg-secondary" lang={gameNameLang(cost.resourceName, language)}>
+                    {cost.resourceName}
+                  </span>
+                </span>
+              }
+              uid={cost.resourceUid}
+              type={cost.resourceType}
+              imageUrl={cost.imageUrl}
+              name={cost.resourceName}
+              amount={formatCount(cost.quantity)}
+            />
+          ) : null}
+          <div>
+            <ExpectedRewards caption={t.expectedRewards} rewards={rewards} />
+            {extra.oparts.length > 0 ? (
+              <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                {extra.oparts.map((oparts, index) => (
+                  <div key={oparts[0].resourceUid} className="flex items-center gap-2">
+                    {index > 0 ? <span className="text-xs text-v2-fg-tertiary">{t.or}</span> : null}
+                    <div className="flex gap-1">
+                      {oparts.map((reward) => (
+                        <RewardThumb key={`${reward.resourceType}:${reward.resourceUid}`} reward={reward} />
+                      ))}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : null}
+          </div>
+          {extra.missions ? (
+            <ExpectedRewards caption={t.missionRewards} rewards={extra.missions} />
+          ) : (
+            <p className="text-xs text-v2-fg-tertiary">{t.missionsMissing}</p>
+          )}
+          <ExpectedRewards caption={t.totalRewards} rewards={extra.totalRewards} />
+        </>
+      ) : null}
     </MinigameCard>
   );
 }
