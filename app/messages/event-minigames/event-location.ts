@@ -4,10 +4,10 @@ import { defineMessages } from "~/lib/messages";
 export const messages = defineMessages({
   ko: {
     menuTitle: "이벤트 스케줄",
-    expectedRewards: "예상 보상",
+    expectedRewards: "기대 보상",
     or: "또는",
-    unavailable: "이벤트 스케줄 정보를 아직 사용할 수 없어요.",
-    invalid: "이벤트 스케줄 설정을 확인하지 못했어요.",
+    unavailable: "이벤트 스케줄 정보가 아직 없어요.",
+    invalid: "이벤트 스케줄 정보가 올바르지 않아 계산할 수 없어요.",
   },
   en: {
     menuTitle: "Event Lessons",
