@@ -26,6 +26,7 @@ import { isTranslatedLanguage, parseSiteAddress, type SiteLanguage } from "~/lib
 import { gameTerms } from "~/locales";
 import { messages } from "~/messages/event-detail/page";
 import { getEventMetadata, getEventMinigameType, getShopAvailableEvents } from "~/models/event-content";
+import { getEventMissionAvailability } from "~/models/event-missions";
 import { readPageSimulationAvailability } from "~/models/recruitment-pages.server";
 import { readTranslatedEventLayout } from "~/views/event-detail-translation";
 import { CloudSlashIcon } from "./events.$uid._components/CloudSlashIcon";
@@ -72,7 +73,10 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
     minigameUnavailable = true;
   }
 
-  const shopAvailability = await getEventShopAvailability(env, eventMetadata);
+  const [shopAvailability, missionAvailability] = await Promise.all([
+    getEventShopAvailability(env, eventMetadata),
+    getEventMissionAvailability(env, eventMetadata),
+  ]);
   // The simulator runs on the page's first recruitment period: its BAQL group, a group GL banners confirm from its
   // forecast periods, or a typed forecast part.
   let simulatorAvailability: EventSimulatorAvailability;
@@ -121,6 +125,7 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
     minigameType,
     minigameUnavailable,
     shopAvailability,
+    missionAvailability,
     simulatorAvailability,
     shopAvailableEvents,
     shopEventsUnavailable,
@@ -204,7 +209,8 @@ export default function EventPage() {
     );
   }
 
-  const { eventMetadata, minigameType, minigameUnavailable, shopAvailability, simulatorAvailability } = loaderData;
+  const { eventMetadata, minigameType, minigameUnavailable, shopAvailability, missionAvailability, simulatorAvailability } =
+    loaderData;
   const translation = isTranslatedLanguage(language) ? loaderData.translation : undefined;
   const pathname = location.pathname;
   const activeTab = getActiveEventDetailTab(pathname, uid ?? "");
@@ -218,6 +224,7 @@ export default function EventPage() {
     simulatorAvailability,
     minigameType,
     shopAvailability,
+    missionAvailability,
     activeTab,
     linkState: futureLinkState,
     language,
@@ -225,7 +232,7 @@ export default function EventPage() {
   // A failed minigame lookup hides that tab, so the notice names it; other partial failures keep the generic notice.
   const statusMessage = minigameUnavailable
     ? text.minigameFailed
-    : shopAvailability === "unavailable" || loaderData.shopEventsUnavailable || translation?.unavailable
+    : shopAvailability === "unavailable" || missionAvailability === "unavailable" || loaderData.shopEventsUnavailable || translation?.unavailable
       ? text.partialFailed
       : null;
 

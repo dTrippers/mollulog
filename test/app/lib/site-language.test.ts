@@ -72,6 +72,7 @@ describe("screens that are translated", () => {
       "/events",
       "/events/:uid",
       "/events/:uid/recruitment-simulator",
+      "/events/:uid/missions",
       "/events/:uid/shop",
       "/events/:uid/shop/card-flip",
       "/events/:uid/shop/card-game",

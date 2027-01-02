@@ -2,6 +2,8 @@
   "eventScreens": {
     "overview": "개요",
     "shopDescription": "아이템 구매에 필요한 AP 계산",
+    "missions": "미션과 보상",
+    "missionsDescription": "이벤트 미션과 포인트 누적 보상 목록",
     "simulatorDescription": "픽업 모집 결과 미리 확인",
     "treasureHunt": "보물찾기 시뮬레이션",
     "minigameDescription": "미니게임 정보 확인과 결과 시뮬레이션",
@@ -9,6 +11,7 @@
     "noPickup": "모집 시뮬레이션은 픽업이 있는 이벤트에서만 쓸 수 있어요.",
     "unresolvedStudents": "아직 정보가 없는 픽업 학생이 있어요. 정보가 들어오면 바로 열려요.",
     "noShopData": "이 이벤트에는 상점 정보가 아직 없어요. 정보가 들어오면 바로 열려요.",
+    "noMissionData": "이 이벤트에는 미션 정보가 아직 없어요. 정보가 들어오면 바로 열려요.",
     "rerun": "복각",
     "permanent": "상설",
     "since": "{date}부터",
@@ -115,5 +118,11 @@
     "noCarryOverLabel": "이월 불가",
     "noCarryOverNotice": "남은 무료 모집 횟수는 다음 모집으로 넘어가지 않아요",
     "metaFallbackTitle": "이벤트 정보"
+  },
+  "eventMissions": {
+    "daily": "일일 미션",
+    "event": "미션",
+    "minigame": "미니게임 미션",
+    "pointRewards": "이벤트 포인트 누적 보상"
   }
 }

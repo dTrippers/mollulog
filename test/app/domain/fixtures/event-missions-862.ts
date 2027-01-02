@@ -30,7 +30,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_academy_location_at_specific_rank",
         parameters: ["862"],
       },
       description: {
@@ -39,7 +38,6 @@ export const eventMissionsKorean = {
           {
             id: 1,
             text: "2",
-            emphasized: true,
           },
         ],
       },
@@ -59,7 +57,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_academy_location_at_specific_rank",
         parameters: ["862"],
       },
       description: {
@@ -68,7 +65,6 @@ export const eventMissionsKorean = {
           {
             id: 1,
             text: "3",
-            emphasized: true,
           },
         ],
       },
@@ -88,7 +84,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_academy_location_at_specific_rank",
         parameters: ["862"],
       },
       description: {
@@ -97,7 +92,6 @@ export const eventMissionsKorean = {
           {
             id: 1,
             text: "4",
-            emphasized: true,
           },
         ],
       },
@@ -117,7 +111,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_complete_mission",
         parameters: ["862001", "862002", "862003", "862004", "862005", "862006", "862007"],
       },
       description: {
@@ -140,7 +133,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_complete_stage",
         parameters: [
           "8621301",
           "8621302",
@@ -192,7 +184,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_clear_event_stage_time_limit_from_second",
         parameters: ["862", "8622301"],
       },
       description: {
@@ -201,17 +192,14 @@ export const eventMissionsKorean = {
           {
             id: 1,
             text: "1",
-            emphasized: true,
           },
           {
             id: 2,
             text: "It’s our Engine! ~183호를 탈출하라!~",
-            emphasized: true,
           },
           {
             id: 3,
             text: "75",
-            emphasized: true,
           },
         ],
       },
@@ -231,7 +219,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_clear_event_stage_time_limit_from_second",
         parameters: ["862", "8622302"],
       },
       description: {
@@ -240,17 +227,14 @@ export const eventMissionsKorean = {
           {
             id: 1,
             text: "2",
-            emphasized: true,
           },
           {
             id: 2,
             text: "It’s our Engine! ~183호를 탈출하라!~",
-            emphasized: true,
           },
           {
             id: 3,
             text: "75",
-            emphasized: true,
           },
         ],
       },
@@ -270,7 +254,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_clear_event_stage_time_limit_from_second",
         parameters: ["862", "8623301"],
       },
       description: {
@@ -279,17 +262,14 @@ export const eventMissionsKorean = {
           {
             id: 1,
             text: "1",
-            emphasized: true,
           },
           {
             id: 2,
             text: "It’s our Engine! ~183호를 탈출하라!~",
-            emphasized: true,
           },
           {
             id: 3,
             text: "300",
-            emphasized: true,
           },
         ],
       },
@@ -309,7 +289,6 @@ export const eventMissionsKorean = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_complete_mission",
         parameters: [
           "862010",
           "862011",
@@ -334,7 +313,6 @@ export const eventMissionsKorean = {
           {
             id: 1,
             text: "14",
-            emphasized: true,
           },
         ],
       },
@@ -425,7 +403,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_academy_location_at_specific_rank",
         parameters: ["862"],
       },
       localizedDescription: {
@@ -436,7 +413,6 @@ export const eventMissionsEnglish = {
             {
               id: 1,
               text: "2",
-              emphasized: true,
             },
           ],
         },
@@ -460,7 +436,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_academy_location_at_specific_rank",
         parameters: ["862"],
       },
       localizedDescription: {
@@ -471,7 +446,6 @@ export const eventMissionsEnglish = {
             {
               id: 1,
               text: "3",
-              emphasized: true,
             },
           ],
         },
@@ -495,7 +469,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_academy_location_at_specific_rank",
         parameters: ["862"],
       },
       localizedDescription: {
@@ -506,7 +479,6 @@ export const eventMissionsEnglish = {
             {
               id: 1,
               text: "4",
-              emphasized: true,
             },
           ],
         },
@@ -530,7 +502,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_complete_mission",
         parameters: ["862001", "862002", "862003", "862004", "862005", "862006", "862007"],
       },
       localizedDescription: {
@@ -559,7 +530,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_complete_stage",
         parameters: [
           "8621301",
           "8621302",
@@ -617,7 +587,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_clear_event_stage_time_limit_from_second",
         parameters: ["862", "8622301"],
       },
       localizedDescription: {
@@ -628,17 +597,14 @@ export const eventMissionsEnglish = {
             {
               id: 1,
               text: "1",
-              emphasized: true,
             },
             {
               id: 2,
               text: "It’s our Engine!　～183号を脱出せよ！～",
-              emphasized: true,
             },
             {
               id: 3,
               text: "75",
-              emphasized: true,
             },
           ],
         },
@@ -662,7 +628,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_clear_event_stage_time_limit_from_second",
         parameters: ["862", "8622302"],
       },
       localizedDescription: {
@@ -673,17 +638,14 @@ export const eventMissionsEnglish = {
             {
               id: 1,
               text: "2",
-              emphasized: true,
             },
             {
               id: 2,
               text: "It’s our Engine!　～183号を脱出せよ！～",
-              emphasized: true,
             },
             {
               id: 3,
               text: "75",
-              emphasized: true,
             },
           ],
         },
@@ -707,7 +669,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_clear_event_stage_time_limit_from_second",
         parameters: ["862", "8623301"],
       },
       localizedDescription: {
@@ -718,17 +679,14 @@ export const eventMissionsEnglish = {
             {
               id: 1,
               text: "1",
-              emphasized: true,
             },
             {
               id: 2,
               text: "It’s our Engine!　～183号を脱出せよ！～",
-              emphasized: true,
             },
             {
               id: 3,
               text: "300",
-              emphasized: true,
             },
           ],
         },
@@ -752,7 +710,6 @@ export const eventMissionsEnglish = {
       category: "eventAchievement",
       resetType: "none",
       condition: {
-        type: "reset_complete_mission",
         parameters: [
           "862010",
           "862011",
@@ -779,7 +736,6 @@ export const eventMissionsEnglish = {
             {
               id: 1,
               text: "14",
-              emphasized: true,
             },
           ],
         },

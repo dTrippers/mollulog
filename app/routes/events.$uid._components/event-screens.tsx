@@ -1,4 +1,5 @@
 import {
+  GiftIcon,
   InformationCircleIcon,
   MapIcon,
   RectangleStackIcon,
@@ -12,6 +13,7 @@ import { formatInstant, isInstantAfter, nowUtcIso, type UtcIsoString } from "~/l
 import type { SiteLanguage } from "~/lib/site-language";
 import { messages as entryPointLabels } from "~/messages/home/entry-point-labels";
 import { messages } from "~/messages/event-detail/event-screens";
+import type { EventMissionAvailability } from "~/models/event-missions";
 import type { PageSimulationAvailability } from "~/models/recruitment-pages.server";
 import type { EventPickerEvent } from "~/views/event-detail-translation";
 import type { EventShopAvailability } from "./event-shop-availability";
@@ -19,6 +21,7 @@ import type { EventShopAvailability } from "./event-shop-availability";
 export type EventDetailTabKey =
   | "overview"
   | "shop"
+  | "missions"
   | "simulator"
   | "card-flip"
   | "card-game"
@@ -32,6 +35,7 @@ export type EventScreen = ScreenTabItem & { key: EventDetailTabKey; description?
 export function getActiveEventDetailTab(pathname: string, uid: string): EventDetailTabKey | null {
   if (pathname === `/events/${uid}`) return "overview";
   if (pathname === `/events/${uid}/shop`) return "shop";
+  if (pathname === `/events/${uid}/missions`) return "missions";
   if (pathname === `/events/${uid}/recruitment-simulator`) return "simulator";
   if (pathname === `/events/${uid}/shop/card-flip`) return "card-flip";
   if (pathname === `/events/${uid}/shop/card-game`) return "card-game";
@@ -49,6 +53,7 @@ export function buildEventScreens({
   simulatorAvailability,
   minigameType,
   shopAvailability,
+  missionAvailability,
   activeTab,
   linkState,
   language = "ko",
@@ -57,6 +62,7 @@ export function buildEventScreens({
   simulatorAvailability: EventSimulatorAvailability;
   minigameType: string | null;
   shopAvailability: EventShopAvailability;
+  missionAvailability: EventMissionAvailability;
   activeTab: EventDetailTabKey | null;
   linkState: unknown;
   language?: SiteLanguage;
@@ -85,6 +91,15 @@ export function buildEventScreens({
       link: `/events/${uid}/shop`,
       disabled: shopDisabled,
       disabledReason: shopDisabledReason,
+    },
+    {
+      key: "missions",
+      text: text.missions,
+      description: text.missionsDescription,
+      Icon: GiftIcon,
+      link: `/events/${uid}/missions`,
+      disabled: missionAvailability !== "available",
+      disabledReason: missionAvailability === "unavailable" ? text.unavailable : text.noMissionData,
     },
     {
       key: "simulator",

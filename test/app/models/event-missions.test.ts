@@ -1,4 +1,5 @@
 import { describe, expect, it } from "@jest/globals";
+import { eventMissionSentence } from "~/domain/event-missions";
 import { transformEventMissions } from "~/models/event-missions";
 import { eventMissionsEnglish, eventMissionsKorean } from "../domain/fixtures/event-missions-862";
 
@@ -15,7 +16,7 @@ describe("event missions", () => {
     expect(content.missions.map(({ number }) => number)).toEqual([1, 2, 3, 8, 9, 10, 11, 22, 25]);
     expect(byNumber(content, 1)).toMatchObject({
       kind: "event",
-      text: { template: "쁘리벳 워크 랭크 {{1}} 달성", parameters: [{ id: 1, text: "2", emphasized: true }] },
+      text: { template: "쁘리벳 워크 랭크 {{1}} 달성", parameters: [{ id: 1, text: "2" }] },
       reward: { resourceType: "currency", resourceUid: "1", quantity: 100000 },
     });
     expect(byNumber(content, 9)?.reward.imageUrl).toContain("/emblems/");
@@ -28,6 +29,26 @@ describe("event missions", () => {
     expect(texts(content, 22)).toEqual(["1", "Challenge", "300"]);
     // Several stages in the condition are no stage of their own.
     expect(byNumber(content, 9)?.text?.template).toBe("Story, Quest, Challenge를 모두 클리어");
+  });
+
+  it("writes the sentence with the particle that fits the number", () => {
+    const content = transformEventMissions(korean, "ko");
+    const sentence = (number: number) => {
+      const text = byNumber(content, number)?.text;
+      return text && eventMissionSentence(text, "ko");
+    };
+    expect(sentence(1)).toBe("쁘리벳 워크 랭크 2 달성");
+    expect(sentence(10)).toBe("Quest 1을 75초 이내 클리어");
+    expect(sentence(11)).toBe("Quest 2를 75초 이내 클리어");
+    expect(sentence(8)).toBe("No.1 ~ No.7 미션 모두 완료");
+    const japanese = {
+      template: "{{2}}の{{1}}を{{3}}秒以内にクリア",
+      parameters: [
+        { id: 1, text: "1" },
+        { id: 2, text: "Quest" },
+      ],
+    };
+    expect(eventMissionSentence(japanese, "ja")).toBe("Questの1を{{3}}秒以内にクリア");
   });
 
   it("keeps the event's name when the stage is not in the data", () => {

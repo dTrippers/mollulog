@@ -19,9 +19,9 @@ const eventMissionsQuery = graphql(`
       stages(runType: $runType) { uid stageType stageNumber }
       missions(runType: $runType) {
         uid displayOrder category resetType
-        condition { type parameters }
-        description(lang: ko) @skip(if: $translated) { template parameters { id text emphasized } }
-        localizedDescription(languages: $languages) @include(if: $translated) { language value { template parameters { id text emphasized } } }
+        condition { parameters }
+        description(lang: ko) @skip(if: $translated) { template parameters { id text } }
+        localizedDescription(languages: $languages) @include(if: $translated) { language value { template parameters { id text } } }
         reward { amount resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
       }
       stageTotalRewards(runType: $runType) {
@@ -73,7 +73,7 @@ function missionText(mission: ServerMission, language: SiteLanguage): EventMissi
   if (!description?.template.trim()) return null;
   return {
     template: description.template,
-    parameters: description.parameters.map(({ id, text, emphasized }) => ({ id, text, emphasized })),
+    parameters: description.parameters.map(({ id, text }) => ({ id, text })),
     ...(localized && localized.language !== language ? { language: localized.language } : {}),
   };
 }
@@ -101,7 +101,6 @@ export function transformEventMissions(content: ServerContent, language: SiteLan
       uid: mission.uid,
       kind: missionKind(mission),
       number: mission.displayOrder,
-      conditionType: mission.condition.type,
       text: text && withStageKind(text, mission.condition.parameters, stages),
       reward: rewardItem(mission.reward.resource, mission.reward.amount, language),
     };
@@ -154,4 +153,19 @@ export async function getEventMissionContent(
         ? INCOMPLETE_EVENT_MISSIONS_TTL
         : EVENT_MISSIONS_TTL,
   );
+}
+
+export type EventMissionAvailability = "available" | "no-data" | "unavailable";
+
+/** Whether the missions screen has anything to show for a page. */
+export async function getEventMissionAvailability(
+  env: Env,
+  metadata: Pick<EventShopMetadata, "contentUid" | "shopContentUid" | "runType">,
+): Promise<EventMissionAvailability> {
+  try {
+    const content = await getEventMissionContent(env, metadata);
+    return content && (content.missions.length > 0 || content.pointRewards.length > 0) ? "available" : "no-data";
+  } catch {
+    return "unavailable";
+  }
 }
