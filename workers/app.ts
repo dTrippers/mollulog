@@ -10,6 +10,7 @@ import { watchIo } from "~/lib/io-watchdog";
 import { createServerSentryOptions } from "~/lib/observability.server";
 import { sanitizeErrorForLogging } from "~/lib/privacy-scrub";
 import { configureBaqlApiKey } from "~/lib/baql";
+import { createCrawlerRateLimitResponse } from "~/lib/crawler-rate-limit.server";
 import { createRequestDiagnostics, type RequestDiagnostics } from "~/lib/request-diagnostics";
 import { RUNTIME_TIMEOUTS } from "~/lib/runtime-timeouts";
 import { createApiHostNotice } from "~/lib/api-host-notice.server";
@@ -19,6 +20,7 @@ import { markOcrTaskDeadLetter } from "~/models/ocr-job";
 
 export { CacheRefreshService } from "./cache-refresh-service";
 export { CacheRefreshWorkflow } from "./cache-refresh-workflow";
+export { CrawlerRateLimiter } from "./crawler-rate-limiter";
 
 type ObservabilityEnv = Env & {
   SERVER_SENTRY_DSN?: string;
@@ -51,6 +53,10 @@ const handler: ExportedHandler<ObservabilityEnv> = {
 
     const trailingSlashResponse = createTrailingSlashResponse(request);
     if (trailingSlashResponse) return trailingSlashResponse;
+
+    // Before the session check and the router, so that a refused request reads no data.
+    const crawlerRateLimitResponse = await createCrawlerRateLimitResponse(request, env, ctx);
+    if (crawlerRateLimitResponse) return crawlerRateLimitResponse;
 
     const { pathname } = new URL(request.url);
     const requestDiagnostics = createRequestDiagnostics(request, serverBuild.assets.version);

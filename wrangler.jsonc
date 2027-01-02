@@ -49,6 +49,16 @@
   "hyperdrive": [
     { "binding": "HYPERDRIVE", "id": "0531527296514c808ba518ad5cbaa3d2" }
   ],
+  // Every environment takes this declaration. After the first deploy with it, a deploy without the class fails and
+  // `wrangler rollback` cannot go back to an older version. To remove the class, deploy it with "state": "deleted".
+  "exports": {
+    "CrawlerRateLimiter": { "type": "durable-object", "storage": "sqlite" }
+  },
+  "durable_objects": {
+    "bindings": [
+      { "name": "CRAWLER_RATE_LIMITER", "class_name": "CrawlerRateLimiter" }
+    ]
+  },
   "ratelimits": [
     {
       "name": "QUESTION_RATE_LIMITER",
@@ -137,6 +147,11 @@
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "0531527296514c808ba518ad5cbaa3d2" }
       ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "CRAWLER_RATE_LIMITER", "class_name": "CrawlerRateLimiter" }
+        ]
+      },
       "ratelimits": [
         {
           "name": "QUESTION_RATE_LIMITER",
@@ -195,6 +210,11 @@
       "hyperdrive": [
         { "binding": "HYPERDRIVE", "id": "0531527296514c808ba518ad5cbaa3d2" }
       ],
+      "durable_objects": {
+        "bindings": [
+          { "name": "CRAWLER_RATE_LIMITER", "class_name": "CrawlerRateLimiter" }
+        ]
+      },
       "ratelimits": [
         {
           "name": "QUESTION_RATE_LIMITER",
