@@ -13,7 +13,10 @@ const AYUMU_CONFIG_ENV = "MOLLULOG_AYUMU_CONFIG_PATH";
 
 // Each browser asset is a billed CDN request, and every deploy renames the chunks it touches.
 // Keep the framework in its own chunk so deploys that use the same framework APIs leave it
-// cached, and serve icons as one file instead of one file per icon.
+// cached, and serve icons as one file instead of one file per icon. Put the small modules that
+// many routes use in one file too: without that group each becomes its own file, most under 1KB,
+// and a first visit asks for about a hundred. Its size limit keeps out large modules that are
+// only needed on some of those routes, such as the generated GraphQL documents.
 const CLIENT_CODE_SPLITTING_GROUPS = [
   {
     name: "vendor-react",
@@ -24,6 +27,12 @@ const CLIENT_CODE_SPLITTING_GROUPS = [
     name: "icons",
     test: /[\\/]node_modules[\\/]@heroicons[\\/]/,
     priority: 10,
+  },
+  {
+    name: "shared",
+    minShareCount: 15,
+    maxModuleSize: 4000,
+    priority: 1,
   },
 ];
 

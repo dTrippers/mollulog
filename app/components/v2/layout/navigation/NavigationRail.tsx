@@ -8,6 +8,7 @@ import { cn } from "~/lib/utils";
 import { messages as navigationDotMessages } from "~/messages/layout/navigation-dot";
 import { messages } from "~/messages/layout/navigation-rail";
 import { v2FocusRing } from "../styles";
+import { rectangleLogoDark, rectangleLogoLight } from "./logo-images";
 import { NavigationDotMark  } from "./NavigationDotMark";
 import { getNavigationGroupBadgeSummary, type NavigationGroup, type NavigationItem } from "./navigation-menu";
 
@@ -63,7 +64,7 @@ export function NavigationRail({
           aria-label={t.goHome}
         >
           <img
-            src={darkMode ? "/mollulog-rectangle-dark.png" : "/mollulog-rectangle-light.png"}
+            src={darkMode ? rectangleLogoDark : rectangleLogoLight}
             alt={t.logo}
             className="h-7 w-14 object-contain"
           />
