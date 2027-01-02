@@ -72,7 +72,7 @@ export const messages = defineMessages({
     applyEntry: ({ name }: { name: string | number }) => `${name}を反映`,
     newValueOf: ({ name }: { name: string | number }) => `${name}の反映する値`,
     summary: ({ tier, value }: { tier: boolean; value: number }) => `${tier ? `生徒${formatNumber(value)}人` : `アイテム${formatNumber(value)}個`}`,
-    discardNote: ({ tier, unselected }: { tier: boolean; unselected: number }) => `${unselected === 0 ? `選択していない${tier ? `生徒` : `アイテム`}の値は反映されず、削除されます。` : `選択していない${tier ? `生徒` : `アイテム`}${formatNumber(unselected)}${tier ? `人` : `個`}の値は反映されず、削除されます。`}`,
+    discardNote: ({ tier, unselected }: { tier: boolean; unselected: number }) => `${unselected === 0 ? `選択していない${tier ? `生徒` : `アイテム`}の取り込みデータは反映されず、破棄されます。` : `選択していない${tier ? `生徒` : `アイテム`}${formatNumber(unselected)}${tier ? `人` : `個`}分の取り込みデータは反映されず、破棄されます。`}`,
     delta: ({ amount, sign, tier }: { amount: number; sign: string | number; tier: boolean }) => `${sign}${formatNumber(amount)}${tier ? `段階` : `個`}`,
   },
 });

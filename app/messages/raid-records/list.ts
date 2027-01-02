@@ -60,7 +60,7 @@ export const messages = defineMessages({
     saveFailed: "保存できませんでした。もう一度お試しください。",
     all: "すべて",
     server: "サーバー",
-    raid: "レイド",
+    raid: "種類",
     tableEntry: "表で入力",
     addRecord: "記録を追加",
     noRecordsFor: ({ raidType, server }: { raidType: string | number; server: string | number }) => `${server}の${raidType}の記録がありません`,

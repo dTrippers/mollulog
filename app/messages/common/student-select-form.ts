@@ -13,7 +13,7 @@ export const messages = defineMessages({
     noResults: "No results.",
   },
   ja: {
-    search: "検索して探す...",
+    search: "検索…",
     selected: "選択中",
     noResults: "検索結果がありません",
   },

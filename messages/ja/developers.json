@@ -6,7 +6,7 @@
     "days": "残り{days}日"
   },
   "developerNavigation": {
-    "intro": "紹介",
+    "intro": "概要",
     "docs": "APIドキュメント",
     "keys": "APIキー",
     "applications": "アプリケーション",
@@ -18,7 +18,7 @@
   "developerHome": {
     "pageTitle": "MolluLog開発者センター",
     "heroFirst": "MolluLogのデータを",
-    "heroSecond": "ほかのツールと連携しよう。",
+    "heroSecond": "ほかのツールと連携しましょう。",
     "heroDescription": "個人用のツールからみんなで使うサービスまで、APIでMolluLogのデータを取得・編集できます。",
     "createKey": "APIキーを作成",
     "signInForKey": "ログインしてキーを発行",

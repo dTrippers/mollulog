@@ -221,7 +221,7 @@ export const messages = defineMessages({
     recordsBySeason: "シーズン別の記録",
     boss: "ボス",
     videosByTeam: "編成別の攻略動画",
-    clearTime: "所要時間",
+    clearTime: "クリアタイム",
     score: "スコア",
   },
 });

@@ -191,7 +191,7 @@ export const API_ERRORS_JAPANESE = {
   invalid_request: {
     title: "不正なリクエスト",
     description:
-      "リクエストの形式や値の誤り、またはパスが対応していないHTTPメソッドです。問題のあるフィールドは`fields`に含まれます",
+      "リクエストの形式や値の誤り、またはパスが対応していないHTTPメソッドです。問題のあるフィールドは`fields`に含まれます。",
   },
   unauthorized: {
     title: "認証失敗",
@@ -317,8 +317,8 @@ export const API_FIELD_DESCRIPTIONS_JAPANESE: Readonly<Record<string, string>> =
   "/items의 UID": "/itemsのUID",
   "/equipment의 UID": "/equipmentのUID",
   "/furniture의 UID": "/furnitureのUID",
-  "해당 학생의 선물 계획 전체 · 빈 배열이면 모두 삭제": "その生徒の贈り物計画の全体・空の配列の場合はすべて削除",
-  "해당 학생의 선물 계획 전체": "その生徒の贈り物計画の全体",
+  "해당 학생의 선물 계획 전체 · 빈 배열이면 모두 삭제": "その生徒の贈り物計画すべて・空の配列の場合はすべて削除",
+  "해당 학생의 선물 계획 전체": "その生徒の贈り物計画すべて",
   "/items의 UID · /items에 없으면 /items?uids= 조회 시 unknownUids에 포함":
     "/itemsのUID・/itemsにない場合は、/items?uids=で照会するとunknownUidsに含まれます",
   "/equipment의 UID · /equipment에 없으면 /equipment?uids= 조회 시 unknownUids에 포함":
@@ -453,7 +453,7 @@ export const API_GAME_VALUES_JAPANESE: { readonly [Kind in ApiGameValueKind]: Re
     eleph: "神名文字",
     gift: "贈り物",
     activity_report: "レポート",
-    coin: "コイン：コンテンツショップのコイン、神名のカケラ、イベント財貨など",
+    coin: "コイン：各種ショップのコイン、神名のカケラ、イベント財貨など",
     consumable: "消耗品：ボックス、セレクトチケット、AP回復アイテムなど",
     collectible: "収集品",
     recruit_point: "呼び出しポイント",
@@ -470,10 +470,10 @@ export const API_GAME_VALUES_JAPANESE: { readonly [Kind in ApiGameValueKind]: Re
     watch: terms.equipmentType.watch,
     necklace: terms.equipmentType.necklace,
     enhancement_stone: "強化珠",
-    spring: "スプリング：固有武器の育成素材",
-    hammer: "ハンマー：固有武器の育成素材",
-    barrel: "銃身：固有武器の育成素材",
-    firing_pin: "撃針：固有武器の育成素材",
+    spring: "スプリング：固有武器の強化素材",
+    hammer: "ハンマー：固有武器の強化素材",
+    barrel: "銃身：固有武器の強化素材",
+    firing_pin: "撃針：固有武器の強化素材",
     unknown: UNKNOWN,
   },
   furnitureCategory: {

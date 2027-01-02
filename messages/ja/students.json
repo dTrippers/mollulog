@@ -93,8 +93,8 @@
       "unusable": "遮蔽不可"
     },
     "baseCostume": {
-      "label": "基本",
-      "accessibleLabel": "基本衣装"
+      "label": "通常",
+      "accessibleLabel": "通常衣装"
     },
     "upcoming": "予定",
     "upcomingRelease": "{date}実装予定",
@@ -147,7 +147,7 @@
     "starUnit": "{tier, plural, other {つ星}}"
   },
   "directoryFilterPanel": {
-    "recruitment": "募集状況",
+    "recruitment": "所持状況",
     "unaffiliated": "所属なし",
     "costume": "衣装名",
     "terrain": "地形適性",

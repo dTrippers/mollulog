@@ -70,7 +70,7 @@ export const messages = defineMessages({
     expBreakdown: ({ title }: { title: string | number }) => `${title}の必要経験値の内訳`,
     itemBreakdown: ({ title }: { title: string | number }) => `${title}の必要数の内訳`,
     unsavedSummary: "未保存の変更があります",
-    unsavedNote: ({ count }: { count: string | number; total: number }) => `変更した素材${count}件を保存します。`,
+    unsavedNote: ({ count }: { count: string | number; total: number }) => `変更した素材${count}種を保存します。`,
     reset: "元に戻す",
     saving: "保存中...",
     saveAgain: "再保存",

@@ -85,10 +85,10 @@
     "studentDetails": "生徒情報",
     "sort": "並び替え",
     "byAverage": "平均編成率順",
-    "bySeason": "{date} {boss} · {type}の編成率順",
+    "bySeason": "{date} {boss}・{type}の編成率順",
     "year": "{year}年",
-    "basis": "{count}シーズン{range} · 日本版プラチナ基準",
-    "upcomingBasis": "開催予定の{count}シーズン · 日本版プラチナ基準",
+    "basis": "{count}シーズン{range}・日本版プラチナ基準",
+    "upcomingBasis": "開催予定の{count}シーズン・日本版プラチナ基準",
     "empty": "条件に合うシーズンがありません",
     "usedSeasons": "{used}/{count}シーズンで編成",
     "more": "もっと見る（{rest, number}）"

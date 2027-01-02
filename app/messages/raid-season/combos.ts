@@ -68,7 +68,7 @@ export const messages = defineMessages({
     allowAssist: "助っ人1人まで許可",
     withStudent: "この生徒を含む編成を検索",
     withoutStudent: "この生徒を除く編成を検索",
-    selectedRange: ({ range }: { range: string | number }) => `選択範囲 · ${range}`,
+    selectedRange: ({ range }: { range: string | number }) => `選択範囲・${range}`,
     clearRange: "選択範囲を解除",
     loadFailed: ({ message }: { message: string | number }) => `人気編成を読み込めませんでした：${message}`,
     empty: ({ limit }: { limit: string | number }) => `条件に合う人気編成がありません。人気編成は上位${limit}件まで表示されます。`,

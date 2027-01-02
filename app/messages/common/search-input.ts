@@ -15,6 +15,6 @@ export const messages = defineMessages({
   ja: {
     label: "名前で検索",
     placeholder: "生徒名",
-    clear: "検索語を消去",
+    clear: "検索をクリア",
   },
 });

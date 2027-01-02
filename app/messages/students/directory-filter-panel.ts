@@ -29,7 +29,7 @@ export const messages = defineMessages({
     signInDescription: "Sign in to use: sort and filter by your own records",
   },
   ja: {
-    recruitment: "募集状況",
+    recruitment: "所持状況",
     unaffiliated: "所属なし",
     costume: "衣装名",
     terrain: "地形適性",

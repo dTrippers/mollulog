@@ -91,7 +91,7 @@ export const messages = defineMessages({
   ja: {
     pageTitle: "MolluLog開発者センター",
     heroFirst: "MolluLogのデータを",
-    heroSecond: "ほかのツールと連携しよう。",
+    heroSecond: "ほかのツールと連携しましょう。",
     heroDescription: "個人用のツールからみんなで使うサービスまで、APIでMolluLogのデータを取得・編集できます。",
     createKey: "APIキーを作成",
     signInForKey: "ログインしてキーを発行",

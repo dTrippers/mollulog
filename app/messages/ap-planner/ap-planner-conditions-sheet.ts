@@ -36,9 +36,9 @@ export const messages = defineMessages({
   ja: {
     maxAp: ({ ap }: { ap: string | number }) => `最大AP${ap}`,
     storageMax: ({ storage }: { storage: string | number }) => `最大保管${storage}`,
-    perHour: ({ ap }: { ap: string | number }) => `1時間に約AP${ap}`,
-    tacticalHelp: "ショップ1回分でAP30 + AP60 · 1日最大4回",
-    refillHelp: ({ exceptions, pyroxene }: { exceptions: number; pyroxene: string | number }) => `1日に青輝石${pyroxene}個${exceptions === 0 ? `` : ` · 期間ごとの例外${exceptions}件は青輝石プランナーで管理します`}`,
+    perHour: ({ ap }: { ap: string | number }) => `1時間にAP約${ap}`,
+    tacticalHelp: "ショップ1回につきAP30 + AP60・1日最大4回",
+    refillHelp: ({ exceptions, pyroxene }: { exceptions: number; pyroxene: string | number }) => `1日に青輝石${pyroxene}個${exceptions === 0 ? `` : `・期間ごとの例外${exceptions}件は青輝石プランナーで管理します`}`,
     saveFailed: "プレイ条件を保存できませんでした。入力内容は残っています。もう一度お試しください。",
     title: "プレイ条件",
     save: "保存",

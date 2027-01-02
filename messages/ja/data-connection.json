@@ -63,7 +63,7 @@
   },
   "tierFace": {
     "stars": "★{tier}",
-    "weapon": "固有武器{level}"
+    "weapon": "固有武器★{level}"
   },
   "reviewShared": {
     "needsReviewOf": "要確認：{reasons}",
@@ -159,7 +159,7 @@
     "cardChanges": "{value, number}件の変化",
     "currentValue": "現在の値：",
     "summary": "生徒{students, number}人・変更される値{values, number}件",
-    "discardNote": "{unselected, plural, =0 {選択していない生徒の値は反映されず、削除されます。} other {選択していない生徒{unselected, number}人の値は反映されず、削除されます。}}"
+    "discardNote": "{unselected, plural, =0 {選択していない生徒の取り込みデータは反映されず、破棄されます。} other {選択していない生徒{unselected, number}人分の取り込みデータは反映されず、破棄されます。}}"
   },
   "syncDraftReview": {
     "lowConfidence": "認識の信頼度が低くなっています。",
@@ -182,7 +182,7 @@
     "applyEntry": "{name}を反映",
     "newValueOf": "{name}の反映する値",
     "summary": "{tier, select, true {生徒{value, number}人} other {アイテム{value, number}個}}",
-    "discardNote": "{unselected, plural, =0 {選択していない{tier, select, true {生徒} other {アイテム}}の値は反映されず、削除されます。} other {選択していない{tier, select, true {生徒} other {アイテム}}{unselected, number}{tier, select, true {人} other {個}}の値は反映されず、削除されます。}}",
+    "discardNote": "{unselected, plural, =0 {選択していない{tier, select, true {生徒} other {アイテム}}の取り込みデータは反映されず、破棄されます。} other {選択していない{tier, select, true {生徒} other {アイテム}}{unselected, number}{tier, select, true {人} other {個}}分の取り込みデータは反映されず、破棄されます。}}",
     "delta": "{sign}{amount, number}{tier, select, true {段階} other {個}}"
   },
   "importDraft": {

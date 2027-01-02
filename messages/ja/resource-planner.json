@@ -85,8 +85,8 @@
     "universalUsed": "{total, plural, other {万能設計図を{count}個使用}}"
   },
   "needBreakdownContent": {
-    "expSummary": "必要経験値{total} · 生徒{students}人",
-    "itemSummary": "必要{total}個 · 生徒{students}人",
+    "expSummary": "必要経験値{total}・生徒{students}人",
+    "itemSummary": "必要{total}個・生徒{students}人",
     "count": "{count}個",
     "gap": "（必要数の一部を計算できていません）",
     "gapNote": "表示中の生徒は必要数の一部を計算できていないため、実際より少ない可能性があります。"
@@ -104,7 +104,7 @@
     "expBreakdown": "{title}の必要経験値の内訳",
     "itemBreakdown": "{title}の必要数の内訳",
     "unsavedSummary": "未保存の変更があります",
-    "unsavedNote": "{total, plural, other {変更した素材{count}件を保存します。}}",
+    "unsavedNote": "{total, plural, other {変更した素材{count}種を保存します。}}",
     "reset": "元に戻す",
     "saving": "保存中...",
     "saveAgain": "再保存",
@@ -126,7 +126,7 @@
     "signInRequired": "ログインが必要です",
     "unsupportedMethod": "対応していないリクエスト方式です",
     "invalidRequest": "リクエストの形式が正しくありません",
-    "itemsRequired": "保存する素材が必要です",
+    "itemsRequired": "保存する素材がありません",
     "invalidItems": "保存する素材を確認してください",
     "nothingChanged": "変更された所持素材はありません",
     "saveFailed": "所持素材を保存できませんでした。しばらくしてから、もう一度お試しください。",

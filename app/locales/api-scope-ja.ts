@@ -27,11 +27,11 @@ export const USER_SCOPE_LABELS_JA: Record<ApiScope, string> = {
 export const USER_SCOPE_DESCRIPTIONS_JA: Record<ApiScope, string> = {
   profile: "ユーザー名・プロフィール生徒",
   "account:read": "所持生徒、所持アイテム・家具",
-  "account:write": "募集の登録・解除、育成状況、絆ランク、所持アイテム・家具",
+  "account:write": "所持生徒の登録・解除、育成状況、絆ランク、所持アイテム・家具",
   "goals:read": "生徒の育成目標、絆ランク目標、贈り物計画",
   "goals:write": "生徒の育成目標、絆ランク目標、贈り物計画",
-  "students:read": "募集の有無、育成状況、絆ランク",
-  "students:write": "募集の登録・解除、育成状況、絆ランク",
+  "students:read": "所持状況、育成状況、絆ランク",
+  "students:write": "所持生徒の登録・解除、育成状況、絆ランク",
 };
 
 export const SCOPE_RESOURCES_JA: Record<
@@ -51,7 +51,7 @@ export const SCOPE_RESOURCES_JA: Record<
   },
   students: {
     label: "生徒",
-    description: "募集の有無、育成状況、絆ランク",
+    description: "所持状況、育成状況、絆ランク",
     readWrite: "生徒の読み取り・書き込み",
   },
 };

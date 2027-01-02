@@ -48,6 +48,6 @@ export const messages = defineMessages({
     threeOrLower: "★3以下",
     needsHigh: "十分な育成が必要です",
     needsSome: "ある程度の育成が必要です",
-    needsLittle: "育成が浅くても十分です",
+    needsLittle: "低育成でも十分です",
   },
 });

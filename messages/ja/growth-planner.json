@@ -1,7 +1,7 @@
 {
   "validation": {
-    "abilityNeedsWeapon": "能力解放は固有武器の解放後に入力できます",
-    "targetAbilityNeedsWeapon": "能力解放の目標値は固有武器の解放後に入力できます",
+    "abilityNeedsWeapon": "能力解放は固有武器を装備してから入力できます",
+    "targetAbilityNeedsWeapon": "能力解放の目標値は固有武器を装備してから入力できます",
     "range": "{name}は{min}〜{max}の範囲で入力できます",
     "targetRange": "{name}の目標値は{min}〜{max}の範囲で入力できます"
   },
@@ -47,7 +47,7 @@
     "relationshipRank": "絆ランク",
     "reload": "再読み込み",
     "retry": "もう一度試す",
-    "notRecruited": "まだ募集していない生徒です",
+    "notRecruited": "まだ所持していない生徒です",
     "enroll": "所持生徒に登録",
     "setAllMax": "すべて最大",
     "setAllMaxName": "{name}の{side}をすべて最大",

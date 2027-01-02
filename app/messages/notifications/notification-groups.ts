@@ -109,7 +109,7 @@ export const messages = defineMessages({
         description: "お気に入り生徒の募集が始まるときにお知らせ",
       },
       shopResetEnabled: {
-        title: "ショップ更新の通知",
+        title: "ショップ更新",
         description: "毎月1日のショップ更新をお知らせ",
       },
       couponExpiryEnabled: {

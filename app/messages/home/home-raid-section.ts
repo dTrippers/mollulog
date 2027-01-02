@@ -22,7 +22,7 @@ export const messages = defineMessages({
     noSeason: "予定されているシーズンはありません",
     seeForecast: "開催予定を見る",
     failed: "日程を読み込めませんでした",
-    raids: "レイド",
+    raids: "総力戦など",
     total: "総力戦・大決戦",
     unlimit: "制約解除決戦",
   },

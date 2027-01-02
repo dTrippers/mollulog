@@ -85,8 +85,8 @@ export const messages = defineMessages({
   ja: {
     resultHeading: "シーズンと結果",
     server: "サーバー",
-    raid: "レイド",
-    raidType: "レイドの種類",
+    raid: "種類",
+    raidType: "コンテンツの種類",
     season: "シーズン",
     noSeason: "このサーバーで開始したシーズンはまだありません。",
     score: "スコア",
@@ -120,6 +120,6 @@ export const messages = defineMessages({
     teamCount: "部隊数",
     teamTitle: ({ number }: { number: string | number }) => `部隊${number}`,
     addTeam: "部隊を追加",
-    teamLimit: ({ limit }: { limit: string | number }) => `部隊は${limit}部隊まで追加できます。`,
+    teamLimit: ({ limit }: { limit: string | number }) => `最大${limit}部隊まで追加できます。`,
   },
 });

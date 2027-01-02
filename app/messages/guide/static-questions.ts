@@ -155,7 +155,7 @@ export const messages = defineMessages({
     mileageTickets: ({ thresholds }: { thresholds: string | number }) => `10回募集チケットは、募集回数特典が${thresholds}になったときに1枚ずつ受け取れます。`,
     mileageReset: "ピックアップ生徒が出ても貯まり続けます。募集期間が終わると消えます。",
     stackMileageExample: "たとえば60回目の募集で初めてピックアップ生徒が出た場合、呼び出しチャージは0になりますが、募集回数特典は60のままです。",
-    carryOverIntroBefore: "呼び出しチャージは恒常同士、限定同士でまとめて貯まり、同じチャージを使う次の募集に引き継がれます。",
+    carryOverIntroBefore: "呼び出しチャージは恒常PU同士、限定PU同士でまとめて貯まり、同じチャージを使う次の募集に引き継がれます。",
     carryOverIntroAfter: "に始まった募集を例にすると、次のとおりです。",
     currentColumn: "今回の募集",
     stackColumn: "貯まったチャージ",

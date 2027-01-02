@@ -124,7 +124,7 @@ export const messages = defineMessages({
     totalCount: "総募集回数",
     tier3Count: "★3の獲得数",
     tier3Students: "募集した★3生徒",
-    offPickupHelp: "ピックアップ対象の生徒を、その生徒のピックアップ募集以外で獲得した場合は、画像の下の「PU」を押して「PU外」に変えてください。「PU外」の生徒はピックアップの数からのみ除かれます。",
+    offPickupHelp: "ピックアップ対象の生徒を、その生徒のピックアップ募集以外で獲得した場合は、画像の下の「PU」を押して「PU外」に変えてください。「PU外」にした生徒はPU獲得数からのみ除外されます。",
     countsFirst: "先に総募集回数と★3の獲得数を入力してください。",
     selectedCount: ({ count }: { count: string | number }) => `${count}人を選択中`,
     pickupCountLabel: "PU：",

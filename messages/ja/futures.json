@@ -40,7 +40,7 @@
     "retry": "もう一度試す",
     "loadFailed": "開催予定を読み込めませんでした",
     "filterEvents": "イベント",
-    "filterRaids": "レイド",
+    "filterRaids": "総力戦など",
     "onlyRecruitments": "生徒募集のあるコンテンツのみ",
     "hideResults": "募集結果を隠す",
     "recommendation": "募集アドバイス (β)",
@@ -62,7 +62,7 @@
     "rerun": "復刻{type}"
   },
   "futuresViewModel": {
-    "completedState": "、募集済み",
+    "completedState": "、所持済み",
     "favoritedState": "、お気に入り登録済み",
     "favorite": "お気に入り生徒{state}",
     "favoriteWithCount": "{count, plural, other {お気に入り登録{countText}人{state}}}",
@@ -88,7 +88,7 @@
     "metaTitle": "ブルーアーカイブのイベント・ピックアップ開催予定",
     "metaDescription": "ブルーアーカイブ（グローバル版）のイベント、総力戦、ピックアップの開催予定まとめ",
     "title": "開催予定",
-    "headerDescription": "グローバル版の日程は日本版をもとにした推定のため、変更される場合があります",
+    "headerDescription": "グローバル版の日程は日本版をもとにした予想のため、変更される場合があります",
     "filterTitle": "コンテンツの絞り込み",
     "filter": "絞り込み",
     "reset": "リセット",

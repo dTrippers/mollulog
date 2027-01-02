@@ -63,7 +63,7 @@ export const messages = defineMessages({
     fallbackTitle: "総力戦の情報",
     metaTitle: ({ boss, date, season, type }: { boss: string | number; date: string | number; season: string | number; type: string | number }) => `${type}シーズン#${season} ${boss}（${date}）の情報`,
     metaTitleWithoutBoss: ({ date, season, type }: { date: string | number; season: string | number; type: string | number }) => `${type}シーズン#${season}（${date}）の情報`,
-    metaDescription: ({ date, held, name }: { date: string | number; held: boolean; name: string | number }) => `グローバル版で${date}に開催${held ? `された` : `予定の`}${name}について、日本版の上位順位・生徒の統計・攻略動画などを確認できます`,
+    metaDescription: ({ date, held, name }: { date: string | number; held: boolean; name: string | number }) => `グローバル版で${date}に開催${held ? `された` : `予定の`}${name}について、日本版の上位ランキング・生徒の統計・攻略動画などを確認できます`,
     raids: "総力戦・大決戦",
     reload: "再読み込み",
     futures: "開催予定",

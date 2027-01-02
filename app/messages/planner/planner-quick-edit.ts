@@ -81,7 +81,7 @@ export const messages = defineMessages({
     addCustom: "アイテムを手動入力",
     startPackage: "パッケージ開始",
     packageProduct: "パッケージ商品",
-    renewalHint: "繰り返し更新は詳細プランナーで設定できます。",
+    renewalHint: "繰り返し更新は青輝石プランナーで設定できます。",
     startDate: "開始日",
     date: "日付",
     quantity: "青輝石の数",

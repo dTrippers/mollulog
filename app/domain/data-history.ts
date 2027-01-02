@@ -46,7 +46,7 @@ const TRANSLATED_GROUPS: Record<TranslatedLanguage, Readonly<Record<string, stri
     "선물 계획": "Gift Plan",
   },
   ja: {
-    "모집 여부": "募集の有無",
+    "모집 여부": "所持状況",
     "현재 성장도": "現在の育成状況",
     "현재 인연": "現在の絆",
     "육성 목표": "育成目標",

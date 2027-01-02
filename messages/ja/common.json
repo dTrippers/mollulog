@@ -1,6 +1,6 @@
 {
   "bottomSheet": {
-    "close": "ボトムシートを閉じる"
+    "close": "閉じる"
   },
   "numberInput": {
     "setMin": "最小値に設定",
@@ -21,7 +21,7 @@
     "back": "上の階層へ戻る"
   },
   "studentSelectForm": {
-    "search": "検索して探す...",
+    "search": "検索…",
     "selected": "選択中",
     "noResults": "検索結果がありません"
   },
@@ -34,7 +34,7 @@
   "searchInput": {
     "label": "名前で検索",
     "placeholder": "生徒名",
-    "clear": "検索語を消去"
+    "clear": "検索をクリア"
   },
   "dialog": {
     "close": "閉じる"
@@ -61,7 +61,7 @@
     "jump": "移動"
   },
   "saveToast": {
-    "saving": "保存中...",
+    "saving": "保存中…",
     "failed": "保存できませんでした",
     "retry": "もう一度試す",
     "close": "閉じる",
@@ -82,7 +82,7 @@
     "signInDescription": "ログイン後に利用可能：ログインして自分の記録で並び替え・絞り込み",
     "myTier": {
       "before": "自分の",
-      "after": "ランク"
+      "after": ""
     }
   },
   "removableChip": {

@@ -72,7 +72,7 @@ export const messages = defineMessages({
     clearTime: "クリアタイム",
     difficulty: "難易度",
     rankValue: ({ rank }: { rank: number }) => `${formatNumber(rank)}位`,
-    metaChanges: "メタの変化",
+    metaChanges: "編成率の変化",
     usageChangeFrom: ({ season }: { season: string | number }) => `${season}からの編成率の変化`,
     noPreviousSeason: "比較できる過去のシーズンがありません",
     noComparableStats: "比較できる統計がありません",
