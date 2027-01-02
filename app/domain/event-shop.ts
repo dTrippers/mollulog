@@ -1,5 +1,6 @@
 import type { ResourceTypeEnum } from "~/graphql/graphql";
 import type { CardGameData } from "./event-shop/card-game";
+import type { EventLocationData } from "./event-shop/event-location";
 import type { FurnitureInteractionStudent } from "./furniture-catalog";
 
 export const FIRST_CLEAR_REWARD_REQUIREMENT = "FirstClear";
@@ -143,7 +144,8 @@ export type MinigameConfig = {
     | "treasure_hunt"
     | "road_puzzle"
     | "janken"
-    | "card_game";
+    | "card_game"
+    | "event_location";
   payment: {
     resourceType: ResourceTypeEnum;
     resourceUid: string;
@@ -160,6 +162,7 @@ export type MinigameConfig = {
   janken?: JankenConfig;
   boxGacha?: BoxGachaData;
   cardGame?: CardGameData;
+  eventLocation?: EventLocationData;
 };
 
 export type RoadPuzzleCoordinate = { x: number; y: number; z: number };

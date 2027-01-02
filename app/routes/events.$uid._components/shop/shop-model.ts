@@ -2,6 +2,7 @@ import { isSweepableStage } from "~/domain/event-shop";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cardGameMessages } from "~/locales/event-shop-messages";
+import { messages as eventLocationMessages } from "~/messages/event-minigames/event-location";
 import { messages as jankenMessages } from "~/messages/event-minigames/janken";
 import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
 import { messages as treasureHuntMessages } from "~/messages/event-minigames/treasure-hunt";
@@ -108,6 +109,7 @@ export function minigameTitle(type: string, language: SiteLanguage) {
       {
         ...text.titles,
         card_game: cardGameMessages[language].menuTitle,
+        event_location: eventLocationMessages[language].menuTitle,
         road_puzzle: roadPuzzleMessages[language].title,
         janken: jankenMessages[language].gameTitle,
       } as Record<string, string>

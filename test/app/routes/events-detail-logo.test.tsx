@@ -58,6 +58,7 @@ function renderEventShopPage(eventMetadata: EventShopMetadata) {
         minigameType: null,
         minigameUnavailable: false,
         shopAvailability: "ready" as const,
+        missionAvailability: "available" as const,
         shopAvailableEvents: [],
         shopEventsUnavailable: false,
       }),

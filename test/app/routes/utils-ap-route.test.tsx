@@ -9,6 +9,7 @@ type CardProps = {
 };
 
 const renderedCards: CardProps[] = [];
+let mockGuestSnapshot: unknown = null;
 
 jest.mock("react-router", () => {
   const actual = jest.requireActual<typeof import("react-router")>("react-router");
@@ -19,7 +20,7 @@ jest.mock("react-router", () => {
   };
 });
 jest.mock("~/auth/authenticator.server", () => ({ getActiveSensei: jest.fn() }));
-jest.mock("~/components/features/futures", () => ({ useGuestPlanner: () => ({ snapshot: null }) }));
+jest.mock("~/components/features/futures", () => ({ useGuestPlanner: () => ({ snapshot: mockGuestSnapshot }) }));
 jest.mock("~/components/features/layout/Page", () => ({
   __esModule: true,
   default: ({ children }: { children: unknown }) => children,
@@ -39,12 +40,16 @@ import type { MinigameConfig, ShopResource, Stage } from "~/domain/event-shop";
 import { calculateShopApRequirement } from "~/domain/event-shop/calculations/calculate-shop-ap";
 import { cardGameRemaining, type CardGamePlan } from "~/domain/event-shop/card-game";
 import { cardGameFixtureView } from "~/domain/event-shop/card-game-fixture";
+import { deriveEventLocationModel, eventLocationRewardGroups } from "~/domain/event-shop/event-location";
+import { transformEventLocation } from "~/models/event-location-content";
 import { createDefaultEventShopState } from "~/domain/event-shop-state";
 import { createDefaultJankenPlannerEntry, deriveJankenPlan } from "~/domain/event-shop/janken";
 import { type ApPlannerCalculation, calculateApPlannerEvent } from "~/domain/ap-planner";
+import { createEmptyGuestPlanner } from "~/domain/guest-planner";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import { ResourceTypeEnum } from "~/graphql/graphql";
+import { eventLocationBaqlSource } from "../domain/fixtures/event-location-862";
 import { janken860Fixture } from "../domain/fixtures/janken-860";
 import ApPlannerRoute from "~/routes/utils.ap";
 import type { IntegratedPlannerShopEvent } from "~/views/integrated-planner";
@@ -374,12 +379,93 @@ describe("AP planner route", () => {
       expect(expected.itemBreakdown.toPlayMinigame[armband.resourceUid]).toBe(16000);
     });
 
+    it("counts a signed-out plan on the shop defaults when the shop itself was never edited", () => {
+      const { data } = cardGameData(null);
+      const envelope = createEmptyGuestPlanner();
+      envelope.document.ap = data.accountState.apPlanner as never;
+      envelope.document.cardGameProgress = { "next-shop": nine };
+      mockGuestSnapshot = { status: "ready", envelope, legacySources: {} };
+      try {
+        const card = renderNextCard({ ...data, signedIn: false, accountState: null } as never);
+        // The shop default buys nothing; the 18,000 armbands of the 9 runs cost 3,600 AP.
+        expect(card?.calculationError).toBeNull();
+        expect(card?.calculation?.requiredAp).toBe(3600);
+      } finally {
+        mockGuestSnapshot = null;
+      }
+    });
+
     it("plans no card game run without a saved plan, as the shop calculator does", () => {
       const { data } = cardGameData(null);
       const card = renderNextCard(data);
 
       expect(card?.calculation).toBeNull();
       expect(card?.rewardDataPending).toBe(true);
+    });
+  });
+
+  describe("an event location event", () => {
+    const eventLocation = transformEventLocation(eventLocationBaqlSource as never);
+    if (eventLocation.status !== "available") throw new Error("the fixture must be available");
+    const model = (() => {
+      const derived = deriveEventLocationModel(eventLocation.config);
+      if (!derived) throw new Error("the fixture must have a model");
+      return derived;
+    })();
+    const points = eventLocation.config.runCost;
+    const minigameConfig: MinigameConfig = {
+      minigameType: "event_location",
+      payment: points,
+      payments: [],
+      rewardGroups: eventLocationRewardGroups(model),
+      eventLocation,
+    };
+    const pointsResource = { type: ResourceTypeEnum.Item, uid: points.resourceUid, name: "이벤트 포인트" };
+    // A quest that pays 100 event points for 20 AP.
+    const quest: Stage = {
+      uid: "points-quest",
+      entryAp: 20,
+      index: "9-1",
+      difficulty: 1,
+      rewards: [
+        {
+          amount: 100,
+          rewardRequirement: null,
+          chance: null,
+          item: { ...pointsResource, category: "coin", rarity: 1, resourceType: ResourceTypeEnum.Item },
+        },
+      ],
+    };
+    // A shop item that costs 10 event points, so the shop calculator has a target for the plan's points to add to.
+    const shopResource: ShopResource = {
+      uid: "points-item",
+      resource: { type: ResourceTypeEnum.Item, uid: "points-item-resource", name: "points-item-resource", rarity: 1 },
+      resourceAmount: 1,
+      paymentResource: pointsResource,
+      purchaseTiers: [{ tierIndex: 1, startQuantity: 0, quantity: 1, unitPrice: 10, paymentResource: pointsResource }],
+      shopAmount: 1,
+    };
+
+    it.each([
+      // The 10 points of the shop item and the 14,000 of the runs: 14,010 points are 141 quests of 20 AP.
+      [28, 2820],
+      [0, 20],
+    ])("counts the event points of the shop plan's %i runs", (runs, ap) => {
+      const data = loaderData();
+      const shop = data.shopEvents[1] as unknown as IntegratedPlannerShopEvent;
+      if (!shop.accountState) throw new Error("Expected AP shop fixture.");
+      shop.shopStateUid = "next-shop";
+      shop.content = { stages: [quest as never], shopResources: [shopResource], eventRewardBonus: [], minigameConfig };
+      shop.accountState = {
+        ...shop.accountState,
+        includeFirstClear: false,
+        itemQuantities: { [shopResource.uid]: 1 },
+        enabledStages: { [quest.uid]: true },
+        minigamePlayCount: runs,
+      };
+      const card = renderNextCard(data);
+      expect(card?.calculationError).toBeNull();
+      expect(card?.calculation?.requiredAp).toBe(ap);
     });
   });
 

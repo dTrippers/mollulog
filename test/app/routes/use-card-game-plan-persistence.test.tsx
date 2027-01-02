@@ -281,5 +281,20 @@ describe("card game plan persistence", () => {
       expect(latest.plan).toEqual(defaultCardGamePlan());
       expect(latest.calculationPlan).toBeNull();
     });
+
+    it("sends the last edit on leave when it returns to the stored plan while another save is on its way", async () => {
+      jest.useFakeTimers();
+      const view = render(createElement(Host, { signedIn: true, savedPlan: null }));
+      act(() => latest.setPlan(edited));
+      await act(async () => {
+        jest.advanceTimersByTime(800);
+        await Promise.resolve();
+      });
+      expect(mockFetcher.submit).toHaveBeenCalledTimes(1);
+      act(() => latest.setPlan(defaultCardGamePlan()));
+      view.unmount();
+      expect(mockFetch).toHaveBeenCalledTimes(1);
+      expect(sentPlan(mockFetch.mock.calls[0] as unknown[])).toMatchObject(defaultCardGamePlan());
+    });
   });
 });

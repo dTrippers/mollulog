@@ -405,6 +405,7 @@ describe("event recruitment period notice presentation", () => {
       simulatorAvailability: "available",
       minigameType: null,
       shopAvailability: "ready",
+      missionAvailability: "available",
       activeTab: "overview",
       linkState: undefined,
     });
@@ -452,6 +453,7 @@ describe("event recruitment period notice presentation", () => {
       simulatorAvailability: "available",
       minigameType: null,
       shopAvailability: "ready",
+      missionAvailability: "available",
       activeTab: "overview",
       linkState: undefined,
     });
@@ -495,6 +497,7 @@ describe("event recruitment period notice presentation", () => {
       simulatorAvailability: "available",
       minigameType: null,
       shopAvailability: "ready",
+      missionAvailability: "available",
       activeTab: "overview",
       linkState: undefined,
     });
@@ -540,6 +543,7 @@ describe("event recruitment period notice presentation", () => {
       simulatorAvailability: "none",
       minigameType: "card_flip",
       shopAvailability: "no-data",
+      missionAvailability: "available",
       activeTab: "overview",
       linkState: undefined,
     });
@@ -562,6 +566,7 @@ describe("event page simulator disabled reason", () => {
       simulatorAvailability,
       minigameType: null,
       shopAvailability: "no-data",
+      missionAvailability: "available",
       activeTab: "overview",
       linkState: undefined,
     }).find((screen) => screen.key === "simulator");

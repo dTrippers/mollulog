@@ -17,17 +17,24 @@ import {
 } from "~/domain/event-shop";
 import { type BoxGachaBox, groupBoxGachaBoxes } from "~/domain/event-shop/box-gacha";
 import { cardGameRemaining, cardGameResourceKey, cardGameRunCounts } from "~/domain/event-shop/card-game";
+import { deriveEventLocationModel, eventLocationOparts, eventLocationResourceKey } from "~/domain/event-shop/event-location";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import { getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { calculateTreasureHuntRoundEstimates } from "~/domain/event-shop/treasure-hunt";
-import { calculateMinigameRewards, hasVariableMinigamePayment } from "~/domain/event-shop/utils";
+import { calculateMinigameRewards, hasVariableMinigamePayment, resourceCountLabel } from "~/domain/event-shop/utils";
 import { getRoadPuzzleRoundRows, getRoadPuzzleTotalCost } from "~/domain/road-puzzle/calculator";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
 import type { SiteLanguage } from "~/lib/site-language";
 import { cn } from "~/lib/utils";
-import { boxGachaMessages, cardGameMessages, formatJankenScore, formatJankenTier, localizedMinigameDescription, 
+import {
+  boxGachaMessages,
+  cardGameMessages,
+  formatJankenScore,
+  formatJankenTier,
+  localizedMinigameDescription,
 } from "~/locales/event-shop-messages";
 import { messages as cardFlipMessages } from "~/messages/event-minigames/card-flip";
+import { messages as eventLocationMessages } from "~/messages/event-minigames/event-location";
 import { messages as jankenMessages } from "~/messages/event-minigames/janken";
 import { messages as roadPuzzleMessages } from "~/messages/event-minigames/road-puzzle";
 import { messages as treasureHuntMessages } from "~/messages/event-minigames/treasure-hunt";
@@ -82,6 +89,8 @@ export function ShopMinigameSection({ plan }: { plan: EventShopPlanContext }) {
         <JankenCard plan={plan} config={config} />
       ) : type === "card_game" ? (
         <CardGameCard plan={plan} config={config} />
+      ) : type === "event_location" ? (
+        <EventLocationCard plan={plan} config={config} />
       ) : type === "card_flip" ? (
         <CardFlipCard plan={plan} config={config} />
       ) : type === "treasure_hunt" ? (
@@ -214,6 +223,23 @@ function AmountRow({
   );
 }
 
+function RewardThumb({ reward, large = false }: { reward: RewardItem; large?: boolean }) {
+  const language = useSiteLanguage();
+  return (
+    <ResourceThumb
+      itemUid={reward.resourceUid}
+      resourceType={reward.resourceType}
+      name={reward.resourceName ?? cardFlipMessages[language].resourceNameUnavailable}
+      imageUrl={reward.imageUrl ?? undefined}
+      rarity={reward.rarity}
+      size={large ? "md" : "drop"}
+      labelPlacement={large ? "corner" : "inset"}
+      quantity={reward.quantity}
+      tooltip
+    />
+  );
+}
+
 function ExpectedRewards({
   caption,
   rewards,
@@ -235,17 +261,10 @@ function ExpectedRewards({
       <p className="mb-1.5 text-xs text-v2-fg-tertiary">{caption}</p>
       <div className={cn("flex flex-wrap items-center", large ? "gap-2 rounded-md bg-v2-canvas p-2" : "gap-1")}>
         {shown.map((reward) => (
-          <ResourceThumb
+          <RewardThumb
             key={`${reward.resourceType}:${reward.resourceUid}:${reward.rarity ?? ""}`}
-            itemUid={reward.resourceUid}
-            resourceType={reward.resourceType}
-            name={reward.resourceName ?? cardFlipMessages[language].resourceNameUnavailable}
-            imageUrl={reward.imageUrl ?? undefined}
-            rarity={reward.rarity}
-            size={large ? "md" : "drop"}
-            labelPlacement={large ? "corner" : "inset"}
-            quantity={reward.quantity}
-            tooltip
+            reward={reward}
+            large={large}
           />
         ))}
         {hidden > 0 ? (
@@ -500,6 +519,86 @@ function CardGameCard({ plan, config }: { plan: EventShopPlanContext; config: Mi
           />
         ) : null}
       </div>
+    </MinigameCard>
+  );
+}
+
+// The event location: the run count, the event points it costs and what it gives. The shop result and the AP planner count
+// the expected rewards every place pays; the oparts, the missions and the rewards for points are shown here only.
+function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; config: MinigameConfig }) {
+  const id = useId();
+  const language = useSiteLanguage();
+  const t = eventLocationMessages[language];
+  // The cost and the rewards stand under the same two headings as in the box gacha's card.
+  const boxText = boxGachaMessages[language];
+  const eventLocation = config.eventLocation ?? { status: "unavailable" as const };
+  const runs = plan.state.minigamePlayCount;
+  const model = useMemo(
+    () => (eventLocation.status === "available" ? deriveEventLocationModel(eventLocation.config) : null),
+    [eventLocation],
+  );
+  const oparts = useMemo(() => (model ? eventLocationOparts(model, runs) : null), [model, runs]);
+  const rewards = useMemo(() => calculateMinigameRewards(config, runs), [config, runs]);
+  if (eventLocation.status === "unavailable") return <StatusNotice tone="neutral">{t.unavailable}</StatusNotice>;
+  if (!oparts) return <StatusNotice tone="danger">{t.invalid}</StatusNotice>;
+  const cost = plan.minigamePaymentCosts?.[0];
+  return (
+    <MinigameCard>
+      <LabeledRow label={messages[language].playCount} htmlFor={`${id}-count`}>
+        <Stepper id={`${id}-count`} value={runs} onChange={plan.actions.setMinigamePlayCount} />
+      </LabeledRow>
+      {runs > 0 ? (
+        <>
+          {cost ? (
+            <section>
+              <h3 className="text-sm font-semibold text-v2-fg">{boxText.costLabel}</h3>
+              <div className="mt-2 flex items-center gap-2">
+                <ResourceThumb
+                  itemUid={cost.resourceUid}
+                  resourceType={cost.resourceType}
+                  name={cost.resourceName ?? undefined}
+                  imageUrl={cost.imageUrl ?? undefined}
+                  size="drop"
+                  tooltip
+                />
+                <span className="text-sm font-semibold tabular-nums text-v2-fg">{formatCount(cost.quantity)}</span>
+              </div>
+            </section>
+          ) : null}
+          <section>
+            <h3 className="text-sm font-semibold text-v2-fg">{boxText.rewardLabel}</h3>
+            <div className="mt-2">
+              <ExpectedRewards caption={t.expectedRewards} rewards={rewards} />
+              {oparts.length > 0 ? (
+                <>
+                  <p className="mt-2 mb-1.5 text-xs text-v2-fg-tertiary">{t.oparts}</p>
+                  <ul className="flex flex-col gap-1">
+                    {oparts.map(({ rarity, resources, quantity }) => (
+                      <li key={rarity} className="flex flex-wrap items-center gap-1">
+                        {resources.map((resource) => (
+                          <ResourceThumb
+                            key={eventLocationResourceKey(resource)}
+                            itemUid={resource.resourceUid}
+                            resourceType={resource.resourceType}
+                            name={resource.resourceName ?? undefined}
+                            imageUrl={resource.imageUrl ?? undefined}
+                            rarity={resource.rarity}
+                            size="drop"
+                            tooltip
+                          />
+                        ))}
+                        <span className="ml-1 text-sm font-semibold tabular-nums text-v2-fg">
+                          {t.opartsTotal({ count: resourceCountLabel(quantity) })}
+                        </span>
+                      </li>
+                    ))}
+                  </ul>
+                </>
+              ) : null}
+            </div>
+          </section>
+        </>
+      ) : null}
     </MinigameCard>
   );
 }

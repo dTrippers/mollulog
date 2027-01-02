@@ -6,7 +6,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { createElement, type ReactNode } from "react";
 import { ResourceTypeEnum } from "~/graphql/graphql";
 import type { EventShopPlanContext } from "~/lib/event-shop/plan-context";
-import { ShopBalanceSection } from "~/routes/events.$uid._components/shop/ShopBalanceSection";
+import { ShopBalanceSection, ShopFinalRewardsSection } from "~/routes/events.$uid._components/shop/ShopBalanceSection";
 import { createEventShopPlan } from "./event-shop-fixtures";
 
 jest.mock("react-router", () => ({
@@ -28,6 +28,24 @@ function planWith(overrides: Partial<EventShopPlanContext> = {}) {
     ...overrides,
   });
 }
+
+describe("final rewards", () => {
+  const reward = { resourceType: ResourceTypeEnum.Item, resourceUid: "expected-item", resourceName: "예상 재화", quantity: 7 };
+  const finalRewards = (minigameType: "card_game" | "dice") =>
+    render(
+      createElement(ShopFinalRewardsSection, {
+        plan: createEventShopPlan({
+          minigameConfig: { minigameType, payment: reward, payments: [], rewardGroups: [] },
+          minigameRewards: [reward],
+        }),
+      }),
+    ).container.textContent;
+
+  it("counts the rewards of the card game, which keeps its own plan and whose runs are not the shop's play count", () => {
+    expect(finalRewards("card_game")).toContain("7");
+    expect(finalRewards("dice")).toBe("");
+  });
+});
 
 describe("shop v2 currency balance", () => {
   it("edits the owned count from its popover and applies it on save", () => {

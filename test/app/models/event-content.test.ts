@@ -18,6 +18,7 @@ import {
 import { getEventList } from "../../../app/views/events";
 import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 import { cardGameBaqlSource } from "../domain/fixtures/card-game-baql-response";
+import { eventLocationBaqlSource } from "../domain/fixtures/event-location-862";
 import { janken860Fixture } from "../domain/fixtures/janken-860";
 
 jest.mock("~/models/timeline-content.server", () => ({
@@ -1159,7 +1160,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1195,7 +1196,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1206,7 +1207,7 @@ describe("getEventShopContent", () => {
     await getEventShopContent(env, "main-story-timeline", true, undefined, "en");
     expect(mockedFetchLazySourceCached).toHaveBeenLastCalledWith(
       env,
-      "source::event-shop::v9::contentUid=linked-event::language=en::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::language=en::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1222,7 +1223,7 @@ describe("getEventShopContent", () => {
     await expect(getEventShopContent(env, "main-story-timeline")).rejects.toThrow("shop query failed");
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1797,7 +1798,7 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-minigame-type::v5::contentUid=shop-content::runType=rerun",
+      "source::event-minigame-type::v6::contentUid=shop-content::runType=rerun",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1833,7 +1834,7 @@ describe("getEventMinigameType", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-minigame-type::v5::contentUid=base-content::runType=permanent",
+      "source::event-minigame-type::v6::contentUid=base-content::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1888,7 +1889,7 @@ describe("getEventMinigameType", () => {
     });
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v9::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -2021,6 +2022,83 @@ describe("event snapshots that BAQL has not filled yet", () => {
     expect((await load({ missions: cardGameMissions, minigameConfigs: [{ ...config, cardGame: null }] })).ttl).toBe(
       unregisteredTtl,
     );
+  });
+
+  describe("the event location", () => {
+    const shopResources = [
+      {
+        uid: "r",
+        resourceAmount: 1,
+        shopAmount: 1,
+        purchaseTiers: [],
+        resource: { type: "item", uid: "85433", name: "산해경 다원의 명차" },
+        paymentResource: { type: "item", uid: "85430", name: "정의실현부 완장" },
+      },
+    ];
+    const config = {
+      minigameType: "event_location",
+      payment: { quantity: 1, resource: eventLocationBaqlSource.runCost.resource },
+      payments: [],
+      rewardGroups: [],
+      eventLocation: eventLocationBaqlSource,
+    };
+    const load = async (minigameConfigs: unknown[]) => {
+      mockedGetTimelineContent.mockResolvedValue(createTimelineContent());
+      mockedRunQuery.mockResolvedValue(
+        queryResult({
+          eventContent: {
+            stages: [],
+            shopResources,
+            bonuses: [],
+            missions: [],
+            minigameConfigs,
+          },
+        }) as never,
+      );
+      const shop = await getEventShopContent(env, "main-story-timeline", true);
+      const call = mockedFetchLazySourceCached.mock.calls.at(-1);
+      const fetched = await (call?.[2] as () => Promise<unknown>)();
+      return { shop, ttl: lastFreshTtl()(fetched) };
+    };
+
+    it("asks BAQL for the location and the points that raise its rank", async () => {
+      await load([config]);
+      const query = print(mockedRunQuery.mock.calls.at(-1)?.[0] as never);
+      expect(query).toContain("eventLocation");
+      expect(query).toContain("rankUpPoints");
+    });
+
+    it("takes the cost of a run as the minigame's payment and carries the location", async () => {
+      const { shop } = await load([config]);
+      const minigame = shop?.minigameConfig;
+      expect(minigame?.minigameType).toBe("event_location");
+      expect(minigame?.payment).toMatchObject({ resourceUid: "80880", resourceName: "이벤트 포인트", quantity: 500 });
+      // The shop counts the runs with the same reward groups as every other minigame: one per rank.
+      expect(minigame?.rewardGroups).toHaveLength(8);
+      expect(minigame?.eventLocation?.status).toBe("available");
+    });
+
+    it("keeps the snapshot for the static TTL, and rechecks soon a location BAQL has no detail for", async () => {
+      expect((await load([config])).ttl).toBe(staticTtl);
+      const { shop, ttl } = await load([{ ...config, eventLocation: null }]);
+      expect(shop?.minigameConfig?.eventLocation).toEqual({ status: "unavailable" });
+      expect(ttl).toBe(unregisteredTtl);
+    });
+
+    it("caches the minigame type under a key that holds the location's type", async () => {
+      mockedRunQuery.mockResolvedValue(
+        queryResult({
+          eventContent: {
+            stages: [],
+            shopResources: [{ uid: "r" }],
+            minigameConfigs: [{ minigameType: "event_location" }],
+          },
+        }) as never,
+      );
+      await expect(getEventMinigameType(env, createEventMetadata({ runType: "rerun" }))).resolves.toBe(
+        "event_location",
+      );
+    });
   });
 
   it.each([

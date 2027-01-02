@@ -358,5 +358,13 @@
     "recruitedSourcePrefix": "From your ",
     "inventorySourcePrefix": "From the ",
     "customScore": "{score, number} {score, plural, one {point} other {points}}"
+  },
+  "eventLocation": {
+    "menuTitle": "Event Lessons",
+    "expectedRewards": "Expected rewards",
+    "oparts": "Artifacts · type depends on location",
+    "opartsTotal": "Total {count}",
+    "unavailable": "Event Lesson details aren't available yet.",
+    "invalid": "Couldn't check the Event Lesson settings."
   }
 }

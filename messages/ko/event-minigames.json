@@ -359,5 +359,13 @@
     "inventorySourcePrefix": "",
     "customScore": "{score, number}점"
   },
-  "@janken": "The empty prefixes are where the English sentence puts the words that come before the link."
+  "@janken": "The empty prefixes are where the English sentence puts the words that come before the link.",
+  "eventLocation": {
+    "menuTitle": "이벤트 스케줄",
+    "expectedRewards": "기대 보상",
+    "oparts": "오파츠 · 장소에 따라 종류가 달라져요",
+    "opartsTotal": "총 {count}",
+    "unavailable": "이벤트 스케줄 정보가 아직 없어요.",
+    "invalid": "이벤트 스케줄 정보가 올바르지 않아 계산할 수 없어요."
+  }
 }

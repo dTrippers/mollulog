@@ -934,6 +934,7 @@ export const minigameTypeLabels: Record<MinigameConfig["minigameType"], string |
   road_puzzle: "철도 연결",
   janken: "무술대회",
   card_game: "카드 게임",
+  event_location: "이벤트 스케줄",
 };
 
 export function minigameTypeLabel(minigameType: string): string | null {

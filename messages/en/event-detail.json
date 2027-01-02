@@ -2,6 +2,8 @@
   "eventScreens": {
     "overview": "Overview",
     "shopDescription": "AP needed to buy event items",
+    "missions": "Missions & Rewards",
+    "missionsDescription": "List of event missions and total event point rewards",
     "simulatorDescription": "Preview Pick-Up Recruitment results",
     "treasureHunt": "Treasure Hunt",
     "minigameDescription": "Minigame details and result simulation",
@@ -9,6 +11,7 @@
     "noPickup": "The recruitment simulator is only available for events with a Pick-Up.",
     "unresolvedStudents": "Some Pick-Up students have no details yet. The simulator opens as soon as they're in.",
     "noShopData": "This event has no shop data yet. The calculator opens as soon as the data is in.",
+    "noMissionData": "This event has no mission data yet. The list opens as soon as the data is in.",
     "rerun": "Rerun",
     "permanent": "Recap",
     "since": "From {date}",
@@ -115,5 +118,11 @@
     "noCarryOverLabel": "No Carry-Over",
     "noCarryOverNotice": "Unused free pulls don't carry over to the next recruitment.",
     "metaFallbackTitle": "Event Info"
+  },
+  "eventMissions": {
+    "daily": "Daily Missions",
+    "event": "Missions",
+    "minigame": "Minigame Missions",
+    "pointRewards": "Total Event Point Rewards"
   }
 }

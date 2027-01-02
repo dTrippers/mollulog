@@ -218,6 +218,8 @@ const migratedRouteFiles: string[] = [
   "routes/events.$uid.tsx",
   "routes/events.$uid._index.tsx",
   "routes/events.$uid.$.tsx",
+  "routes/events.$uid.missions.tsx",
+  "routes/events.$uid._components/EventMissionsScreen.tsx",
   "routes/events.$uid.shop.tsx",
   "routes/events.$uid.shop._index.tsx",
   "routes/events.$uid.shop.card-flip.tsx",

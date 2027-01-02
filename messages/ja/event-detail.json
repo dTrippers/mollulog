@@ -2,6 +2,8 @@
   "eventScreens": {
     "overview": "概要",
     "shopDescription": "アイテム購入に必要なAPを計算",
+    "missions": "ミッションと報酬",
+    "missionsDescription": "イベントミッションと累計ポイント報酬の一覧",
     "simulatorDescription": "ピックアップ募集の結果を事前に確認",
     "treasureHunt": "宝探しシミュレーション",
     "minigameDescription": "ミニゲーム情報の確認と結果シミュレーション",
@@ -9,6 +11,7 @@
     "noPickup": "募集シミュレーションは、ピックアップのあるイベントでのみ利用できます。",
     "unresolvedStudents": "まだ情報がないピックアップ生徒がいます。情報が入り次第、利用できるようになります。",
     "noShopData": "このイベントにはまだショップ情報がありません。情報が入り次第、利用できるようになります。",
+    "noMissionData": "このイベントにはまだミッション情報がありません。情報が入り次第、利用できるようになります。",
     "rerun": "復刻",
     "permanent": "常設",
     "since": "{date}から",
@@ -115,5 +118,11 @@
     "noCarryOverLabel": "引き継ぎ不可",
     "noCarryOverNotice": "残りの無料募集回数は次の募集に引き継がれません",
     "metaFallbackTitle": "イベント情報"
+  },
+  "eventMissions": {
+    "daily": "デイリーミッション",
+    "event": "ミッション",
+    "minigame": "ミニゲームミッション",
+    "pointRewards": "イベントポイント累計報酬"
   }
 }
