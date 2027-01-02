@@ -12,7 +12,6 @@ import {
 } from "~/domain/event-missions";
 import type { RewardItem } from "~/domain/event-shop";
 import { NUMBER_LOCALES } from "~/lib/site-language";
-import { cn } from "~/lib/utils";
 import { messages } from "~/messages/event-detail/event-missions";
 import { messages as screenMessages } from "~/messages/event-detail/event-screens";
 
@@ -40,26 +39,15 @@ export function EventMissionsScreen({ content }: { content: EventMissionContent 
   const { missions, pointRewards } = content;
   return (
     <PageMain>
-      <div
-        className={cn(
-          "grid grid-cols-[minmax(0,1fr)] items-start gap-6",
-          missions.length > 0 &&
-            pointRewards.length > 0 &&
-            "@min-[56rem]/page-available:grid-cols-[minmax(0,1fr)_22.75rem]",
-        )}
-      >
-        {missions.length > 0 ? (
-          <div className="flex min-w-0 flex-col gap-6">
-            {MISSION_KINDS.map((kind) => {
-              const ofKind = missions.filter((mission) => mission.kind === kind);
-              return ofKind.length > 0 ? (
-                <Section key={kind} title={t[kind]}>
-                  <MissionList missions={ofKind} />
-                </Section>
-              ) : null;
-            })}
-          </div>
-        ) : null}
+      <div className="flex min-w-0 flex-col gap-6">
+        {MISSION_KINDS.map((kind) => {
+          const ofKind = missions.filter((mission) => mission.kind === kind);
+          return ofKind.length > 0 ? (
+            <Section key={kind} title={t[kind]}>
+              <MissionList missions={ofKind} />
+            </Section>
+          ) : null;
+        })}
         {pointRewards.length > 0 ? (
           <Section title={t.pointRewards}>
             <PointRewardList pointRewards={pointRewards} />
@@ -98,13 +86,13 @@ function RewardThumb({ reward }: { reward: RewardItem }) {
   );
 }
 
-// The rows run down the first column and then the second, so the numbers stay in the game's order.
+// As many columns as fit, filled across: 1 and 2 stand side by side, then 3 and 4.
 function MissionList({ missions }: { missions: EventMission[] }) {
   const language = useSiteLanguage();
   return (
-    <ol className="gap-x-6 rounded-lg bg-v2-surface p-3 @min-[64rem]/page-available:columns-2">
+    <ol className="grid grid-cols-[repeat(auto-fill,minmax(min(20rem,100%),1fr))] gap-x-6 rounded-lg bg-v2-surface p-3">
       {missions.map((mission) => (
-        <li key={mission.uid} className="flex break-inside-avoid items-center gap-2.5 py-1">
+        <li key={mission.uid} className="flex min-w-0 items-center gap-2.5 py-1">
           <span className="w-6 shrink-0 text-right text-xs tabular-nums text-v2-fg-tertiary">{mission.number}</span>
           <RewardThumb reward={mission.reward} />
           {/* A mission the game data has no sentence for keeps its number and reward, and the sentence stays blank. */}
