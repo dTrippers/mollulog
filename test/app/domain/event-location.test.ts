@@ -119,7 +119,11 @@ describe("event location oparts", () => {
     const oparts = eventLocationOpartsRewards(m, 28);
     expect(oparts).toHaveLength(2);
     expect(uidsOf(oparts[0]).every((uid) => PHAESTOS.includes(uid))).toBe(true);
-    expect(uidsOf(oparts[1]).every((uid) => ROMA.includes(uid))).toBe(true);
+    // The first run has no place with the second kind, so its sure piece of the first kind stays in the sum.
+    expect(oparts[1].filter(({ resourceUid }) => !ROMA.includes(resourceUid))).toMatchObject([
+      { resourceUid: PHAESTOS[0], quantity: 1 },
+    ]);
+    expect(uidsOf(oparts[1]).filter((uid) => ROMA.includes(uid)).length).toBeGreaterThan(0);
   });
 
   it("offers only the kind the first run can pay: one place is open at rank 1", () => {

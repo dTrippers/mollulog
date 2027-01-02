@@ -572,7 +572,7 @@ function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; confi
               {opartsKinds.length > 0 ? (
                 <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
                   {opartsKinds.map((oparts, index) => (
-                    <div key={oparts[0].resourceUid} className="flex items-center gap-2">
+                    <div key={oparts.map(({ resourceUid }) => resourceUid).join("|")} className="flex items-center gap-2">
                       {index > 0 ? <span className="text-xs text-v2-fg-tertiary">{t.or}</span> : null}
                       <div className="flex gap-1">
                         {oparts.map((reward) => (

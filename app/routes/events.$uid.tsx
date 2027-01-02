@@ -73,9 +73,10 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
     minigameUnavailable = true;
   }
 
+  const { sitePath, language } = parseSiteAddress(url.pathname);
   const [shopAvailability, missionAvailability] = await Promise.all([
     getEventShopAvailability(env, eventMetadata),
-    getEventMissionAvailability(env, eventMetadata),
+    getEventMissionAvailability(env, eventMetadata, language),
   ]);
   // The simulator runs on the page's first recruitment period: its BAQL group, a group GL banners confirm from its
   // forecast periods, or a typed forecast part.
@@ -85,7 +86,6 @@ export const loader = async ({ context, params, request }: LoaderFunctionArgs) =
   } catch {
     simulatorAvailability = "unavailable";
   }
-  const { sitePath, language } = parseSiteAddress(url.pathname);
   const shopEventsRequested = hasEventSelector(sitePath, uid);
   const overviewRequested = sitePath === `/events/${uid}`;
   let shopAvailableEvents: Awaited<ReturnType<typeof getShopAvailableEvents>> = [];

@@ -143,10 +143,11 @@ function sumRewards(entries: readonly { item: RewardItem; times: number }[]): Re
 }
 
 // The expected rewards of one run at `rank`: quantity × probability, summed by resource. Without a kind of oparts they are
-// the rewards every place pays; with one, only the pieces of that kind.
+// the rewards every place pays; with one, the pieces of the place the run goes to: of another kind while no place of the
+// chosen kind is open.
 function runRewards(model: EventLocationModel, rank: number, oparts: EventLocationOparts | null): RewardItem[] {
   const opartsKeys = new Set(model.oparts.flatMap(({ resourceKeys }) => resourceKeys));
-  const counts = (key: string) => (oparts ? oparts.resourceKeys.includes(key) : !opartsKeys.has(key));
+  const counts = (key: string) => opartsKeys.has(key) === (oparts !== null);
   const rewards = tierAt(zoneFor(model, rank, oparts), rank)?.rewards ?? [];
   return sumRewards(
     rewards
@@ -165,17 +166,20 @@ export function eventLocationRewardGroups(model: EventLocationModel): RewardGrou
   }));
 }
 
-// The expected oparts when the runs go to the places of one kind: one list per kind, of which the Sensei gets one. They
-// are counted by rank, so a count of any size costs the same.
+// The expected oparts when the runs go to the places of one kind as soon as one is open: one list per kind, of which the
+// Sensei gets one. They are counted by rank, so a count of any size costs the same. While the runs leave no choice yet,
+// every kind gives the same pieces, and there is one list.
 export function eventLocationOpartsRewards(model: EventLocationModel, runs: number): RewardItem[][] {
-  return model.oparts
-    .map((kind) =>
-      sumRewards(
-        model.ranks.flatMap((step) => {
-          const times = Math.min(Math.max(0, runs - step.startRun), step.runs ?? Number.POSITIVE_INFINITY);
-          return times > 0 ? runRewards(model, step.rank, kind).map((item) => ({ item, times })) : [];
-        }),
-      ),
-    )
-    .filter((rewards) => rewards.length > 0);
+  const choices = new Map<string, RewardItem[]>();
+  for (const kind of model.oparts) {
+    const rewards = sumRewards(
+      model.ranks.flatMap((step) => {
+        const times = Math.min(Math.max(0, runs - step.startRun), step.runs ?? Number.POSITIVE_INFINITY);
+        return times > 0 ? runRewards(model, step.rank, kind).map((item) => ({ item, times })) : [];
+      }),
+    );
+    if (rewards.length === 0) continue;
+    choices.set(rewards.map((item) => `${eventLocationResourceKey(item)}=${item.quantity}`).join("|"), rewards);
+  }
+  return [...choices.values()];
 }

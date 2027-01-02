@@ -157,13 +157,14 @@ export async function getEventMissionContent(
 
 export type EventMissionAvailability = "available" | "no-data" | "unavailable";
 
-/** Whether the missions screen has anything to show for a page. */
+/** Whether the missions screen has anything to show for a page. Reads the content the screen itself shows in `language`. */
 export async function getEventMissionAvailability(
   env: Env,
   metadata: Pick<EventShopMetadata, "contentUid" | "shopContentUid" | "runType">,
+  language: SiteLanguage = "ko",
 ): Promise<EventMissionAvailability> {
   try {
-    const content = await getEventMissionContent(env, metadata);
+    const content = await getEventMissionContent(env, metadata, language);
     return content && (content.missions.length > 0 || content.pointRewards.length > 0) ? "available" : "no-data";
   } catch {
     return "unavailable";
