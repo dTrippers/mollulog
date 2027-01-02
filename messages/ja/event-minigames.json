@@ -360,12 +360,12 @@
     "customScore": "{score, number}点"
   },
   "eventLocation": {
-    "menuTitle": "アルバイト",
+    "menuTitle": "イベントスケジュール",
     "detailLink": "詳細設定",
     "noPlan": "計画は未設定です",
     "summary": "{done, plural, =0 {{target, number}回} other {{target, number}回・完了{done, number}回}}",
     "pointsRequired": "必要なイベントポイント",
-    "unavailable": "アルバイトの情報はまだ利用できません。",
-    "invalid": "アルバイトの設定を確認できませんでした。"
+    "unavailable": "イベントスケジュールの情報はまだ利用できません。",
+    "invalid": "イベントスケジュールの設定を確認できませんでした。"
   }
 }

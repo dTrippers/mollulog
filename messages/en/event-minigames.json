@@ -360,12 +360,12 @@
     "customScore": "{score, number} {score, plural, one {point} other {points}}"
   },
   "eventLocation": {
-    "menuTitle": "Part-Time Job",
+    "menuTitle": "Event Lessons",
     "detailLink": "Details",
     "noPlan": "No plan yet",
     "summary": "{done, plural, =0 {{target, plural, one {# run} other {# runs}}} other {{target, plural, one {# run} other {# runs}} · {done, number} done}}",
     "pointsRequired": "Event Points Needed",
-    "unavailable": "Part-Time Job details aren't available yet.",
-    "invalid": "Couldn't check the Part-Time Job settings."
+    "unavailable": "Event Lesson details aren't available yet.",
+    "invalid": "Couldn't check the Event Lesson settings."
   }
 }

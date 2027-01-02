@@ -172,7 +172,7 @@ export const minigameTypeLabels: Record<keyof typeof koreanMinigameTypeLabels, s
   road_puzzle: "鉄道パズル",
   janken: "武術大会",
   card_game: "カードゲーム",
-  event_location: "アルバイト",
+  event_location: "イベントスケジュール",
 };
 
 export const campaignCategoryLocale: Record<string, string> = {

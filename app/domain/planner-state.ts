@@ -79,7 +79,7 @@ export type JankenPlannerProgress = Record<string, JankenPlannerEntry>;
 // The card game plans, keyed by the shop state uid like the shop plan they belong to but stored apart from it.
 export type CardGamePlannerProgress = Record<string, CardGamePlan>;
 
-// The event location (아르바이트) plans, keyed by the shop state uid like the card game plans.
+// The event location (이벤트 스케줄) plans, keyed by the shop state uid like the card game plans.
 export type EventLocationPlannerProgress = Record<string, EventLocationPlan>;
 
 export type PlannerStateDocumentV1 = {

@@ -166,7 +166,7 @@ export const minigameTypeLabels: Record<keyof typeof koreanMinigameTypeLabels, s
   road_puzzle: "Railroad Puzzle",
   janken: "Crab Tournament",
   card_game: "Card Game",
-  event_location: "Part-Time Job",
+  event_location: "Event Lessons",
 };
 
 export const campaignCategoryLocale: Record<string, string> = {

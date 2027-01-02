@@ -921,12 +921,13 @@ export const cardGameLocale = {
 
 const formatCount = (value: number) => value.toLocaleString("ko-KR");
 
-// The event location minigame (`event_location`): the game calls it 아르바이트. The numbers in the sentences come from
-// the data the screen is given, never from the copy.
+// The event location minigame (`event_location`), an event-only schedule. The game names its button differently in each
+// event (온천 경영, 스타디움, 아르바이트), so the site calls it 이벤트 스케줄. The numbers in the sentences come from the data
+// the screen is given, never from the copy.
 export const eventLocationLocale = {
-  pageTitle: "아르바이트",
-  unavailable: "아르바이트 정보를 아직 사용할 수 없어요.",
-  invalid: "아르바이트 설정을 확인하지 못했어요.",
+  pageTitle: "이벤트 스케줄",
+  unavailable: "이벤트 스케줄 정보를 아직 사용할 수 없어요.",
+  invalid: "이벤트 스케줄 설정을 확인하지 못했어요.",
   guide: {
     title: "게임 방법",
     selectPlace: "장소 선택",
@@ -1004,7 +1005,7 @@ export const minigameTypeLabels: Record<MinigameConfig["minigameType"], string |
   road_puzzle: "철도 연결",
   janken: "무술대회",
   card_game: "카드 게임",
-  event_location: "아르바이트",
+  event_location: "이벤트 스케줄",
 };
 
 export function minigameTypeLabel(minigameType: string): string | null {
