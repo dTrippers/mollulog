@@ -206,7 +206,7 @@ export const messages = defineMessages({
     settingsHelp: "AP計算に必要な条件を設定してください",
     edit: "編集",
     dataLoadFailed: "予定やイベントショップの情報を読み込めませんでした。",
-    guestConflict: "複数のタブの未ログイン時の計画を安全に保存できませんでした。",
+    guestConflict: "複数タブで開いている未ログイン時の計画を安全に保存できませんでした。",
     guestLoadFailed: "未ログイン時のプランナーの保存データを読み込めませんでした。",
     browserStorageUnavailable: "このブラウザの保存領域を使用できません。",
     guestMemory: "未ログイン時のAPプランナーをブラウザに保存できませんでした。",

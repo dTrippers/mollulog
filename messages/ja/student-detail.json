@@ -1,7 +1,7 @@
 {
   "validation": {
     "integer": "{label}は整数で入力してください。",
-    "tierRange": "★は★{initialTier}から固有武器★{maxWeaponTier}までの範囲で選んでください。",
+    "tierRange": "レアリティは★{initialTier}から固有武器★{maxWeaponTier}までの範囲で選んでください。",
     "weaponBeforeEquip": "固有武器Lvは、固有武器を装備してから入力できます。",
     "weaponMax": "固有武器★{weaponTier}では、固有武器Lvは{max}まで入力できます。",
     "abilityBeforeEquip": "能力解放は固有武器を装備してから入力できます。",
@@ -101,7 +101,7 @@
     "threeOrLower": "★3以下",
     "needsHigh": "十分な育成が必要です",
     "needsSome": "ある程度の育成が必要です",
-    "needsLittle": "育成が浅くても十分です"
+    "needsLittle": "低育成でも十分です"
   },
   "studentRaidSummaryCard": {
     "title": "自前vs助っ人",

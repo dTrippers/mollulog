@@ -197,7 +197,7 @@ export const messages = defineMessages({
     tutorialClose: "募集結果の投稿を隠す機能の案内を閉じる",
     hideResults: "募集結果を隠す",
     hideResultsDescription: "募集結果に関する意見を非表示にします。",
-    saving: "保存中...",
+    saving: "保存中…",
     saved: "設定を保存しました。",
     saveFailed: "設定を保存できませんでした。",
   },

@@ -393,9 +393,9 @@ describe("desktop navigation shell rendering", () => {
   it("uses the rectangular brand mark in the rail while leaving the expanded logo intact", () => {
     const html = renderNavigation("/students", true);
 
-    expect(html).toContain('src="/mollulog-rectangle-light.png"');
+    expect(html).toContain('src="/assets/mollulog-rectangle-light.png"');
     expect(html).toContain('class="h-7 w-14 object-contain"');
-    expect(html).toContain('src="/mollulog-full-light.png"');
+    expect(html).toContain('src="/assets/mollulog-full-light.png"');
   });
 
   it("renders auto-mode toggle controls with first-paint states for each CSS-selected variant", () => {

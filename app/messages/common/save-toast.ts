@@ -17,7 +17,7 @@ export const messages = defineMessages({
     saved: "Saved",
   },
   ja: {
-    saving: "保存中...",
+    saving: "保存中…",
     failed: "保存できませんでした",
     retry: "もう一度試す",
     close: "閉じる",

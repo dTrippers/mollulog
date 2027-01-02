@@ -856,7 +856,7 @@ function buildStockpileSteps(
     steps.push({
       at: access.toISOString(),
       label: t.afterAccess({
-        actions: actions.join(" · "),
+        actions: actions.join(language === "ja" ? "・" : " · "),
         until: formatApShortDate(getNextDailyReset(accessAt), language),
       }),
       ap: currentAp,

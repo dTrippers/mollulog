@@ -75,7 +75,7 @@ export const messages = defineMessages({
     studentsByTier: "レアリティ別の生徒数",
     notRecruited: "未所持",
     star: ({ tier }: { tier: string | number }) => `★${tier}`,
-    exclusiveWeapon: ({ level }: { level: string | number }) => `固有武器${level}`,
+    exclusiveWeapon: ({ level }: { level: string | number }) => `固有武器★${level}`,
     records: "募集履歴",
     recordsFailed: "募集履歴を読み込めませんでした。",
     retry: "もう一度試す",

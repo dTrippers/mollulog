@@ -35,7 +35,7 @@ export const messages = defineMessages({
     metaTitle: "ブルーアーカイブのイベント・ピックアップ開催予定",
     metaDescription: "ブルーアーカイブ（グローバル版）のイベント、総力戦、ピックアップの開催予定まとめ",
     title: "開催予定",
-    headerDescription: "グローバル版の日程は日本版をもとにした推定のため、変更される場合があります",
+    headerDescription: "グローバル版の日程は日本版をもとにした予想のため、変更される場合があります",
     filterTitle: "コンテンツの絞り込み",
     filter: "絞り込み",
     reset: "リセット",

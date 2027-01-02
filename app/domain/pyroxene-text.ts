@@ -175,7 +175,7 @@ export const PYROXENE_PICKUP_CHANCE_TEXT: Record<
   },
   },
   ja: {
-    average: { label: "平均（天井未考慮）", description: "ピックアップ確率での平均募集回数で計算します。" },
+    average: { label: "平均（天井なし）", description: "ピックアップ確率での平均募集回数で計算します。" },
     average_pity: {
       label: "平均",
       description: "天井でピックアップ生徒が確定することを含めた平均募集回数で計算します。",

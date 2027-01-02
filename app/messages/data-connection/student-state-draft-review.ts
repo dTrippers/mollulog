@@ -244,6 +244,6 @@ export const messages = defineMessages({
     cardChanges: ({ value }: { value: number }) => `${formatNumber(value)}件の変化`,
     currentValue: "現在の値：",
     summary: ({ students, values }: { students: number; values: number }) => `生徒${formatNumber(students)}人・変更される値${formatNumber(values)}件`,
-    discardNote: ({ unselected }: { unselected: number }) => `${unselected === 0 ? `選択していない生徒の値は反映されず、削除されます。` : `選択していない生徒${formatNumber(unselected)}人の値は反映されず、削除されます。`}`,
+    discardNote: ({ unselected }: { unselected: number }) => `${unselected === 0 ? `選択していない生徒の取り込みデータは反映されず、破棄されます。` : `選択していない生徒${formatNumber(unselected)}人分の取り込みデータは反映されず、破棄されます。`}`,
   },
 });

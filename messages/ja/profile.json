@@ -42,7 +42,7 @@
     "studentsByTier": "レアリティ別の生徒数",
     "notRecruited": "未所持",
     "star": "★{tier}",
-    "exclusiveWeapon": "固有武器{level}",
+    "exclusiveWeapon": "固有武器★{level}",
     "records": "募集履歴",
     "recordsFailed": "募集履歴を読み込めませんでした。",
     "retry": "もう一度試す",

@@ -97,7 +97,7 @@ export const messages = defineMessages({
   },
   ja: {
     server: "サーバー",
-    raid: "レイド",
+    raid: "種類",
     unrecordedOnly: "未記録のシーズンのみ",
     undo: "元に戻す",
     restored: ({ count }: { count: number }) => `保存していなかった記録を${count}件復元しました。`,

@@ -160,7 +160,7 @@ export const messages = defineMessages({
     retry: "もう一度試す",
     loadFailed: "開催予定を読み込めませんでした",
     filterEvents: "イベント",
-    filterRaids: "レイド",
+    filterRaids: "総力戦など",
     onlyRecruitments: "生徒募集のあるコンテンツのみ",
     hideResults: "募集結果を隠す",
     recommendation: "募集アドバイス (β)",

@@ -143,7 +143,7 @@
     "takenUsername": "このユーザー名はすでに使用されています。",
     "longBio": "100文字以内で入力してください。",
     "invalidFriendCode": "フレンドコードは英字8文字です。",
-    "failed": "先生の登録に失敗しました。",
+    "failed": "先生登録に失敗しました。",
     "linkedAccount": "このログインアカウントは、すでに別のアカウントに連携されています。",
     "unavailableDiscord": "Discordアカウントがすでに連携されているか、使用できないDiscordアカウントです。"
   },

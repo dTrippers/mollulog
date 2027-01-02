@@ -9,6 +9,6 @@ export const messages = defineMessages({
     close: "Close",
   },
   ja: {
-    close: "ボトムシートを閉じる",
+    close: "閉じる",
   },
 });

@@ -36,14 +36,14 @@
     "calculationMethod": "計算方法",
     "calculationMethodAction": "計算方法",
     "favoriteStudents": "お気に入り生徒",
-    "todayItems": "今日 · 予定{total}件",
+    "todayItems": "今日・予定{total}件",
     "noItems": "予定なし",
     "items": "予定{total}件",
     "calculationDescription": "カレンダーの青輝石の予想数は次のように計算します",
     "back": "戻る",
     "detailLabel": "{date}の予定の詳細",
     "addPlan": "＋計画を追加",
-    "fromTo": "{from}〜{to} · 時刻は確認できません",
+    "fromTo": "{from}〜{to}・時刻は確認できません",
     "recruitableStudents": "募集対象の生徒：{names}",
     "unknownPeriod": "期間を確認できません",
     "continuesBefore": "前の週から継続",
@@ -73,7 +73,7 @@
   },
   "plannerDateScheduleRow": {
     "selected": "選択した予定",
-    "raidInfo": "レイド情報"
+    "raidInfo": "シーズン情報"
   },
   "plannerMonthHeader": {
     "previousMonth": "前の月",
@@ -104,7 +104,7 @@
     "addCustom": "アイテムを手動入力",
     "startPackage": "パッケージ開始",
     "packageProduct": "パッケージ商品",
-    "renewalHint": "繰り返し更新は詳細プランナーで設定できます。",
+    "renewalHint": "繰り返し更新は青輝石プランナーで設定できます。",
     "startDate": "開始日",
     "date": "日付",
     "quantity": "青輝石の数",
@@ -150,7 +150,7 @@
     "checkQuantity": "購入数を確認してください。",
     "checkResources": "アイテム数を確認してください。",
     "checkNameAndResources": "名前と入力するアイテム数を確認してください。",
-    "notEditable": "繰り返し計画やすでに変更された項目は、この画面では編集できません。詳細プランナーで確認してください。",
+    "notEditable": "繰り返し計画やすでに変更された項目は、この画面では編集できません。青輝石プランナーで確認してください。",
     "planSaveFailed": "青輝石計画を保存できませんでした。入力内容は残っているので、もう一度お試しください。",
     "guestCorrupt": "未ログイン時の計画を読み取れないため、募集計画を保存できませんでした。",
     "guestMemory": "ブラウザ保存を使用できないため、募集計画を保存できませんでした。",
@@ -178,10 +178,10 @@
     "localShopsConflict": "複数のタブで編集したイベントショップ計画を安全に保存できませんでした。比較画面で計画を確認してください。",
     "checkingGuestPlan": "未ログイン時の青輝石計画を確認しています。",
     "comparingShops": "未ログイン時のショップ計画をアカウントの計画と比較しています。",
-    "guestPyroxenePanel": "未ログイン時の青輝石計画を確認 · {total}件",
+    "guestPyroxenePanel": "未ログイン時の青輝石計画を確認・{total}件",
     "guestPyroxeneDescription": "アカウントに反映されていない、または内容が異なる青輝石計画を確認できます。",
     "compareAndImport": "未ログイン時の計画を比較・取り込み",
-    "shopDifference": "未ログイン時のショップ計画との違い · {total}件",
+    "shopDifference": "未ログイン時のショップ計画の差分・{total}件",
     "shopCompare": "ショップを比較",
     "shopDifferenceDescription": "未ログイン時に入力した計画がアカウントにないか、内容が異なります。"
   }

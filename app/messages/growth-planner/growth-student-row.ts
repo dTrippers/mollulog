@@ -53,7 +53,7 @@ export const messages = defineMessages({
     relationshipRank: "絆ランク",
     reload: "再読み込み",
     retry: "もう一度試す",
-    notRecruited: "まだ募集していない生徒です",
+    notRecruited: "まだ所持していない生徒です",
     enroll: "所持生徒に登録",
     setAllMax: "すべて最大",
     setAllMaxName: ({ name, side }: { name: string | number; side: string | number }) => `${name}の${side}をすべて最大`,

@@ -38,7 +38,7 @@ export const messages = defineMessages({
     signInRequired: "ログインが必要です",
     unsupportedMethod: "対応していないリクエスト方式です",
     invalidRequest: "リクエストの形式が正しくありません",
-    itemsRequired: "保存する素材が必要です",
+    itemsRequired: "保存する素材がありません",
     invalidItems: "保存する素材を確認してください",
     nothingChanged: "変更された所持素材はありません",
     saveFailed: "所持素材を保存できませんでした。しばらくしてから、もう一度お試しください。",

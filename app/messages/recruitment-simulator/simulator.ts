@@ -218,7 +218,7 @@ export const messages = defineMessages({
     resetBody: ({ pulls }: { pulls: string | number }) => `これまでの募集結果${pulls}回分が消え、チャージは開始時の値に戻ります。`,
     cancel: "キャンセル",
     reset: "リセット",
-    targetRank: ({ rank }: { rank: string | number }) => `目標${rank}位`,
+    targetRank: ({ rank }: { rank: string | number }) => `第${rank}目標`,
     obtainedOn: ({ pull }: { pull: string | number }) => `${pull}回目で獲得`,
     select: "選択",
     obtainedBefore: "✓ ",

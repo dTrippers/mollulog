@@ -23,7 +23,7 @@ export const messages = defineMessages({
     historyDescription: "Data changed through the API",
   },
   ja: {
-    intro: "紹介",
+    intro: "概要",
     docs: "APIドキュメント",
     keys: "APIキー",
     applications: "アプリケーション",

@@ -267,8 +267,8 @@ export const messages = defineMessages({
       unusable: "遮蔽不可",
     },
     baseCostume: {
-      label: "基本",
-      accessibleLabel: "基本衣装",
+      label: "通常",
+      accessibleLabel: "通常衣装",
     },
     upcoming: "予定",
     upcomingRelease: ({ date }: { date: string | number }) => `${date}実装予定`,

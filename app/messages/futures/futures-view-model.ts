@@ -50,7 +50,7 @@ export const messages = defineMessages({
     from: ({ start }: { start: string | number }) => `From ${start}`,
   },
   ja: {
-    completedState: "、募集済み",
+    completedState: "、所持済み",
     favoritedState: "、お気に入り登録済み",
     favorite: ({ state }: { state: string | number }) => `お気に入り生徒${state}`,
     favoriteWithCount: ({ countText, state }: { count: number; countText: string | number; state: string | number }) => `お気に入り登録${countText}人${state}`,

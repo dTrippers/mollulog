@@ -21,7 +21,7 @@ export const messages = defineMessages({
   ja: {
     events: "イベント",
     recruitment: "生徒募集",
-    raids: "レイド",
+    raids: "総力戦など",
     content: "その他のコンテンツ",
     birthdays: "もうすぐ誕生日",
     news: "MolluLogのお知らせ",

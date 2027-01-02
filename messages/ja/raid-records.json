@@ -60,8 +60,8 @@
   "raidRecordForm": {
     "resultHeading": "シーズンと結果",
     "server": "サーバー",
-    "raid": "レイド",
-    "raidType": "レイドの種類",
+    "raid": "種類",
+    "raidType": "コンテンツの種類",
     "season": "シーズン",
     "noSeason": "このサーバーで開始したシーズンはまだありません。",
     "score": "スコア",
@@ -95,7 +95,7 @@
     "teamCount": "部隊数",
     "teamTitle": "部隊{number}",
     "addTeam": "部隊を追加",
-    "teamLimit": "部隊は{limit}部隊まで追加できます。"
+    "teamLimit": "最大{limit}部隊まで追加できます。"
   },
   "formErrors": {
     "invalidRequest": "リクエストを確認できませんでした。",
@@ -115,7 +115,7 @@
   },
   "raidRecordTable": {
     "server": "サーバー",
-    "raid": "レイド",
+    "raid": "種類",
     "unrecordedOnly": "未記録のシーズンのみ",
     "undo": "元に戻す",
     "restored": "保存していなかった記録を{count}件復元しました。",
@@ -203,7 +203,7 @@
     "saveFailed": "保存できませんでした。もう一度お試しください。",
     "all": "すべて",
     "server": "サーバー",
-    "raid": "レイド",
+    "raid": "種類",
     "tableEntry": "表で入力",
     "addRecord": "記録を追加",
     "noRecordsFor": "{server}の{raidType}の記録がありません",

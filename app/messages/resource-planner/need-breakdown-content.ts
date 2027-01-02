@@ -18,8 +18,8 @@ export const messages = defineMessages({
     gapNote: "Some amounts for the marked students couldn't be calculated, so they may be lower than the actual amounts.",
   },
   ja: {
-    expSummary: ({ students, total }: { students: number; total: string | number }) => `必要経験値${total} · 生徒${students}人`,
-    itemSummary: ({ students, total }: { students: number; total: string | number }) => `必要${total}個 · 生徒${students}人`,
+    expSummary: ({ students, total }: { students: number; total: string | number }) => `必要経験値${total}・生徒${students}人`,
+    itemSummary: ({ students, total }: { students: number; total: string | number }) => `必要${total}個・生徒${students}人`,
     count: ({ count }: { count: string | number }) => `${count}個`,
     gap: "（必要数の一部を計算できていません）",
     gapNote: "表示中の生徒は必要数の一部を計算できていないため、実際より少ない可能性があります。",

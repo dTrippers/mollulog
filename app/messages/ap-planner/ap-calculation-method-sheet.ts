@@ -32,7 +32,7 @@ export const messages = defineMessages({
     title: "計算方法",
     baseTitle: "基本の計算に含むAP",
     baseRegen: "6分ごとにAP1（先生レベルに応じた最大APまで）",
-    baseCafe: "カフェ1号店で生産されるAP（カフェの快適度に応じた最大保管量まで）",
+    baseCafe: "カフェ1号店で生産されるAP（カフェのランクに応じた最大保管量まで）",
     baseDaily: "デイリーミッション（AP150）",
     optionalTitle: "プレイ条件に応じて含むAP",
     optionalPyroxene: "青輝石によるAP回復",
