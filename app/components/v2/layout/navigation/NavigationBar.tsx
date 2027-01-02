@@ -43,6 +43,7 @@ import { messages as navigationDotMessages } from "~/messages/layout/navigation-
 import { messages } from "~/messages/layout/navigation-bar";
 import type { SearchResponse, SearchResult } from "~/routes/api.search";
 import { v2FocusRing } from "../styles";
+import { fullLogoDark, fullLogoLight } from "./logo-images";
 import { MobilePageShareButton } from "./MobilePageShareButton";
 import {
   mobileNavigationSettingsPath,
@@ -663,7 +664,7 @@ export default function NavigationBar({
             aria-label={t.goHome}
           >
             <img
-              src={darkMode ? "/mollulog-full-dark.png" : "/mollulog-full-light.png"}
+              src={darkMode ? fullLogoDark : fullLogoLight}
               alt={t.logo}
               className="h-9 object-cover"
             />
@@ -1148,8 +1149,8 @@ function MobileBrandHeader({
           className={cn("-ml-1 flex w-fit items-center rounded-md px-1 py-1", v2FocusRing)}
           aria-label={t.goHome}
         >
-          <img src="/mollulog-full-light.png" alt={t.logo} className="mr-1 h-7 dark:hidden" />
-          <img src="/mollulog-full-dark.png" alt="" aria-hidden="true" className="mr-1 hidden h-7 dark:block" />
+          <img src={fullLogoLight} alt={t.logo} className="mr-1 h-7 dark:hidden" />
+          <img src={fullLogoDark} alt="" aria-hidden="true" className="mr-1 hidden h-7 dark:block" />
         </Link>
 
         <div className="-mr-1 flex items-center gap-1">

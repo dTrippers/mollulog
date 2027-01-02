@@ -3,6 +3,7 @@ const config = {
   preset: "ts-jest",
   transform: {
     "^.+\\.[cm]?[jt]sx?$": "<rootDir>/test/transformers/import-meta-env.cjs",
+    "^.+\\.png$": "<rootDir>/test/transformers/asset-file.cjs",
   },
   transformIgnorePatterns: [
     "node_modules/.pnpm/(?!(?:htmlparser2|domhandler|domutils|domelementtype|dom-serializer|entities|@dtrippers\\+mollulog-sdk|openid-client|oauth4webapi|jose)@)",
