@@ -38,6 +38,7 @@ export function cacheQuery(params: Record<string, string | number | boolean | nu
  * below. Keep this short because cache reads/writes have route-level fallbacks.
  */
 const KV_TIMEOUT_MS = RUNTIME_TIMEOUTS.kv.operation;
+const KV_TIMEOUTS_BEFORE_COOLDOWN = RUNTIME_TIMEOUTS.kv.timeoutsBeforeCooldown;
 const KV_COOLDOWN_AFTER_TIMEOUT_MS = RUNTIME_TIMEOUTS.kv.cooldownAfterTimeout;
 // Cron can request hundreds of source keys at once. Keep enough parallelism for
 // throughput without fanning every KV operation out in the same event-loop turn.
@@ -50,6 +51,22 @@ type KvCircuitState = {
 };
 
 const kvCircuitStates = new WeakMap<object, KvCircuitState>();
+
+/**
+ * Consecutive KV timeouts of this isolate, which decide when the circuit opens.
+ *
+ * Operations are ordered by a sequence number, not by time: the Workers clock stands still between I/O events, so two
+ * operations can start at the same `Date.now()`.
+ */
+type KvTimeoutStreak = {
+  /** Sequence number of the operation that started last. */
+  lastStarted: number;
+  /** `lastStarted` when a timeout was last counted. Operations up to this one were already waiting at that moment. */
+  startedAtLastCount: number;
+  count: number;
+};
+
+const kvTimeoutStreaks = new WeakMap<object, KvTimeoutStreak>();
 
 /**
  * Deadline for regenerating a cached value.
@@ -203,6 +220,14 @@ function toParsedCacheValue<T>(raw: string): ParsedCacheValue<T> | null {
   };
 }
 
+/**
+ * The category and name of a key built by `cacheKey`, such as `route::student-page`. The rest of the key can hold a user
+ * id or a name, so it must not reach the logs. A key of another shape has no part that is known to be safe.
+ */
+function cacheNameOf(dataKey: string): string | undefined {
+  return /^((?:source|route|cache)::[^:]+)::v\d+::/.exec(dataKey)?.[1];
+}
+
 /** Builds that share a KV namespace but may differ in cached shapes (staging branch builds) each get a key prefix. */
 function kvKey(env: Env, dataKey: string): string {
   return env.CACHE_KEY_PREFIX ? `${env.CACHE_KEY_PREFIX}::${dataKey}` : dataKey;
@@ -213,15 +238,18 @@ async function readKvCacheValue<T>(env: Env, dataKey: string): Promise<ParsedCac
     return null;
   }
 
+  let operation = 0;
   try {
+    operation = startKvOperation(env);
     const raw = await watchIo("kv.get", withTimeout(env.KV_CACHE.get(kvKey(env, dataKey)), KV_TIMEOUT_MS, "kv.get"), {
       dataKey,
     });
+    recordKvSuccess(env);
     return raw ? toParsedCacheValue<T>(raw) : null;
   } catch (error) {
-    warnIoFailure("kv.get", dataKey, error, KV_TIMEOUT_MS);
+    warnIoFailure("kv.get", dataKey, error, KV_TIMEOUT_MS, { cacheName: cacheNameOf(dataKey) });
     if (isTimeoutError(error)) {
-      tripKvCircuit(env, "kv.get");
+      recordKvTimeout(env, operation, "kv.get");
     }
     return null;
   }
@@ -258,16 +286,19 @@ async function writeKvCacheValue<T>(
     return;
   }
 
+  let operation = 0;
   try {
+    operation = startKvOperation(env);
     await watchIo(
       "kv.put",
       withTimeout(env.KV_CACHE.put(kvKey(env, dataKey), serializeCacheValue(envelope), { expirationTtl }), KV_TIMEOUT_MS, "kv.put"),
       { dataKey },
     );
+    recordKvSuccess(env);
   } catch (error) {
-    warnIoFailure("kv.put", dataKey, error, KV_TIMEOUT_MS);
+    warnIoFailure("kv.put", dataKey, error, KV_TIMEOUT_MS, { cacheName: cacheNameOf(dataKey) });
     if (isTimeoutError(error)) {
-      tripKvCircuit(env, "kv.put");
+      recordKvTimeout(env, operation, "kv.put");
     }
     if (rejectOnFailure) {
       throw new Error(`KV write failed: ${dataKey}`, { cause: error });
@@ -275,10 +306,16 @@ async function writeKvCacheValue<T>(
   }
 }
 
-function warnIoFailure(label: string, dataKey: string, error: unknown, timeoutMs: number) {
+function warnIoFailure(
+  label: string,
+  dataKey: string,
+  error: unknown,
+  timeoutMs: number,
+  timeoutDetails: Record<string, unknown> = {},
+) {
   const details: Record<string, unknown> = { label, dataKey };
   if (isTimeoutError(error)) {
-    details.timeoutMs = timeoutMs;
+    Object.assign(details, timeoutDetails, { timeoutMs });
     console.error("[io-watchdog] timeout", getIoWatchdogContext(details));
     return;
   }
@@ -290,6 +327,54 @@ function warnIoFailure(label: string, dataKey: string, error: unknown, timeoutMs
     details.error = serializeErrorForLogging(error);
   }
   console.error("[io-watchdog] failed", getIoWatchdogContext(details));
+}
+
+function getKvTimeoutStreak(env: Env): KvTimeoutStreak {
+  let streak = kvTimeoutStreaks.get(env.KV_CACHE);
+  if (!streak) {
+    streak = { lastStarted: 0, startedAtLastCount: 0, count: 0 };
+    kvTimeoutStreaks.set(env.KV_CACHE, streak);
+  }
+  return streak;
+}
+
+/** Call right before a KV operation starts; `recordKvTimeout` takes the returned sequence number. */
+function startKvOperation(env: Env): number {
+  const streak = getKvTimeoutStreak(env);
+  streak.lastStarted += 1;
+  return streak.lastStarted;
+}
+
+/** Call when KV answered within the time limit, also when it has no value for the key. */
+function recordKvSuccess(env: Env) {
+  getKvTimeoutStreak(env).count = 0;
+}
+
+/**
+ * Opens the circuit after KV_TIMEOUTS_BEFORE_COOLDOWN timeouts in a row. One slow key says nothing about the others, and
+ * skipping KV sends every cached read of the isolate to BAQL and the database.
+ *
+ * Operations that were waiting together count once: a timeout is new only when its operation started after the last
+ * counted one. A success resets the count but not that position, so the rest of the same group stays uncounted.
+ */
+function recordKvTimeout(env: Env, operation: number, reason: string) {
+  // The circuit opened while this operation was waiting. KV is still not answering, so the cooldown starts over.
+  if (getKvCooldownRemainingMs(env) > 0) {
+    tripKvCircuit(env, reason);
+    return;
+  }
+
+  const streak = getKvTimeoutStreak(env);
+  if (operation <= streak.startedAtLastCount) {
+    return;
+  }
+
+  streak.startedAtLastCount = streak.lastStarted;
+  streak.count += 1;
+  if (streak.count >= KV_TIMEOUTS_BEFORE_COOLDOWN) {
+    streak.count = 0;
+    tripKvCircuit(env, reason);
+  }
 }
 
 /**

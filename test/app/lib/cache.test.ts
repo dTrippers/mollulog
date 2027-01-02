@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, it, jest } from "@jest/globals";
+import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
 
 jest.mock("~/lib/with-timeout", () =>
   jest
@@ -7,12 +7,16 @@ jest.mock("~/lib/with-timeout", () =>
 );
 
 import {
+  cacheKey,
+  cacheQuery,
   DEFAULT_KV_EXPIRATION_TTL,
   fetchCached,
   fetchLazySourceCached,
   fetchLazySourceCachedBatch,
   fetchRouteCached,
   fetchSourceCached,
+  isKvCacheWindowFresh,
+  markKvCacheWindow,
   SOURCE_CACHE_EXPIRATION_TTL,
   SOURCE_CACHE_MAX_STALE_TTL,
 } from "../../../app/lib/cache";
@@ -86,6 +90,27 @@ function createTracingContext() {
     spans,
     waitUntil,
   };
+}
+
+function never<T>() {
+  return new Promise<T>(() => {
+    // Never settles, like a KV operation that stopped responding.
+  });
+}
+
+function envelope(data: unknown, cachedAt = Date.now()) {
+  return JSON.stringify({ _ver: 2, data, cachedAt });
+}
+
+function silenceConsole() {
+  jest.spyOn(console, "warn").mockImplementation(() => undefined);
+  jest.spyOn(console, "error").mockImplementation(() => undefined);
+}
+
+function loggedContexts(level: "warn" | "error", message: string) {
+  return (console[level] as jest.Mock).mock.calls
+    .filter(([logged]) => logged === message)
+    .map(([, context]) => context as Record<string, unknown>);
 }
 
 afterEach(() => {
@@ -302,7 +327,9 @@ describe("fetchCached", () => {
 
     await expect(result).resolves.toEqual(freshData);
     expect(fn).toHaveBeenCalledTimes(1);
-    expect(kv.put).not.toHaveBeenCalled();
+    expect(kv.put).toHaveBeenCalledWith("youtube", envelope(freshData, now), {
+      expirationTtl: DEFAULT_KV_EXPIRATION_TTL,
+    });
     expect(console.error).toHaveBeenCalledWith(
       "[io-watchdog] timeout",
       expect.objectContaining({
@@ -310,13 +337,7 @@ describe("fetchCached", () => {
         timeoutMs: 2_000,
       }),
     );
-    expect(console.error).toHaveBeenCalledWith(
-      "[cache] kv.circuit_open",
-      expect.objectContaining({
-        label: "kv.circuit",
-        reason: "kv.get",
-      }),
-    );
+    expect(loggedContexts("error", "[cache] kv.circuit_open")).toHaveLength(0);
   });
 
   it("skips later KV operations during the timeout cooldown", async () => {
@@ -327,22 +348,23 @@ describe("fetchCached", () => {
     jest.spyOn(Date, "now").mockReturnValue(now);
 
     const { env, kv } = createEnv(null);
-    kv.get.mockImplementation(
-      () =>
-        new Promise<string | null>(() => {
-          // Never settles; this trips the KV cooldown.
-        }),
-    );
+    kv.get.mockImplementation(() => never<string | null>());
+    kv.put.mockImplementation(() => never<undefined>());
 
-    const firstData = ["fresh-video"];
-    const first = fetchCached(
-      env,
-      "youtube",
-      jest.fn(async () => firstData),
-      60 * 30,
-    );
-    await jest.advanceTimersByTimeAsync(2_000);
-    await expect(first).resolves.toEqual(firstData);
+    // The read and the write of the first key, then the read of the second one: three timeouts in a row.
+    for (const key of ["youtube", "raids"]) {
+      const data = [`fresh-${key}`];
+      const result = fetchCached(
+        env,
+        key,
+        jest.fn(async () => data),
+        60 * 30,
+      );
+      await jest.advanceTimersByTimeAsync(4_000);
+      await expect(result).resolves.toEqual(data);
+    }
+    expect(kv.get).toHaveBeenCalledTimes(2);
+    expect(kv.put).toHaveBeenCalledTimes(1);
 
     kv.get.mockClear();
     kv.put.mockClear();
@@ -1549,12 +1571,8 @@ describe("admin cache refresh scope", () => {
     jest.spyOn(console, "warn").mockImplementation(() => undefined);
     jest.spyOn(console, "error").mockImplementation(() => undefined);
     const { env, kv } = createEnv(null);
-    kv.put.mockImplementationOnce(
-      () =>
-        new Promise<undefined>(() => {
-          // Never settles; this trips the KV circuit.
-        }),
-    );
+    kv.get.mockImplementation(() => never<string | null>());
+    kv.put.mockImplementation(() => never<undefined>());
     const scope = createCacheRefreshScope();
     const fn = jest.fn(async () => ["fresh-event"]);
 
@@ -1562,13 +1580,17 @@ describe("admin cache refresh scope", () => {
       fetchRouteCached(env, undefined, "route::futures::v5::all", fn, true),
     );
     const firstRejection = expect(first).rejects.toThrow("KV write failed: route::futures::v5::all");
-    await jest.advanceTimersByTimeAsync(2_000);
+    await jest.advanceTimersByTimeAsync(4_000);
     await firstRejection;
 
+    // The read is the third timeout in a row and opens the circuit before the write.
     kv.put.mockClear();
-    await expect(
-      runInCacheRefreshScope(scope, () => fetchRouteCached(env, undefined, routeKey, fn, true)),
-    ).rejects.toThrow(`KV write skipped while the KV circuit is open: ${routeKey}`);
+    const second = runInCacheRefreshScope(scope, () => fetchRouteCached(env, undefined, routeKey, fn, true));
+    const secondRejection = expect(second).rejects.toThrow(
+      `KV write skipped while the KV circuit is open: ${routeKey}`,
+    );
+    await jest.advanceTimersByTimeAsync(2_000);
+    await secondRejection;
     expect(kv.put).not.toHaveBeenCalled();
   });
 
@@ -1587,5 +1609,191 @@ describe("admin cache refresh scope", () => {
         fetchLazySourceCachedBatch(env, [entry], loadMissing, 60, true),
       ),
     ).rejects.toThrow(`KV write failed: ${entry.dataKey}`);
+  });
+});
+
+describe("KV timeout circuit", () => {
+  const timeoutMs = 2_000;
+  const cooldownMs = 15_000;
+  const freshTtl = 60 * 30;
+
+  // `isKvCacheWindowFresh` is one KV read and `markKvCacheWindow` one KV write, so each call is exactly one operation.
+  const read = (env: CacheEnv, key = "marker") => isKvCacheWindowFresh(env, key, freshTtl);
+  const write = (env: CacheEnv, key = "marker") => markKvCacheWindow(env, key);
+
+  async function timeOut(operation: Promise<unknown>) {
+    await jest.advanceTimersByTimeAsync(timeoutMs);
+    await operation;
+  }
+
+  const circuitOpenCount = () => loggedContexts("error", "[cache] kv.circuit_open").length;
+
+  beforeEach(() => {
+    jest.useFakeTimers();
+    silenceConsole();
+  });
+
+  it("keeps using KV after a single read timeout", async () => {
+    const { env, kv } = createEnv(null);
+    kv.get.mockImplementationOnce(() => never<string | null>());
+    await timeOut(read(env));
+
+    kv.get.mockResolvedValueOnce(envelope(["stored-student"]));
+    const fn = jest.fn(async () => ["regenerated-student"]);
+
+    await expect(fetchCached(env, "students", fn, freshTtl)).resolves.toEqual(["stored-student"]);
+    expect(fn).not.toHaveBeenCalled();
+    expect(circuitOpenCount()).toBe(0);
+  });
+
+  it("counts reads that were waiting together as one timeout", async () => {
+    const { env, kv } = createEnv(null);
+    kv.get.mockImplementation(() => never<string | null>());
+
+    // The second half starts a second later, but still before the first timeout.
+    const first = Array.from({ length: 20 }, (_, index) => read(env, `first-${index}`));
+    await jest.advanceTimersByTimeAsync(1_000);
+    const second = Array.from({ length: 20 }, (_, index) => read(env, `second-${index}`));
+    await jest.advanceTimersByTimeAsync(timeoutMs);
+    await Promise.all([...first, ...second]);
+    expect(loggedContexts("error", "[io-watchdog] timeout")).toHaveLength(40);
+    expect(circuitOpenCount()).toBe(0);
+
+    // They were one timeout, so the circuit opens on the second one after them.
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(0);
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(1);
+  });
+
+  it("opens after three timeouts in a row and skips KV for the cooldown", async () => {
+    const { env, kv } = createEnv(null);
+    kv.get.mockImplementation(() => never<string | null>());
+    await timeOut(read(env));
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(0);
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(1);
+
+    kv.get.mockClear();
+    await read(env);
+    await jest.advanceTimersByTimeAsync(cooldownMs - 1);
+    await read(env);
+    await write(env);
+    expect(kv.get).not.toHaveBeenCalled();
+    expect(kv.put).not.toHaveBeenCalled();
+
+    // The count starts at zero again once the circuit has closed.
+    await jest.advanceTimersByTimeAsync(1);
+    await timeOut(read(env));
+    await timeOut(read(env));
+    expect(kv.get).toHaveBeenCalledTimes(2);
+    expect(loggedContexts("warn", "[cache] kv.circuit_closed")).toEqual([
+      expect.objectContaining({ reason: "kv.get", skippedOperations: 3 }),
+    ]);
+    expect(circuitOpenCount()).toBe(1);
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(2);
+  });
+
+  it.each([
+    ["a read with a value", async (env: CacheEnv) => expect(await read(env)).toBe(true), () => envelope(true)],
+    ["a read without a value", async (env: CacheEnv) => expect(await read(env)).toBe(false), () => null],
+    ["a write", (env: CacheEnv) => write(env), () => null],
+  ])("starts counting again after %s", async (_name, succeed, stored) => {
+    const { env, kv } = createEnv(null);
+    const hangOnce = () => kv.get.mockImplementationOnce(() => never<string | null>());
+
+    hangOnce();
+    await timeOut(read(env));
+    hangOnce();
+    await timeOut(read(env));
+    kv.get.mockResolvedValueOnce(stored());
+    await succeed(env);
+    kv.get.mockReset();
+
+    kv.get.mockImplementation(() => never<string | null>());
+    await timeOut(read(env));
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(0);
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(1);
+  });
+
+  it("does not count the rest of a counted group after a success", async () => {
+    const { env, kv } = createEnv(null);
+    kv.get.mockImplementation(() => never<string | null>());
+
+    const first = read(env);
+    await jest.advanceTimersByTimeAsync(1_000);
+    const second = read(env);
+    await jest.advanceTimersByTimeAsync(1_000);
+    await first;
+    await write(env);
+    await jest.advanceTimersByTimeAsync(1_000);
+    await second;
+
+    await timeOut(read(env));
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(0);
+  });
+
+  it("does not take an answer after the time limit for a success", async () => {
+    const { env, kv } = createEnv(null);
+    kv.get.mockImplementation(
+      () =>
+        new Promise<string | null>((resolve) => {
+          setTimeout(() => resolve(envelope(true)), timeoutMs + 500);
+        }),
+    );
+
+    for (let i = 0; i < 3; i += 1) {
+      expect(circuitOpenCount()).toBe(0);
+      const late = read(env);
+      // 500ms longer than the time limit, so the answer arrives before the next read starts.
+      await jest.advanceTimersByTimeAsync(timeoutMs + 500);
+      await expect(late).resolves.toBe(false);
+    }
+    expect(circuitOpenCount()).toBe(1);
+  });
+
+  it("counts write timeouts by the same rules", async () => {
+    const { env, kv } = createEnv(null);
+    kv.put.mockImplementation(() => never<undefined>());
+
+    await timeOut(Promise.all([write(env, "a"), write(env, "b"), write(env, "c")]));
+    await timeOut(write(env));
+    await read(env);
+    await timeOut(write(env));
+    await timeOut(write(env));
+    expect(circuitOpenCount()).toBe(0);
+
+    await timeOut(write(env));
+    expect(loggedContexts("error", "[cache] kv.circuit_open")).toEqual([
+      expect.objectContaining({ reason: "kv.put", cooldownMs }),
+    ]);
+  });
+
+  it("logs only the category and name of the key on a timeout", async () => {
+    const { env, kv } = createEnv(null);
+    env.CACHE_KEY_PREFIX = "preview:some-branch";
+    kv.get.mockImplementation(() => never<string | null>());
+    kv.put.mockImplementation(() => never<undefined>());
+
+    await timeOut(read(env, cacheKey("route", "student-page", 1, cacheQuery({ query: "detail", uid: "10000" }))));
+    await timeOut(write(env, cacheKey("route", "user-pickup-record-count", 1, "987654")));
+    // Not built by `cacheKey`, so no part of it is known to be safe.
+    await timeOut(read(env, "feed::sensei-name"));
+
+    const logs = loggedContexts("error", "[io-watchdog] timeout");
+    expect(logs).toEqual([
+      expect.objectContaining({ label: "kv.get", timeoutMs, cacheName: "route::student-page" }),
+      expect.objectContaining({ label: "kv.put", timeoutMs, cacheName: "route::user-pickup-record-count" }),
+      expect.objectContaining({ label: "kv.get", timeoutMs, cacheName: undefined }),
+    ]);
+    const output = JSON.stringify(logs);
+    for (const secret of ["10000", "detail", "987654", "sensei-name", "some-branch"]) {
+      expect(output).not.toContain(secret);
+    }
   });
 });

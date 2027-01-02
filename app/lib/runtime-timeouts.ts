@@ -10,6 +10,8 @@ export const RUNTIME_TIMEOUTS = {
   },
   kv: {
     operation: 2000,
+    // A count, not a duration: timeouts in a row, without a success between them, that start the cooldown.
+    timeoutsBeforeCooldown: 3,
     cooldownAfterTimeout: 15000,
   },
   cache: {
