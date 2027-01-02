@@ -45,6 +45,7 @@ import type {
   StudentVideoFieldName,
   StudentVideoFieldState,
 } from "~/domain/student-video-ocr";
+import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { cn } from "~/lib/utils";
 import { formatVisibleName } from "~/models/student-name";
 import type { ScannerOutletContext } from "../scanner";
@@ -328,6 +329,8 @@ export function getStudentUploadPartialFailureForJob(
 
 type StudentUploadBranchFailure = StudentUploadFailure & { error: unknown };
 
+export const STUDENT_FILE_CONCURRENCY = 4;
+
 export type StudentUploadSubmissionOptions = {
   hashFile?: typeof sha256FileInWorker;
   requestJson?: typeof requestScannerJson;
@@ -375,25 +378,17 @@ export async function submitStudentUploadSelection(
 
   const prepareFiles = async (kind: "image" | "video", files: File[]) => {
     try {
-      const preparedFiles: Array<{
-        file: File;
-        contentType: OcrUploadInput["contentType"] | OcrVideoUploadInput["contentType"];
-        sha256: string;
-      }> = [];
-      for (const file of files) {
+      return await mapWithConcurrencyLimit(files, STUDENT_FILE_CONCURRENCY, async (file) => {
         const contentType = kind === "image" ? getScannerImageContentType(file) : getScannerVideoContentType(file);
         if (!contentType) throw new ScannerInputError("지원하는 파일은 PNG, JPEG, WebP 이미지와 MP4, MOV 영상이에요.");
         const key = `${kind}:${scannerFileKey(file)}`;
         try {
           const sha256 = await hashFile(file, (processed) => reportHashProgress(key, file, processed));
+          return { file, contentType, sha256 };
+        } finally {
           reportHashProgress(key, file, file.size);
-          preparedFiles.push({ file, contentType, sha256 });
-        } catch (error) {
-          reportHashProgress(key, file, file.size);
-          throw error;
         }
-      }
-      return preparedFiles;
+      });
     } finally {
       markHashBranchComplete();
     }
@@ -444,20 +439,23 @@ export async function submitStudentUploadSelection(
   };
 
   const uploadFileWithProgress = async (progress: BranchProgress, url: string, file: File, contentType: string) => {
-    progress.failedFileBytes = file.size;
     let previousUploadedBytes = 0;
-    await uploadFile({
-      url,
-      file,
-      contentType,
-      onProgress: (uploaded) => {
-        const delta = Math.max(0, uploaded - previousUploadedBytes);
-        previousUploadedBytes = Math.max(previousUploadedBytes, uploaded);
-        uploadedBytes += delta;
-        options.onUploadProgress?.(Math.min(1, uploadedBytes / Math.max(1, totalBytes)));
-      },
-    });
-    progress.failedFileBytes = undefined;
+    try {
+      await uploadFile({
+        url,
+        file,
+        contentType,
+        onProgress: (uploaded) => {
+          const delta = Math.max(0, uploaded - previousUploadedBytes);
+          previousUploadedBytes = Math.max(previousUploadedBytes, uploaded);
+          uploadedBytes += delta;
+          options.onUploadProgress?.(Math.min(1, uploadedBytes / Math.max(1, totalBytes)));
+        },
+      });
+    } catch (error) {
+      progress.failedFileBytes ??= file.size;
+      throw error;
+    }
     progress.uploadedFileCount += 1;
   };
 
@@ -490,9 +488,9 @@ export async function submitStudentUploadSelection(
         progress.jobUid = created.jobUid;
         options.onImageQuota?.(created.quota);
         progress.stage = "file_upload";
-        for (const [index, { file, contentType }] of imageFiles.entries()) {
-          await uploadFileWithProgress(progress, created.images[index].uploadUrl, file, contentType);
-        }
+        await mapWithConcurrencyLimit(imageFiles, STUDENT_FILE_CONCURRENCY, ({ file, contentType }, index) =>
+          uploadFileWithProgress(progress, created.images[index].uploadUrl, file, contentType),
+        );
         progress.stage = "submit";
         return requestJson<StudentVideoJob>(`/api/ocr/jobs/${created.jobUid}/submit`, {
           method: "POST",

@@ -6,6 +6,7 @@ import {
   getStudentUploadPartialFailureForJob,
   getStudentUploadPartialFailureMessage,
   getStudentUploadQuotaError,
+  STUDENT_FILE_CONCURRENCY,
   type StudentUploadSubmissionOptions,
   selectLatestStudentJob,
   submitStudentUploadSelection,
@@ -126,6 +127,54 @@ describe("student scanner upload selection", () => {
     expect(
       getStudentUploadPartialFailureMessage([{ kind: "video", error: new Error("internal stack trace") }]),
     ).toContain("파일 제출을 완료하지 못했어요. 잠시 후 다시 시도해 주세요.");
+  });
+
+  it("hashes and uploads several images at once, each to its own URL", async () => {
+    const images = Array.from({ length: 10 }, (_, index) => file(`student-${index}.png`, "image/png", 10));
+    const uploads: Array<[string, string]> = [];
+    const active = { hash: 0, upload: 0 };
+    const peak = { hash: 0, upload: 0 };
+    const occupy = async (kind: "hash" | "upload", milliseconds: number) => {
+      active[kind] += 1;
+      peak[kind] = Math.max(peak[kind], active[kind]);
+      await new Promise((resolve) => setTimeout(resolve, milliseconds));
+      active[kind] -= 1;
+    };
+    let uploadsBeforeSubmit = 0;
+    const requestJson: NonNullable<StudentUploadSubmissionOptions["requestJson"]> = async <T>(
+      input: string,
+      init?: RequestInit,
+    ) => {
+      if (input === "/api/ocr/jobs") {
+        const body = JSON.parse(String(init?.body)) as { images: Array<{ filename: string; sha256: string }> };
+        // The hashes finish out of order; the request keeps the order of the files.
+        expect(body.images.map(({ sha256 }) => sha256)).toEqual(images.map(({ name }) => `sha-${name}`));
+        return {
+          jobUid: "image-job",
+          quota: imageQuota,
+          images: body.images.map(({ filename }) => ({ imageUid: filename, filename, uploadUrl: `url-${filename}` })),
+        } as T;
+      }
+      uploadsBeforeSubmit = uploads.length;
+      return { uid: "image-job", jobKind: "student_detail_images_v1" } as T;
+    };
+
+    const result = await submitStudentUploadSelection({ images, video: null }, false, {
+      hashFile: async (target) => {
+        await occupy("hash", target.name.endsWith("0.png") ? 15 : 1);
+        return `sha-${target.name}`;
+      },
+      requestJson,
+      uploadFile: async ({ url, file: target }) => {
+        await occupy("upload", 1);
+        uploads.push([url, target.name]);
+      },
+    });
+
+    expect(result.failures).toEqual([]);
+    expect(peak).toEqual({ hash: STUDENT_FILE_CONCURRENCY, upload: STUDENT_FILE_CONCURRENCY });
+    expect(uploadsBeforeSubmit).toBe(images.length);
+    expect(uploads.every(([url, name]) => url === `url-${name}`)).toBe(true);
   });
 
   it("attempts the image branch when video hashing fails and preserves the fulfilled job", async () => {
