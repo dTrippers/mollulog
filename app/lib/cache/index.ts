@@ -64,6 +64,8 @@ type KvTimeoutStreak = {
   /** `lastStarted` when a timeout was last counted. Operations up to this one were already waiting at that moment. */
   startedAtLastCount: number;
   count: number;
+  /** See `getLostKvWriteCount`. Never goes back to zero. */
+  lostWrites: number;
 };
 
 const kvTimeoutStreaks = new WeakMap<object, KvTimeoutStreak>();
@@ -291,6 +293,7 @@ async function writeKvCacheValue<T>(
   };
 
   if (shouldSkipKv(env)) {
+    recordLostKvWrite(env);
     if (rejectOnFailure) {
       throw new Error(`KV write skipped while the KV circuit is open: ${dataKey}`);
     }
@@ -310,6 +313,7 @@ async function writeKvCacheValue<T>(
     warnIoFailure("kv.put", dataKey, error, KV_TIMEOUT_MS, { cacheName: cacheNameOf(dataKey) });
     if (isTimeoutError(error)) {
       recordKvTimeout(env, operation, "kv.put");
+      recordLostKvWrite(env);
     }
     if (rejectOnFailure) {
       throw new Error(`KV write failed: ${dataKey}`, { cause: error });
@@ -343,10 +347,23 @@ function warnIoFailure(
 function getKvTimeoutStreak(env: Env): KvTimeoutStreak {
   let streak = kvTimeoutStreaks.get(env.KV_CACHE);
   if (!streak) {
-    streak = { lastStarted: 0, startedAtLastCount: 0, count: 0 };
+    streak = { lastStarted: 0, startedAtLastCount: 0, count: 0, lostWrites: 0 };
     kvTimeoutStreaks.set(env.KV_CACHE, streak);
   }
   return streak;
+}
+
+/**
+ * How many cache values this isolate did not save because KV did not answer: the write timed out, or was skipped after a
+ * read timeout or by the open circuit. These writes fail silently for their caller, so a job that fills caches compares
+ * the number before and after its work. An error of KV itself is not counted: a retry would meet it again.
+ */
+export function getLostKvWriteCount(env: Env): number {
+  return kvTimeoutStreaks.get(env.KV_CACHE)?.lostWrites ?? 0;
+}
+
+function recordLostKvWrite(env: Env) {
+  getKvTimeoutStreak(env).lostWrites += 1;
 }
 
 /** Call right before a KV operation starts; `recordKvTimeout` takes the returned sequence number. */
@@ -751,6 +768,7 @@ async function refreshCacheValue<T>(
     dataKey: cacheKey,
   });
   if (skipWrite) {
+    recordLostKvWrite(env);
     return data;
   }
 
@@ -983,6 +1001,7 @@ export async function fetchLazySourceCachedBatch<K extends string, T>(
       const data = loadedValues.get(entry.key) as T;
       freshValues.set(entry.key, data);
       if (readTimedOutKeys.has(entry.key) && !forceRefresh) {
+        recordLostKvWrite(env);
         return;
       }
       await writeKvCacheValue(

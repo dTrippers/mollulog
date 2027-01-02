@@ -1,9 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, jest } from "@jest/globals";
+import { fetchLazySourceCachedBatch, fetchSourceCached } from "~/lib/cache";
 import { syncEventContentsList } from "~/models/event-content";
 import { getFurnitureCatalogSource, getTranslatedFurnitureCatalogSource } from "~/models/furniture-catalog";
 import { getStudentGearData, getStudentSkillCosts } from "~/models/growth-resource";
 import { getItemCatalogResources } from "~/models/item-catalog";
-import { getMainStories } from "~/models/main-story";
+import { getMainStories, getTranslatedMainStories } from "~/models/main-story";
 import { publishPendingOcrOutbox, reconcileOcrJobs } from "~/models/ocr-job";
 import { migrateProvisionalFavorites } from "~/models/provisional-favorite-migration.server";
 import { warmKoreanRaidCache } from "~/models/raid-season.server";
@@ -217,6 +218,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  jest.useRealTimers();
   jest.restoreAllMocks();
 });
 
@@ -295,6 +297,113 @@ describe("runScheduledJobs", () => {
     const markers = kv.put.mock.calls.map(([key]) => key);
     expect(markers).toContain(SOURCE_FORCED_REFRESH_MARKER_KEY);
     expect(markers).not.toContain(TRANSLATED_SOURCE_REFRESH_MARKER_KEY);
+  });
+
+  describe("when KV is too slow to save a cache value", () => {
+    const gearKeys = ["10000", "10001"].map((uid) => `source::student-gear-data::v1::uid=${uid}`);
+    const storiesKey = "source::main-story::v2::all";
+
+    /** An env whose KV stores values, and whose operations on the keys in `slow` never answer. */
+    function createStoringEnv() {
+      const { env, kv } = createEnv();
+      const store = new Map<string, string>();
+      const slow = { get: new Set<string>(), put: new Set<string>() };
+      kv.get.mockImplementation((key) =>
+        slow.get.has(key) ? new Promise<string | null>(() => undefined) : Promise.resolve(store.get(key) ?? null),
+      );
+      kv.put.mockImplementation((key, value) => {
+        if (slow.put.has(key)) return new Promise<undefined>(() => undefined);
+        store.set(key, value);
+        return Promise.resolve(undefined);
+      });
+      return { env, store, slow };
+    }
+
+    async function runTick(env: Env) {
+      const run = runScheduledJobs(env, {} as ExecutionContext);
+      await jest.advanceTimersByTimeAsync(30_000);
+      await run;
+    }
+
+    beforeEach(() => {
+      jest.useFakeTimers();
+      jest.spyOn(console, "error").mockImplementation(() => undefined);
+      mockedGetStudentGearData.mockImplementation(
+        (env, _uids, forceRefresh) =>
+          fetchLazySourceCachedBatch(
+            env,
+            gearKeys.map((dataKey) => ({ key: dataKey, dataKey })),
+            async (keys) => new Map(keys.map((key) => [key, {}])),
+            60 * 60 * 24,
+            forceRefresh,
+          ) as unknown as ReturnType<typeof getStudentGearData>,
+      );
+      mockedGetMainStories.mockImplementation((env, forceRefresh) =>
+        fetchSourceCached(env, storiesKey, async () => [], forceRefresh),
+      );
+    });
+
+    it("warms again on the next cron after a read timeout left a key unsaved", async () => {
+      const { env, store, slow } = createStoringEnv();
+      slow.get.add(gearKeys[0]);
+
+      await runTick(env);
+      expect(store.has(gearKeys[0])).toBe(false);
+      expect(store.has(SOURCE_WARM_MARKER_KEY)).toBe(false);
+      expect(mockLogger.warn).toHaveBeenCalledWith(
+        expect.stringContaining("Cache values were not saved"),
+        expect.objectContaining({ marker: SOURCE_WARM_MARKER_KEY, lostWrites: 1 }),
+      );
+
+      slow.get.clear();
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+      await runTick(env);
+      expect(store.has(gearKeys[0])).toBe(true);
+      expect(store.has(SOURCE_WARM_MARKER_KEY)).toBe(true);
+
+      // The window is recorded now, so the third cron skips the work.
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+      await runTick(env);
+      expect(mockedGetStudentGearData).toHaveBeenCalledTimes(2);
+    });
+
+    it("refreshes again on the next cron after a forced write timed out", async () => {
+      const { env, store, slow } = createStoringEnv();
+      slow.put.add(storiesKey);
+
+      await runTick(env);
+      expect(store.has(SOURCE_FORCED_REFRESH_MARKER_KEY)).toBe(false);
+
+      slow.put.clear();
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+      await runTick(env);
+      expect(store.has(storiesKey)).toBe(true);
+      expect(store.has(SOURCE_FORCED_REFRESH_MARKER_KEY)).toBe(true);
+    });
+
+    it.each([
+      "en",
+      "ja",
+    ] as const)("refreshes the %s sources again after one of their writes timed out", async (language) => {
+      const markerKey = `source::cron-source-refresh::v3::language=${language}::name=baql-sources`;
+      const translatedKey = `source::main-story::v2::all:${language}`;
+      jest
+        .mocked(getTranslatedMainStories)
+        .mockImplementation((env, language, forceRefresh) =>
+          fetchSourceCached(env, `source::main-story::v2::all:${language}`, async () => [], forceRefresh),
+        );
+      const { env, store, slow } = createStoringEnv();
+      slow.put.add(translatedKey);
+
+      await runTick(env);
+      expect(store.has(markerKey)).toBe(false);
+
+      slow.put.clear();
+      await jest.advanceTimersByTimeAsync(10 * 60 * 1000);
+      await runTick(env);
+      expect(store.has(translatedKey)).toBe(true);
+      expect(store.has(markerKey)).toBe(true);
+    });
   });
 
   it("skips per-uid source warming when its marker is fresh but still forces the hourly BAQL refresh", async () => {

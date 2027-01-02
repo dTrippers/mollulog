@@ -1,4 +1,4 @@
-import { cacheKey, cacheQuery, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
+import { cacheKey, cacheQuery, getLostKvWriteCount, isKvCacheWindowFresh, markKvCacheWindow } from "~/lib/cache";
 import { mapWithConcurrencyLimit } from "~/lib/concurrency";
 import { getIoWatchdogContext, watchIo } from "~/lib/io-watchdog";
 import { getLogger } from "~/lib/observability.server";
@@ -100,6 +100,37 @@ async function runSourceRefreshTasks(tasks: Array<() => Promise<unknown>>, error
   }
 }
 
+/**
+ * Fills caches once per window. The window is recorded only after every task succeeded and every value was saved, so a
+ * run that lost a write to a slow KV is repeated by the next cron (10 min later) instead of leaving the key as it was for
+ * the full hour. The jobs of one run share the count of lost writes: a write that another job lost repeats this one too,
+ * which costs a refresh but never skips one. Cron runs are ~60s-capped and 10 min apart, so they never overlap and there
+ * is no concurrency window to protect against by claiming first.
+ */
+async function fillCachesOncePerWindow(
+  env: Env,
+  ctx: ExecutionContext | undefined,
+  markerKey: string,
+  windowSeconds: number,
+  fill: () => Promise<void>,
+): Promise<void> {
+  if (await isKvCacheWindowFresh(env, markerKey, windowSeconds)) {
+    return;
+  }
+
+  const lostBefore = getLostKvWriteCount(env);
+  await fill();
+  const lostWrites = getLostKvWriteCount(env) - lostBefore;
+  if (lostWrites > 0) {
+    getLogger(env, ctx, { job: "scheduled" }).warn("Cache values were not saved; the next cron fills them again", {
+      marker: markerKey,
+      lostWrites,
+    });
+    return;
+  }
+  await markKvCacheWindow(env, markerKey);
+}
+
 async function warmStudentSourceCaches(env: Env, forceRefresh = false): Promise<void> {
   const studentUids = (await getAllStudents(env, true)).map((student) => student.uid);
   await runSourceRefreshTasks(
@@ -113,19 +144,12 @@ async function warmStudentSourceCaches(env: Env, forceRefresh = false): Promise<
 }
 
 async function warmPeriodicLazySourceCaches(env: Env, ctx?: ExecutionContext): Promise<void> {
-  if (await isKvCacheWindowFresh(env, SOURCE_WARM_MARKER_KEY, SOURCE_WARM_WINDOW_SECONDS)) {
-    return;
-  }
-
-  // Record the window only after a successful warm. A failed/partial warm leaves
-  // no marker so the next cron (10 min later) retries instead of skipping for the
-  // full hour. Cron runs are ~60s-capped and 10 min apart, so they never overlap
-  // and there is no concurrency window to protect against by claiming first.
-  await runSourceRefreshTasks(
-    [() => warmStudentSourceCaches(env, false), () => warmActiveUpcomingEventContent(env, false, ctx)],
-    "One or more periodic lazy source cache warm tasks failed",
+  await fillCachesOncePerWindow(env, ctx, SOURCE_WARM_MARKER_KEY, SOURCE_WARM_WINDOW_SECONDS, () =>
+    runSourceRefreshTasks(
+      [() => warmStudentSourceCaches(env, false), () => warmActiveUpcomingEventContent(env, false, ctx)],
+      "One or more periodic lazy source cache warm tasks failed",
+    ),
   );
-  await markKvCacheWindow(env, SOURCE_WARM_MARKER_KEY);
 }
 
 async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Promise<void> {
@@ -133,10 +157,6 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
   // fetchSourceCached (long freshness window) so a normal request never blocks on
   // them; this hourly gate is what lets cron force a refresh instead, without
   // forcing on every 10-minute tick.
-  if (await isKvCacheWindowFresh(env, SOURCE_FORCED_REFRESH_MARKER_KEY, SOURCE_FORCED_REFRESH_WINDOW_SECONDS)) {
-    return;
-  }
-
   const tasks: Array<() => Promise<unknown>> = [
     () => syncRawStudents(env, true),
     () => syncStudentDirectory(env, true),
@@ -152,31 +172,38 @@ async function refreshForcedSourceCaches(env: Env, ctx?: ExecutionContext): Prom
     () => getRecruitTicketSource(env, true),
   ];
 
-  await runSourceRefreshTasks(tasks, "One or more hourly forced source refresh tasks failed");
-  await markKvCacheWindow(env, SOURCE_FORCED_REFRESH_MARKER_KEY);
+  await fillCachesOncePerWindow(
+    env,
+    ctx,
+    SOURCE_FORCED_REFRESH_MARKER_KEY,
+    SOURCE_FORCED_REFRESH_WINDOW_SECONDS,
+    () => runSourceRefreshTasks(tasks, "One or more hourly forced source refresh tasks failed"),
+  );
 }
 
 // The sources of each translated site have their own hourly window, so that a failed or slow one neither delays the Korean
 // sources nor makes them refresh again.
 async function refreshTranslatedSourceCaches(env: Env, language: TranslatedLanguage, ctx?: ExecutionContext): Promise<void> {
-  if (await isKvCacheWindowFresh(env, translatedSourceRefreshMarkerKey(language), SOURCE_FORCED_REFRESH_WINDOW_SECONDS)) {
-    return;
-  }
-
-  await runSourceRefreshTasks(
-    [
-      () => syncStudentDirectory(env, true, language),
-      () => getTranslatedMainStories(env, language, true),
-      () => getTranslatedFurnitureCatalogSource(env, language, true),
-      () => getTranslatedRaidBossNames(env, language, true),
-      () => getTranslatedTimelineContentNames(env, language, true),
-      () => refreshTranslatedEventShopContent(env, language, ctx),
-      () => getTranslatedItemCatalogNames(env, language, true),
-      () => getTranslatedCampaignStageNames(env, language, true),
-    ],
-    `One or more hourly ${language} source refresh tasks failed`,
+  await fillCachesOncePerWindow(
+    env,
+    ctx,
+    translatedSourceRefreshMarkerKey(language),
+    SOURCE_FORCED_REFRESH_WINDOW_SECONDS,
+    () =>
+      runSourceRefreshTasks(
+        [
+          () => syncStudentDirectory(env, true, language),
+          () => getTranslatedMainStories(env, language, true),
+          () => getTranslatedFurnitureCatalogSource(env, language, true),
+          () => getTranslatedRaidBossNames(env, language, true),
+          () => getTranslatedTimelineContentNames(env, language, true),
+          () => refreshTranslatedEventShopContent(env, language, ctx),
+          () => getTranslatedItemCatalogNames(env, language, true),
+          () => getTranslatedCampaignStageNames(env, language, true),
+        ],
+        `One or more hourly ${language} source refresh tasks failed`,
+      ),
   );
-  await markKvCacheWindow(env, translatedSourceRefreshMarkerKey(language));
 }
 
 async function refreshSourceCaches(env: Env, ctx?: ExecutionContext): Promise<void> {

@@ -15,6 +15,7 @@ import {
   fetchLazySourceCachedBatch,
   fetchRouteCached,
   fetchSourceCached,
+  getLostKvWriteCount,
   isKvCacheWindowFresh,
   markKvCacheWindow,
   SOURCE_CACHE_EXPIRATION_TTL,
@@ -1872,6 +1873,31 @@ describe("KV timeout circuit", () => {
     expect(loggedContexts("error", "[cache] kv.circuit_open")).toEqual([
       expect.objectContaining({ reason: "kv.put", cooldownMs }),
     ]);
+  });
+
+  it("counts the values that were not saved because KV did not answer", async () => {
+    const { env, kv } = createEnv(null);
+    const fetchStudents = () => fetchCached(env, "students", async () => ["student"], freshTtl);
+    expect(getLostKvWriteCount(env)).toBe(0);
+
+    await fetchStudents();
+    kv.put.mockRejectedValueOnce(new Error("KV PUT failed: 500"));
+    await fetchStudents();
+    expect(getLostKvWriteCount(env)).toBe(0);
+
+    kv.put.mockImplementationOnce(() => never<undefined>());
+    await timeOut(fetchStudents());
+    expect(getLostKvWriteCount(env)).toBe(1);
+
+    kv.get.mockImplementation(() => never<string | null>());
+    await timeOut(fetchStudents());
+    expect(getLostKvWriteCount(env)).toBe(2);
+
+    // The third timeout in a row opens the circuit, which skips the next write.
+    await timeOut(read(env));
+    expect(circuitOpenCount()).toBe(1);
+    await fetchStudents();
+    expect(getLostKvWriteCount(env)).toBe(3);
   });
 
   it("logs only the category and name of the key on a timeout", async () => {
