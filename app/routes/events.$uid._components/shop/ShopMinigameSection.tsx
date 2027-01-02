@@ -17,7 +17,7 @@ import {
 } from "~/domain/event-shop";
 import { type BoxGachaBox, groupBoxGachaBoxes } from "~/domain/event-shop/box-gacha";
 import { cardGameRemaining, cardGameResourceKey, cardGameRunCounts } from "~/domain/event-shop/card-game";
-import { deriveEventLocationModel, eventLocationExtraRewards } from "~/domain/event-shop/event-location";
+import { deriveEventLocationModel, eventLocationOpartsRewards } from "~/domain/event-shop/event-location";
 import { gameNameLang } from "~/domain/event-shop/game-name";
 import { getJankenResourceRoles } from "~/domain/event-shop/janken";
 import { calculateTreasureHuntRoundEstimates } from "~/domain/event-shop/treasure-hunt";
@@ -537,10 +537,10 @@ function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; confi
     () => (eventLocation.status === "available" ? deriveEventLocationModel(eventLocation.config) : null),
     [eventLocation],
   );
-  const extra = useMemo(() => (model ? eventLocationExtraRewards(model, runs) : null), [model, runs]);
+  const opartsKinds = useMemo(() => (model ? eventLocationOpartsRewards(model, runs) : null), [model, runs]);
   const rewards = useMemo(() => calculateMinigameRewards(config, runs), [config, runs]);
   if (eventLocation.status === "unavailable") return <StatusNotice tone="neutral">{t.unavailable}</StatusNotice>;
-  if (!extra) return <StatusNotice tone="danger">{t.invalid}</StatusNotice>;
+  if (!opartsKinds) return <StatusNotice tone="danger">{t.invalid}</StatusNotice>;
   const cost = plan.minigamePaymentCosts?.[0];
   return (
     <MinigameCard>
@@ -567,30 +567,22 @@ function EventLocationCard({ plan, config }: { plan: EventShopPlanContext; confi
           ) : null}
           <section>
             <h3 className="text-sm font-semibold text-v2-fg">{boxText.rewardLabel}</h3>
-            <div className="mt-2 flex flex-col gap-3">
-              <div>
-                <ExpectedRewards caption={t.expectedRewards} rewards={rewards} />
-                {extra.oparts.length > 0 ? (
-                  <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
-                    {extra.oparts.map((oparts, index) => (
-                      <div key={oparts[0].resourceUid} className="flex items-center gap-2">
-                        {index > 0 ? <span className="text-xs text-v2-fg-tertiary">{t.or}</span> : null}
-                        <div className="flex gap-1">
-                          {oparts.map((reward) => (
-                            <RewardThumb key={`${reward.resourceType}:${reward.resourceUid}`} reward={reward} />
-                          ))}
-                        </div>
+            <div className="mt-2">
+              <ExpectedRewards caption={t.expectedRewards} rewards={rewards} />
+              {opartsKinds.length > 0 ? (
+                <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1">
+                  {opartsKinds.map((oparts, index) => (
+                    <div key={oparts[0].resourceUid} className="flex items-center gap-2">
+                      {index > 0 ? <span className="text-xs text-v2-fg-tertiary">{t.or}</span> : null}
+                      <div className="flex gap-1">
+                        {oparts.map((reward) => (
+                          <RewardThumb key={`${reward.resourceType}:${reward.resourceUid}`} reward={reward} />
+                        ))}
                       </div>
-                    ))}
-                  </div>
-                ) : null}
-              </div>
-              {extra.missions ? (
-                <ExpectedRewards caption={t.missionRewards} rewards={extra.missions} />
-              ) : (
-                <p className="text-xs text-v2-fg-tertiary">{t.missionsMissing}</p>
-              )}
-              <ExpectedRewards caption={t.totalRewards} rewards={extra.totalRewards} />
+                    </div>
+                  ))}
+                </div>
+              ) : null}
             </div>
           </section>
         </>

@@ -49,11 +49,7 @@ import { createEmptyGuestPlanner } from "~/domain/guest-planner";
 import type { JankenPlannerEntry } from "~/domain/planner-state";
 import { defaultPyroxenePlannerOptions } from "~/domain/pyroxene-planner";
 import { ResourceTypeEnum } from "~/graphql/graphql";
-import {
-  eventLocationBaqlSource,
-  eventLocationMissionsSource,
-  eventLocationStageTotalRewardsSource,
-} from "../domain/fixtures/event-location-862";
+import { eventLocationBaqlSource } from "../domain/fixtures/event-location-862";
 import { janken860Fixture } from "../domain/fixtures/janken-860";
 import ApPlannerRoute from "~/routes/utils.ap";
 import type { IntegratedPlannerShopEvent } from "~/views/integrated-planner";
@@ -409,11 +405,7 @@ describe("AP planner route", () => {
   });
 
   describe("an event location event", () => {
-    const eventLocation = transformEventLocation(
-      eventLocationBaqlSource as never,
-      eventLocationMissionsSource as never,
-      eventLocationStageTotalRewardsSource as never,
-    );
+    const eventLocation = transformEventLocation(eventLocationBaqlSource as never);
     if (eventLocation.status !== "available") throw new Error("the fixture must be available");
     const model = (() => {
       const derived = deriveEventLocationModel(eventLocation.config);

@@ -10,21 +10,13 @@ import { boxGachaLocale } from "~/locales/ko";
 import { messages } from "~/messages/event-minigames/event-location";
 import { transformEventLocation } from "~/models/event-location-content";
 import { ShopMinigameSection } from "~/routes/events.$uid._components/shop/ShopMinigameSection";
-import {
-  eventLocationBaqlSource,
-  eventLocationMissionsSource,
-  eventLocationStageTotalRewardsSource,
-} from "../domain/fixtures/event-location-862";
+import { eventLocationBaqlSource } from "../domain/fixtures/event-location-862";
 import { createEventShopPlan } from "./event-shop-fixtures";
 
 const t = messages.ko;
 
-function configOf(missions: unknown = eventLocationMissionsSource): MinigameConfig {
-  const eventLocation = transformEventLocation(
-    eventLocationBaqlSource as never,
-    missions as never,
-    eventLocationStageTotalRewardsSource as never,
-  );
+function configOf(): MinigameConfig {
+  const eventLocation = transformEventLocation(eventLocationBaqlSource as never);
   if (eventLocation.status !== "available") throw new Error("the fixture must be available");
   const model = deriveEventLocationModel(eventLocation.config);
   if (!model) throw new Error("the fixture must have a model");
@@ -61,9 +53,7 @@ describe("the event location in the shop calculator", () => {
       boxGachaLocale.costLabel,
       boxGachaLocale.rewardLabel,
     ]);
-    for (const caption of [t.expectedRewards, t.missionRewards, t.totalRewards]) {
-      expect(screen.getByText(caption)).toBeTruthy();
-    }
+    expect(screen.getByText(t.expectedRewards)).toBeTruthy();
     expect(screen.getAllByText(t.or)).toHaveLength(1);
   });
 
@@ -83,13 +73,6 @@ describe("the event location in the shop calculator", () => {
     renderCard(0);
     expect(screen.getAllByRole("spinbutton")).toHaveLength(1);
     expect(screen.queryByText(t.expectedRewards)).toBeNull();
-    expect(screen.queryByText(t.totalRewards)).toBeNull();
-  });
-
-  it("says that the mission information is missing", () => {
-    renderCard(28, configOf([]));
-    expect(screen.getByText(t.missionsMissing)).toBeTruthy();
-    expect(screen.queryByText(t.missionRewards)).toBeNull();
   });
 
   it("shows a notice instead of the input without usable data", () => {

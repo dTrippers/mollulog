@@ -21,23 +21,10 @@ export type EventLocationZone = {
   rewardTiers: EventLocationTier[];
 };
 
-// Mission rewards of the location: one per rank, and one for completing all of them.
-export type EventLocationMissions = {
-  rankRewards: { rank: number; reward: RewardItem }[];
-  completion: { count: number; reward: RewardItem } | null;
-};
-
-// A reward the event points paid in total give: `requiredAmount` is the points collected.
-export type EventLocationTotalReward = { requiredAmount: number; items: RewardItem[] };
-
 export type EventLocationConfig = {
   // The event points one run costs.
   runCost: RewardItem;
   zones: EventLocationZone[];
-  // null while the data has no mission information
-  missions: EventLocationMissions | null;
-  // The rewards for event points collected, which come with the event run. Empty when BAQL has none.
-  totalRewards: EventLocationTotalReward[];
 };
 
 // What the event shop's content carries for the minigame. `unavailable` is an event location BAQL has no detail for yet (a
@@ -178,45 +165,17 @@ export function eventLocationRewardGroups(model: EventLocationModel): RewardGrou
   }));
 }
 
-export type EventLocationExtraRewards = {
-  // The expected oparts when the runs go to the places of one kind: one list per kind, of which the Sensei gets one.
-  oparts: RewardItem[][];
-  // What the missions for the rank the runs reach pay, summed by resource; null without mission information.
-  missions: RewardItem[] | null;
-  // What the event points of the runs give as rewards for points collected, summed by resource.
-  totalRewards: RewardItem[];
-};
-
-// What a count of runs gives besides the rewards of `eventLocationRewardGroups`. The oparts are counted by rank, so a count
-// of any size costs the same.
-export function eventLocationExtraRewards(model: EventLocationModel, runs: number): EventLocationExtraRewards {
-  const { missions, runCost, totalRewards } = model.config;
-  const once = (item: RewardItem) => ({ item, times: 1 });
-  const rank = model.ranks.reduce((reached, step) => (runs >= step.startRun ? step.rank : reached), 1);
-  const reached = (missions?.rankRewards ?? []).filter((mission) => rank >= mission.rank);
-  return {
-    oparts: model.oparts
-      .map((kind) =>
-        sumRewards(
-          model.ranks.flatMap((step) => {
-            const times = Math.min(Math.max(0, runs - step.startRun), step.runs ?? Number.POSITIVE_INFINITY);
-            return times > 0 ? runRewards(model, step.rank, kind).map((item) => ({ item, times })) : [];
-          }),
-        ),
-      )
-      .filter((rewards) => rewards.length > 0),
-    missions: missions
-      ? sumRewards([
-          ...reached.map(({ reward }) => once(reward)),
-          ...(missions.completion && reached.length >= missions.completion.count
-            ? [once(missions.completion.reward)]
-            : []),
-        ])
-      : null,
-    totalRewards: sumRewards(
-      totalRewards
-        .filter(({ requiredAmount }) => requiredAmount <= runs * runCost.quantity)
-        .flatMap(({ items }) => items.map(once)),
-    ),
-  };
+// The expected oparts when the runs go to the places of one kind: one list per kind, of which the Sensei gets one. They
+// are counted by rank, so a count of any size costs the same.
+export function eventLocationOpartsRewards(model: EventLocationModel, runs: number): RewardItem[][] {
+  return model.oparts
+    .map((kind) =>
+      sumRewards(
+        model.ranks.flatMap((step) => {
+          const times = Math.min(Math.max(0, runs - step.startRun), step.runs ?? Number.POSITIVE_INFINITY);
+          return times > 0 ? runRewards(model, step.rank, kind).map((item) => ({ item, times })) : [];
+        }),
+      ),
+    )
+    .filter((rewards) => rewards.length > 0);
 }

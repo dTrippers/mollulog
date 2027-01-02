@@ -363,9 +363,6 @@
     "menuTitle": "Event Lessons",
     "expectedRewards": "Expected rewards",
     "or": "or",
-    "missionRewards": "Mission rewards",
-    "missionsMissing": "No mission data",
-    "totalRewards": "Total point rewards",
     "unavailable": "Event Lesson details aren't available yet.",
     "invalid": "Couldn't check the Event Lesson settings."
   }

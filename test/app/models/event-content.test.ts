@@ -18,11 +18,7 @@ import {
 import { getEventList } from "../../../app/views/events";
 import { fakeReadPageRecruitments } from "../../helpers/recruitment-pages";
 import { cardGameBaqlSource } from "../domain/fixtures/card-game-baql-response";
-import {
-  eventLocationBaqlSource,
-  eventLocationMissionsSource,
-  eventLocationStageTotalRewardsSource,
-} from "../domain/fixtures/event-location-862";
+import { eventLocationBaqlSource } from "../domain/fixtures/event-location-862";
 import { janken860Fixture } from "../domain/fixtures/janken-860";
 
 jest.mock("~/models/timeline-content.server", () => ({
@@ -1164,7 +1160,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v11::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1200,7 +1196,7 @@ describe("getEventShopContent", () => {
 
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v11::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1211,7 +1207,7 @@ describe("getEventShopContent", () => {
     await getEventShopContent(env, "main-story-timeline", true, undefined, "en");
     expect(mockedFetchLazySourceCached).toHaveBeenLastCalledWith(
       env,
-      "source::event-shop::v11::contentUid=linked-event::language=en::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::language=en::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       true,
@@ -1227,7 +1223,7 @@ describe("getEventShopContent", () => {
     await expect(getEventShopContent(env, "main-story-timeline")).rejects.toThrow("shop query failed");
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v11::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -1893,7 +1889,7 @@ describe("getEventMinigameType", () => {
     });
     expect(mockedFetchLazySourceCached).toHaveBeenCalledWith(
       env,
-      "source::event-shop::v11::contentUid=linked-event::runType=permanent",
+      "source::event-shop::v12::contentUid=linked-event::runType=permanent",
       expect.any(Function),
       expect.any(Function),
       false,
@@ -2054,8 +2050,7 @@ describe("event snapshots that BAQL has not filled yet", () => {
             stages: [],
             shopResources,
             bonuses: [],
-            missions: eventLocationMissionsSource,
-            stageTotalRewards: eventLocationStageTotalRewardsSource,
+            missions: [],
             minigameConfigs,
           },
         }) as never,
@@ -2066,16 +2061,14 @@ describe("event snapshots that BAQL has not filled yet", () => {
       return { shop, ttl: lastFreshTtl()(fetched) };
     };
 
-    it("asks BAQL for the location, its missions' parameters and the rewards for points, with the run type", async () => {
+    it("asks BAQL for the location and the points that raise its rank", async () => {
       await load([config]);
       const query = print(mockedRunQuery.mock.calls.at(-1)?.[0] as never);
       expect(query).toContain("eventLocation");
       expect(query).toContain("rankUpPoints");
-      expect(query).toContain("stageTotalRewards");
-      expect(query).toContain("parameters");
     });
 
-    it("takes the cost of a run as the minigame's payment and carries the location with its missions and rewards", async () => {
+    it("takes the cost of a run as the minigame's payment and carries the location", async () => {
       const { shop } = await load([config]);
       const minigame = shop?.minigameConfig;
       expect(minigame?.minigameType).toBe("event_location");
@@ -2083,10 +2076,6 @@ describe("event snapshots that BAQL has not filled yet", () => {
       // The shop counts the runs with the same reward groups as every other minigame: one per rank.
       expect(minigame?.rewardGroups).toHaveLength(8);
       expect(minigame?.eventLocation?.status).toBe("available");
-      if (minigame?.eventLocation?.status === "available") {
-        expect(minigame.eventLocation.config.missions?.completion?.count).toBe(7);
-        expect(minigame.eventLocation.config.totalRewards).toHaveLength(45);
-      }
     });
 
     it("keeps the snapshot for the static TTL, and rechecks soon a location BAQL has no detail for", async () => {

@@ -363,9 +363,6 @@
     "menuTitle": "イベントスケジュール",
     "expectedRewards": "予想報酬",
     "or": "または",
-    "missionRewards": "ミッション報酬",
-    "missionsMissing": "ミッション情報なし",
-    "totalRewards": "累計報酬",
     "unavailable": "イベントスケジュールの情報はまだ利用できません。",
     "invalid": "イベントスケジュールの設定を確認できませんでした。"
   }

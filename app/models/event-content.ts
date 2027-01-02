@@ -318,12 +318,8 @@ const eventContentShopContentQuery = graphql(`
       }
       missions(runType: $runType) {
         uid displayOrder
-        condition { type count parameters }
+        condition { type count }
         reward { amount resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Item { category } ... on Emblem { imageUrl(lang: ko) } } }
-      }
-      stageTotalRewards(runType: $runType) {
-        requiredAmount
-        items { amount resource { type uid name localizedName(languages: $languages) @include(if: $translated) { value } rarity ... on Emblem { imageUrl(lang: ko) } } }
       }
       minigameConfigs(runType: $runType) {
         minigameType
@@ -1110,7 +1106,6 @@ function withCardGameMissions(
 function transformMinigameConfigs(
   configs: NonNullable<EventContentData>["minigameConfigs"],
   missions: NonNullable<EventContentData>["missions"] = [],
-  stageTotalRewards: NonNullable<EventContentData>["stageTotalRewards"] = [],
 ): MinigameConfig | null {
   if (configs.length === 0) return null;
   const serverConfig = configs[0];
@@ -1125,7 +1120,7 @@ function transformMinigameConfigs(
       : undefined;
   const transformedEventLocation =
     serverConfig.minigameType === "event_location"
-      ? transformEventLocation(serverConfig.eventLocation, missions, stageTotalRewards)
+      ? transformEventLocation(serverConfig.eventLocation)
       : undefined;
   const cardFlipPayment =
     transformedCardFlip?.status === "available" ? transformedCardFlip.flipCosts[0]?.payments[0] : null;
@@ -1283,7 +1278,7 @@ export async function getEventShopContentForMetadata(
     cacheKey(
       "source",
       "event-shop",
-      11,
+      12,
       cacheQuery({ contentUid: shopContentUid, runType, ...(translated ? { language } : {}) }),
     ),
     async () => {
@@ -1297,12 +1292,12 @@ export async function getEventShopContentForMetadata(
       if (!data.eventContent) return null;
 
       const content = translated ? withTranslatedNames(data.eventContent, language) : data.eventContent;
-      const { stages, shopResources, bonuses, minigameConfigs, missions, stageTotalRewards } = content;
+      const { stages, shopResources, bonuses, minigameConfigs, missions } = content;
       return {
         stages: transformStages(stages),
         shopResources: transformShopResources(shopResources),
         eventRewardBonus: transformBonuses(bonuses),
-        minigameConfig: transformMinigameConfigs(minigameConfigs, missions, stageTotalRewards),
+        minigameConfig: transformMinigameConfigs(minigameConfigs, missions),
         // BAQL enters the card game's missions before its configuration, so a run with the first and not the second
         // is waiting for the card game, not without one.
         ...(hasCardGameMissions(missions) && !minigameConfigs.some(({ minigameType }) => minigameType === "card_game")

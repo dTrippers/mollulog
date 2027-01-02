@@ -5,23 +5,15 @@ import {
   type EventLocationConfig,
   type EventLocationData,
   type EventLocationModel,
-  eventLocationExtraRewards,
+  eventLocationOpartsRewards,
   eventLocationRewardGroups,
 } from "~/domain/event-shop/event-location";
 import { calculateMinigamePaymentCosts, calculateMinigameRewards } from "~/domain/event-shop/utils";
 import { transformEventLocation } from "~/models/event-location-content";
-import {
-  eventLocationBaqlSource,
-  eventLocationMissionsSource,
-  eventLocationStageTotalRewardsSource,
-} from "./fixtures/event-location-862";
+import { eventLocationBaqlSource } from "./fixtures/event-location-862";
 
-const transform = (source: unknown = eventLocationBaqlSource, missions: unknown = eventLocationMissionsSource) =>
-  transformEventLocation(
-    source as Parameters<typeof transformEventLocation>[0],
-    missions as Parameters<typeof transformEventLocation>[1],
-    eventLocationStageTotalRewardsSource as unknown as Parameters<typeof transformEventLocation>[2],
-  );
+const transform = (source: unknown = eventLocationBaqlSource) =>
+  transformEventLocation(source as Parameters<typeof transformEventLocation>[0]);
 
 // The fixture without its `readonly` markers, for the tests that break one value of it.
 type MutableSource = {
@@ -43,7 +35,6 @@ const PHAESTOS = ["110", "111", "112", "113"];
 const ROMA = ["260", "261", "262", "263"];
 const CREDIT = "1";
 const ELIGMA = "23";
-const FURNITURE = "211319";
 const quantityOf = (items: readonly { resourceType: string; resourceUid: string; quantity: number }[], uid: string) =>
   items.find((item) => item.resourceUid === uid)?.quantity;
 const uidsOf = (items: readonly { resourceUid: string }[]) => items.map(({ resourceUid }) => resourceUid);
@@ -63,29 +54,8 @@ describe("event location data", () => {
     expect(kinds[1].every((uid) => ROMA.includes(uid))).toBe(true);
   });
 
-  it("finds the rank missions and the mission that completes them from the data", () => {
-    const { missions } = availableConfig();
-    expect(missions?.rankRewards.map(({ rank }) => rank)).toEqual([2, 3, 4, 5, 6, 7, 8]);
-    expect(missions?.rankRewards.map(({ reward }) => reward.quantity)).toEqual([
-      100000, 200000, 200000, 300000, 300000, 400000, 500000,
-    ]);
-    expect(missions?.completion?.count).toBe(7);
-    expect(missions?.completion?.reward).toMatchObject({ resourceUid: FURNITURE, quantity: 1 });
-  });
-
-  it("does not take a completion mission that lists other missions", () => {
-    const missions = (
-      eventLocationMissionsSource as unknown as { condition: { type: string; parameters?: string[] } }[]
-    ).map((mission) =>
-      mission.condition.type === "reset_complete_mission"
-        ? { ...mission, condition: { ...mission.condition, parameters: ["1", "2"] } }
-        : mission,
-    );
-    expect(availableConfig(transform(eventLocationBaqlSource, missions)).missions?.completion).toBeNull();
-  });
-
   it("is unavailable without data and invalid with a broken ladder", () => {
-    expect(transformEventLocation(null, [], [])).toEqual({ status: "unavailable" });
+    expect(transformEventLocation(null)).toEqual({ status: "unavailable" });
     const broken = structuredClone(eventLocationBaqlSource) as unknown as MutableSource;
     broken.zones[0].rankUpPoints = 750;
     // A rank-up cost that is not a whole number of runs contradicts the ladder.
@@ -137,63 +107,28 @@ describe("event location runs in the shop calculation", () => {
     const started = performance.now();
     expect(calculateMinigamePaymentCosts(config, 10_000_000)[0].quantity).toBe(5_000_000_000);
     expect(quantityOf(calculateMinigameRewards(config, 10_000_000), CREDIT)).toBeGreaterThan(1e9);
-    expect(eventLocationExtraRewards(m, 10_000_000).oparts).toHaveLength(2);
+    expect(eventLocationOpartsRewards(m, 10_000_000)).toHaveLength(2);
     expect(performance.now() - started).toBeLessThan(500);
   });
 });
 
-describe("event location rewards the card adds", () => {
+describe("event location oparts", () => {
   const m = model();
 
   it("keeps the two kinds of oparts apart", () => {
-    const { oparts } = eventLocationExtraRewards(m, 28);
+    const oparts = eventLocationOpartsRewards(m, 28);
     expect(oparts).toHaveLength(2);
     expect(uidsOf(oparts[0]).every((uid) => PHAESTOS.includes(uid))).toBe(true);
     expect(uidsOf(oparts[1]).every((uid) => ROMA.includes(uid))).toBe(true);
   });
 
   it("offers only the kind the first run can pay: one place is open at rank 1", () => {
-    const { oparts } = eventLocationExtraRewards(m, 1);
+    const oparts = eventLocationOpartsRewards(m, 1);
     expect(oparts).toHaveLength(1);
     expect(uidsOf(oparts[0]).every((uid) => PHAESTOS.includes(uid))).toBe(true);
   });
 
-  it("completes every mission at 28 runs, and leaves the last one and the furniture out at 27", () => {
-    const all = eventLocationExtraRewards(m, 28).missions ?? [];
-    expect(quantityOf(all, CREDIT)).toBe(2000000);
-    expect(quantityOf(all, FURNITURE)).toBe(1);
-    const short = eventLocationExtraRewards(m, 27).missions ?? [];
-    expect(quantityOf(short, CREDIT)).toBe(1500000);
-    expect(quantityOf(short, FURNITURE)).toBeUndefined();
-  });
-
-  it("has no missions, rather than an empty list, without mission information", () => {
-    expect(eventLocationExtraRewards(model({ ...m.config, missions: null }), 28).missions).toBeNull();
-  });
-
-  it("sums the rewards the points of the runs reach, the exact amount included", () => {
-    const { totalRewards } = m.config;
-    expect(totalRewards).toHaveLength(45);
-    expect(totalRewards[totalRewards.length - 1].requiredAmount).toBe(15000);
-    // Resources of different types can share a uid.
-    const asRecord = (items: readonly { resourceType: string; resourceUid: string; quantity: number }[]) => {
-      const sums: Record<string, number> = {};
-      for (const { resourceType, resourceUid, quantity } of items) {
-        const key = `${resourceType}:${resourceUid}`;
-        sums[key] = (sums[key] ?? 0) + quantity;
-      }
-      return sums;
-    };
-    const upTo = (points: number) =>
-      asRecord(totalRewards.filter(({ requiredAmount }) => requiredAmount <= points).flatMap(({ items }) => items));
-    const at = (runs: number) => asRecord(eventLocationExtraRewards(m, runs).totalRewards);
-    expect(at(28)).toEqual(upTo(14000));
-    expect(at(30)).toEqual(upTo(15000));
-    expect(at(29)).not.toEqual(at(30));
-    expect(at(1000)).toEqual(at(30));
-  });
-
   it("gives nothing for no runs", () => {
-    expect(eventLocationExtraRewards(m, 0)).toEqual({ oparts: [], missions: [], totalRewards: [] });
+    expect(eventLocationOpartsRewards(m, 0)).toEqual([]);
   });
 });
